@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pastorale of Plenty (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
 // depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional (rules version 9; 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
+// Traditional (rules version 10, ruling 198; 9 added free trading, 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
 // it the work whenever a position says `corner`. The expansions (ships, harbours, seasons) belong to the hex-centre game only;
 // Traditional has its own option, `deal`: how its island is laid. Custom is every switch of the hex-centre game by hand; its normal switches are
 // what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
@@ -268,7 +268,7 @@ function island(rule, dice, seats) {
 }
 
 export const glass = {
-  id: "glass", version: "9",
+  id: "glass", version: "10",
   /** A plan (or, in Traditional, a development card) comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
   draws: (m) => m.do === "plan" || m.do === "card",
   options: {

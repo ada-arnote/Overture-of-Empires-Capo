@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty on the table, Traditional (rules version 9; 8 was ruling 175): the board of corners and edges, its move
+// Pastorale of Plenty on the table, Traditional (rules version 10; 9 added free trading, 8 was ruling 175): the board of corners and edges, its move
 // panel, its log and its rules card. site/glass.js hands a position here whenever it says `corner`; Capo, Custom and every game
 // made under rules 7 or earlier stay with glass.js. Plain words throughout: Timber, Clay, Wool, Grain and Stone; roads, villages
-// and towns; the bandit, Progress cards, Knights, Longest Road and Largest Army. Games kept from version 8 still show here: their
-// offers name one good each way, and this file reads both kinds.
-import { ANY, DESERT, HOT, LIMITS, NONE, PIECES, PRICE, TRADE, WARES, WAYS, cornerRate, longestOf, piecesLeft, shapeFor, shownPoints } from "../src/games/glass/corner.js";
+// and towns; the bandit, Progress cards, Knights, Longest Road and Largest Army. An offer or a counter is made here whole, then
+// played as the rules record it (a good more or less a step, then the offer). Games kept from version 8 still show here: their
+// offers name one good each way, and this file reads both kinds; version 9's limits (10 offers, 9 of a good, one counter) show too.
+import { ANY, DESERT, HOT, LAYOUTS, LIMITS, NONE, PIECES, PRICE, WARES, WAYS, cornerRate, longestOf, piecesLeft, shapeFor, shownPoints, sideOf } from "../src/games/glass/corner.js";
 import { boardOf } from "../src/games/glass/rules.js";
 import { $, NAMES, RGB, el, radio, toast } from "./table.js";
 import { skinned } from "./words.js";
@@ -27,6 +28,8 @@ const one = (g, n) => WARES.map((_, k) => (k === g ? n : 0));
 /** An offer's goods as [given, asked], each counted good by good, from the side of the one who made it; a version 8 offer names one good each way. */
 const bundle = (d) => (Array.isArray(d.give) ? [d.give, d.get] : [one(d.give, d.n), one(d.get, d.k)]);
 const deal = (d) => { const [give, get] = bundle(d); return `${costText(give)} for ${costText(get)}`; };
+/** An offer's terms from one seat's side, [gives, gets]: the offer counts them from the side of the one who made it. */
+const mineOf = (a, s) => { const [give, get] = bundle(a); return s === a.from ? [give, get] : [get, give]; };
 const kindOf = (m) => (["swap", "offer", "put", "less", "clear"].includes(m.do) ? "trade" : ["accept", "refuse", "counter"].includes(m.do) ? "answer" : m.do);
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 /** A hex's grid code, as glass.js names hexes. */
@@ -69,13 +72,16 @@ export function cornerFlights(e, p) {
  */
 export function cornerTable(ctx) {
   let kind = "settlement", where = null, seen = null, lose = [0, 0, 0, 0, 0], spoiling = false;
+  /** The offer or counter being made, kept here until it is sent: { at, give, get }, `at` the moment it belongs to. */
+  let terms = null;
   const draft = { who: "bank", give: 0, get: 1 }; // the bank swap being chosen; an offer to a player is drafted in the position itself
 
   function label(p, m) {
     if (m.do === "roll") return "Roll the dice";
     if (m.do === "swap") return `Give ${cornerRate(p, p.seat, m.give)} ${WARES[m.give]} for 1 ${WARES[m.get]}`;
     if (m.do === "offer") return m.give === undefined ? `Offer ${NAMES[m.to]} ${costText(p.draft.give)} for ${costText(p.draft.get)}` : `Offer ${NAMES[m.to]} ${deal(m)}`;
-    if (m.do === "accept") { const [give, get] = bundle(p.ask); return p.ask.countered ? `Agree: give ${costText(give)}, get ${costText(get)}` : `Take it: give ${costText(get)}, get ${costText(give)}`; }
+    if (m.do === "accept") { const [give, get] = mineOf(p.ask, p.seat); return `${p.ask.countered ? "Agree" : "Take it"}: give ${costText(give)}, get ${costText(get)}`; }
+    if (m.do === "terms") return `${m.last.do === "offer" ? `Offer ${NAMES[m.last.to]}` : "Counter"}: give ${costText(m.want.give)}, get ${costText(m.want.get)}`;
     if (m.do === "counter") return m.get === undefined ? `Counter: give ${costText(p.ask.draft.give)}, get ${costText(p.ask.draft.get)}` : `Counter: give ${m.k} ${WARES[m.get]}, get ${m.n} ${WARES[p.ask.give]}`;
     if (m.do === "clear") return "Clear the offer";
     if (m.do === "refuse") return "Turn it down";
@@ -169,6 +175,23 @@ export function cornerTable(ctx) {
       for (const [good, n] of picks.entries()) for (let k = 0; k < n; k++) { const p = T.match.position; if (!T.ready() || p.phase !== "discard" || p.seat !== s || !p.hands[s][good]) break; await T.play({ do: "discard", good }); }
     } finally { spoiling = false; lose = [0, 0, 0, 0, 0]; T.refresh(); }
   }
+  /** Send an offer or counter made whole here: the draft in the position is brought to `want` a step a move, fewer first, then
+   *  more, and then `last` (the offer or the counter) is played. Each step must be a listed move, as links and bots need. */
+  async function sendTerms(T, want, last) {
+    spoiling = true;
+    try {
+      for (let n = 0; n < 400; n++) {
+        const p = T.match.position, d = (p.phase === "answer" ? p.ask?.draft : p.draft) || { give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0] };
+        let mv = null;
+        for (const side of ["give", "get"]) for (let g = 0; g < 5 && !mv; g++) if (d[side][g] > want[side][g]) mv = { do: "less", side, good: g };
+        for (const side of ["give", "get"]) for (let g = 0; g < 5 && !mv; g++) if (d[side][g] < want[side][g]) mv = { do: "put", side, good: g };
+        mv ||= last;
+        if (!T.ready() || !legal(T).some((x) => keyOf(x) === keyOf(mv))) break;
+        await T.play(mv);
+        if (mv === last) { terms = null; break; }
+      }
+    } finally { spoiling = false; T.refresh(); }
+  }
 
   function panel(T) {
     const p = T.match.position, all = legal(T), s = p.seat, h = p.hands[s], tiles = ctx.tiles, kinds = p.phase === "answer" ? ["answer"] : [...new Set(all.filter((m) => m.do !== "end").map(kindOf))];
@@ -179,7 +202,7 @@ export function cornerTable(ctx) {
       robber: `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, roads: `Lay your free roads (${p.free} left).`,
       discard: `A 7. ${NAMES[s]} holds more than ${p.rule.hand} goods and loses ${p.need[s]} more.`,
       build: `${NAMES[s]}: the building step. Build or draw a Progress card, then pass.`,
-      answer: a && (a.countered ? `${NAMES[a.to]} counters ${NAMES[s]}'s offer: ${costText(bundle(a)[1])} for ${costText(bundle(a)[0])}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
+      answer: a && (a.countered ? `${NAMES[s === a.from ? a.to : a.from]} sends other terms: ${NAMES[s]} gives ${costText(mineOf(a, s)[0])} and gets ${costText(mineOf(a, s)[1])}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
     $("status").textContent = skinned(phase || `${who}.${roll}`);
     const mine = T.human(), cards = p.held[s].length + p.fresh[s].length, aw = Object.entries(AWARDS).map(([k, name]) => {
       const holder = p[k === "road" ? "longest" : "army"], count = (o) => (k === "road" ? longestOf(p, o) : p.knights[o]), need = k === "road" ? LIMITS.road : LIMITS.army;
@@ -195,22 +218,32 @@ export function cornerTable(ctx) {
     let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.phase === "robber" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, goods = (skip, note, off) => WARES.flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tiles()[i], note: note?.(i), off: off?.(i) }]));
-    /** Plus and minus for each good on each side of a draft: each press is a move of its own (put, less), as links and bots need. */
-    const editor = (d, names) => {
+    const zero = () => WARES.map(() => 0), empty = (v) => v.every((x) => !x), nine = p.rule.offers !== undefined; // nine: a version 9 game, with its limits
+    /** The terms being made, whole: kept while the moment lasts (this turn, this seat, this offer), else taken from the position's draft. */
+    const termsFor = (d) => {
+      const at = `${p.round} ${p.step} ${p.seat} ${p.phase} ${p.ask?.counters ?? (p.ask ? 1 : "")} ${p.offers}`;
+      if (terms?.at !== at) terms = { at, give: [...(d?.give || zero())], get: [...(d?.get || zero())] };
+      return terms;
+    };
+    /** Plus and minus for each good on each side of the terms; nothing is played until they are sent. */
+    const editor = (t, names) => {
+      const most = nine ? 9 : LAYOUTS[p.layout].bank;
       for (const side of ["give", "get"]) {
         const box = el("div", undefined, "pick");
         box.setAttribute("role", "group"); box.setAttribute("aria-label", names[side]);
         box.append(...WARES.map((g, good) => {
-          const span = el("span"), tap = (text, mv, say) => { const b = el("button", text), ok = all.some((x) => keyOf(x) === keyOf(mv)); b.type = "button"; b.disabled = !ok; b.setAttribute("aria-label", `${say} ${g}`); b.onclick = () => { if (T.ready() && ok) T.play(mv); }; return b; };
-          const n = el("b", ` ${d[side][good]} ${g} `);
+          const span = el("span"), tap = (text, ok, by, say) => { const b = el("button", text); b.type = "button"; b.disabled = !ok || spoiling; b.setAttribute("aria-label", `${say} ${g}`); b.onclick = () => { if (ok && !spoiling) { t[side][good] += by; T.refresh(); } }; return b; };
+          const n = el("b", ` ${t[side][good]} ${g} `), other = side === "give" ? "get" : "give";
           n.style.background = `rgb(${tiles()[good]})`;
-          span.append(tap("−", { do: "less", side, good }, "One less"), n, tap("+", { do: "put", side, good }, "One more"));
+          span.append(tap("−", t[side][good] > 0, -1, "One less"), n, tap("+", !t[other][good] && t[side][good] < (side === "give" ? Math.min(h[good], most) : most), 1, "One more"));
           return span;
         }));
         rows.push(el("p", names[side], "cap"), box);
       }
+      const b = el("button", "Clear"); b.type = "button"; b.disabled = spoiling || (empty(t.give) && empty(t.get)); b.onclick = () => { t.give = zero(); t.get = zero(); T.refresh(); }; rows.push(b);
     };
-    const zero = () => WARES.map(() => 0), empty = (v) => v.every((x) => !x);
+    /** Why the terms cannot be sent yet, or "" when they can. */
+    const unready = (t) => (spoiling ? "Sending..." : empty(t.give) || empty(t.get) ? "Add goods to both sides" : t.give.some((v, g) => h[g] < v) ? "You hold too little for that" : "");
     if (p.phase === "main" && kind === "trade") {
       const rivals = Array.from({ length: p.seats }, (_, o) => o).filter((o) => o !== s), old = all.some((x) => x.do === "offer" && x.give !== undefined); // old: a version 8 game
       const whos = [{ value: "bank", label: "Bank", note: "at your rates" }, ...rivals.map((o) => ({ value: o, label: NAMES[o], rgb: RGB[o], note: `${p.hands[o].reduce((n, v) => n + v, 0)} goods` }))];
@@ -227,20 +260,19 @@ export function cornerTable(ctx) {
         list = all.filter((x) => x.do === "offer" && x.to === draft.who);
         none = p.offers <= 0 ? "No offers left this turn" : "Choose an offer";
       } else {
-        const d = p.draft || { give: zero(), get: zero() };
-        editor(d, { give: "You give", get: `${NAMES[draft.who]} gives you` });
-        m = all.find((x) => x.do === "offer" && x.to === draft.who) || null;
-        none = p.offers <= 0 ? "No offers left this turn" : empty(d.give) || empty(d.get) ? "Add goods to both sides" : d.give.some((v, g) => h[g] < v) ? "You hold too little for that" : "Turned down this turn";
-        const clear = all.find((x) => x.do === "clear");
-        if (clear) { const b = el("button", "Clear"); b.type = "button"; b.onclick = () => { if (T.ready()) T.play(clear); }; rows.push(b); }
-        rows.push(el("p", `${p.offers} ${p.offers === 1 ? "offer" : "offers"} left this turn (at most ${TRADE.offers}). Any goods, any amounts; they answer at once: take it, turn it down, or counter once.`, "hint"));
+        const t = termsFor(p.draft);
+        editor(t, { give: "You give", get: `${NAMES[draft.who]} gives you` });
+        none = nine && p.offers <= 0 ? "No offers left this turn" : unready(t);
+        if (!none) m = { do: "terms", want: { give: [...t.give], get: [...t.get] }, last: { do: "offer", to: draft.who } };
+        rows.push(el("p", nine ? `${p.offers} ${p.offers === 1 ? "offer" : "offers"} left this turn (at most ${p.rule.offers}; a game of rules version 9). Any goods, any amounts; they answer at once: take it, turn it down, or counter once.` : "Any goods for any goods, as many offers as you like. They answer at once: take it, turn it down, or send other terms back.", "hint"));
       }
-    } else if (p.phase === "answer" && !a.countered && where === "counter") {
+    } else if (p.phase === "answer" && where === "counter") {
       list = [];
       if (Array.isArray(a.give)) {
-        editor(a.draft, { give: "You give", get: `${NAMES[a.from]} gives you` });
-        m = all.find((x) => x.do === "counter") || null;
-        none = "Change the terms to counter";
+        const t = termsFor(a.draft), [give, get] = mineOf(a, s), other = s === a.from ? a.to : a.from;
+        editor(t, { give: "You give", get: `${NAMES[other]} gives you` });
+        none = unready(t) || (t.give.every((v, g) => v === give[g]) && t.get.every((v, g) => v === get[g]) ? "Change the terms to counter" : "");
+        if (!none) m = { do: "terms", want: { give: [...t.give], get: [...t.get] }, last: { do: "counter" } };
       } else list = all.filter((x) => x.do === "counter");
     } else if (p.phase === "answer") list = list.filter((x) => x.do === "accept" || x.do === "refuse");
     else if (p.phase === "discard" && list.length) {
@@ -252,7 +284,7 @@ export function cornerTable(ctx) {
       none = spoiling ? "Losing them..." : chosen < need ? `Choose ${need - chosen} more to lose` : `${chosen - need} too many: lose ${need}`;
       if (!spoiling && chosen === need) m = { do: "discards", picks: [...lose] };
     }
-    const extra = p.phase === "answer" && !a.countered && all.some((x) => ["counter", "put", "less"].includes(x.do)) ? [{ value: "counter", label: "Counter-offer", note: "name your terms" }] : [];
+    const extra = p.phase === "answer" && all.some((x) => ["counter", "put", "less"].includes(x.do)) ? [{ value: "counter", label: "Counter-offer", note: "name your terms" }] : [];
     const rank = (x) => (x.do === "settlement" ? -cornerWorth(p, x.at) : x.do === "city" ? -cornerWorth(p, x.at) : 0);
     const values = [...list.map(keyOf), ...extra.map((x) => x.value)], places = list.some((x) => x.at !== undefined);
     if (!values.includes(where)) where = places ? null : values[0] ?? null;
@@ -265,7 +297,7 @@ export function cornerTable(ctx) {
     $("do").hidden = false;
     $("do").disabled = !m;
     $("do").textContent = skinned(m ? label(p, m) : none);
-    $("do").onclick = () => { if (!m || !T.ready()) return; if (m.do === "discards") discardAll(T, m.picks); else T.play(m); };
+    $("do").onclick = () => { if (!m || !T.ready()) return; if (m.do === "discards") discardAll(T, m.picks); else if (m.do === "terms") sendTerms(T, m.want, m.last); else T.play(m); };
     $("end").hidden = !["main", "build"].includes(p.phase);
     $("end").onclick = () => { if (T.ready()) T.play({ do: "end" }); };
     // lit places: a pin on each corner or edge that can be chosen, the hexes for the bandit
@@ -293,8 +325,12 @@ export function cornerTable(ctx) {
     if (e.kind === "use") return `${who} plays a ${CARD[e.card]}${e.card === "plenty" ? `: ${e.a === e.b ? `2 ${WARES[e.a]}` : `1 ${WARES[e.a]} and 1 ${WARES[e.b]}`}` : e.card === "monopoly" ? `: ${e.n} ${WARES[e.good]} from the others` : ""}.`;
     if (e.kind === "swap") return `${who} gives the bank ${e.n} ${WARES[e.give]} for 1 ${WARES[e.get]}.`;
     if (e.kind === "ask") return `${who} offers ${NAMES[e.to]} ${deal(e)}.`;
-    if (e.kind === "counter") { const [give, get] = bundle(e); return `${who} counters: ${costText(get)} for ${costText(give)}.`; }
-    if (e.kind === "offer") return e.countered ? `${who} ${e.yes ? "agrees to" : "turns down"} ${NAMES[e.to]}'s counter${e.yes ? `: ${deal(e)}` : ""}.` : `${NAMES[e.to]} ${e.yes ? "takes" : "turns down"} ${who}'s offer${e.yes ? `: ${deal(e)}` : ""}.`;
+    if (e.kind === "counter") { const [give, get] = bundle(e), mine = e.from === e.seat; return `${who} counters: ${costText(mine ? give : get)} for ${costText(mine ? get : give)}.`; }
+    if (e.kind === "offer") {
+      if (!e.countered) return `${NAMES[e.to]} ${e.yes ? "takes" : "turns down"} ${who}'s offer${e.yes ? `: ${deal(e)}` : ""}.`;
+      const by = e.by ?? e.seat, other = by === e.seat ? e.to : e.seat; // e.by: who answered (rules version 10); before, the one who offered
+      return `${NAMES[by]} ${e.yes ? "agrees to" : "turns down"} ${NAMES[other]}'s counter${e.yes ? `: ${deal(e)}` : ""}.`;
+    }
     if (e.kind === "done") return e.build ? `${who} is done building.` : `${who} ends the turn.`;
     if (e.kind === "building") return `${who} may build: the building step.`;
     return "";
@@ -320,13 +356,13 @@ export function cornerTable(ctx) {
     "Each turn you roll two dice. Every hex showing that number gives one of its good to each village on its corners and two to each town. When the bank cannot pay everyone a good, nobody gets it, unless only one player is owed it.",
     `Build: a road (${costText(PRICE.road)}) on an edge joined to your roads or buildings; a village (${costText(PRICE.settlement)}) on a free corner your roads reach; a town (${costText(PRICE.city)}) in place of a village; a Progress card (${costText(PRICE.card)}). Each player has ${PIECES.road} roads, ${PIECES.settlement} villages and ${PIECES.city} towns.`,
     "Trade with the bank: 4 of one good for 1 of any other, 3 for 1 at a 3:1 harbour, 2 for 1 of that good at its own harbour. A harbour serves the two corners of its edge on the coast.",
-    "Trade with players, on your own turn: offer any one of them any goods for any of theirs, in any amounts. They take it, turn it down, or name other terms once, which you then take or turn down. Players may trade only with the one whose turn it is, never among themselves, and never give goods away.",
+    "Trade with players, on your own turn: offer any one of them any goods for any of theirs, in any amounts. They take it, turn it down, or send other terms back, and so on, as often as you both like. Players may trade only with the one whose turn it is, never among themselves, and never give goods away.",
     "At five and six players, after each turn comes a building step: each other player in turn may build and draw Progress cards, but not trade or play a card.",
     `A 7: nothing yields, and anyone holding more than ${LIMITS.hand} goods loses half, rounded down, and chooses what. Then the roller moves the bandit to another hex (the desert too) and takes one good, unseen, from a rival with a building on its corners. The hex under the bandit yields nothing.`,
     "Progress cards: 25 (34 at five and six players): 14 Knights, 5 point cards, and 2 each of free roads, harvest and market. A card cannot be played the turn it is drawn, only one is played a turn, and it may be played before the roll. A Knight moves the bandit as a 7 does, without the losses; free roads lays two roads; harvest takes any two goods from the bank; market names a good, and every other player gives you all of theirs.",
     `Awards, 2 points each: Longest Road, for the longest unbroken line of roads, at least ${LIMITS.road}, which a rival's village on it cuts; Largest Army, for the most Knights played, at least ${LIMITS.army}. Each passes on only when beaten; a Longest Road cut into a tie is set aside.`,
     "Openings: each player places a village and a road beside it, in order and then back again. The second village starts you with one good for each hex it touches.",
-    `Ours: our own islands, names and art; at most ${TRADE.offers} trade offers a turn, an offer turned down is not made to that player again that turn, and the beginner island fixes the board only, not where you start; the game stops after 40 rounds, which it never needs.`,
+    "Ours: our own islands, names and art. Only the player whose turn it is starts an offer; the others answer it with terms of their own. The beginner island fixes the board only, not where you start. The game stops after 40 rounds, which it never needs. Bots make at most 10 offers a turn and counter once.",
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 

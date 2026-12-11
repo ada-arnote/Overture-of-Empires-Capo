@@ -4,9 +4,11 @@
 // nothing better to make, play a knight when the robber sits on them or the largest army is in reach, and play the other
 // cards when they finish a build. They trade with the bank at their best rate and offer one for one, or two for one, to a
 // player who will take it, never to a player two points from winning; an offer of any goods they weigh by how much nearer it
-// brings their next build. In the building step between turns (five and six seats) they build what they can. The robber goes
+// brings their next build, and counter an offer once at most. In the building step between turns (five and six seats) they build what they can. The robber goes
 // where it hurts the leader most.
-import { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, dealKey, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints } from "./corner.js";
+import { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, dealKey, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints, sideOf } from "./corner.js";
+/** Offers a bot makes in a turn at most: the rules have no limit (version 10), a bot keeps its own so it never haggles on and on. */
+const OFFERS = 10;
 
 const total = (h) => h.reduce((n, v) => n + v, 0);
 const lack = (h, cost) => cost.reduce((n, c, k) => n + Math.max(0, c - h[k]), 0);
@@ -170,7 +172,7 @@ function plan(p, dice, tier) {
   const takes = (o, give, get) => shownPoints(p, o) < p.rule.goal - 2 && !p.tried.includes(dealKey(o, give, get)) && (tier === "normal" ? wants(p, o, get, give, s, costOf(o)) : plain(p, o, get, give));
   if (lack(h, cost) <= 2 + (tier === "normal" ? 1 : 0) || total(h) > p.rule.hand) for (const g of short) {
     for (const x of spare) {
-      if (p.offers > 0) for (const n of tier === "normal" && h[x] - 2 >= cost[x] && cornerRate(p, s, x) > 2 ? [1, 2] : [1]) {
+      if (p.offers < OFFERS) for (const n of tier === "normal" && h[x] - 2 >= cost[x] && cornerRate(p, s, x) > 2 ? [1, 2] : [1]) {
         const give = one(x, n), get = one(g, 1), to = [...Array(p.seats).keys()].find((o) => o !== s && takes(o, give, get));
         if (to === undefined) continue;
         const step = stepTo(p.draft || { give: one(0, 0), get: one(0, 0) }, give, get) || { do: "offer", to };
@@ -202,7 +204,10 @@ function plan(p, dice, tier) {
 export function* cornerThinking(p, dice, tier = "normal") {
   if (p.phase === "answer") { // the offer's goods are counted from the side of the one who made it: give is theirs, get is ours
     const a = p.ask, s = p.seat, say = (yes) => ({ do: yes ? "accept" : "refuse" }), h = p.hands[s];
-    if (a.countered) return say(tier === "normal" ? wants(p, s, a.give, a.get, a.to) : plain(p, s, a.give, a.get));
+    if (a.countered) { // other terms came back: take them or not, and never counter again (the rules allow it; a bot keeps it short)
+      const mine = sideOf(a, s), other = s === a.from ? a.to : a.from;
+      return say(tier === "normal" ? wants(p, s, mine.give, mine.get, other) : plain(p, s, mine.give, mine.get));
+    }
     if (tier !== "normal") return say(plain(p, s, a.get, a.give));
     const cost = target(p, s).cost;
     if (wants(p, s, a.get, a.give, a.from, cost)) return say(true);
