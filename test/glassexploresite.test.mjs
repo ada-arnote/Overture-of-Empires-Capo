@@ -43,3 +43,32 @@ test("hidden hexes, ships and settlers are drawn, and the rules card says which 
   for (const w of ["start island", "hidden", "start places", "hidden stacks|make-up", "gold"]) assert.match(text, new RegExp(w, "i"), w);
   assert.match(text, /ours/i); assert.doesNotMatch(text, BANNED);
 });
+
+test("lairs: the table has words for every move and event, draws the raider ship, lairs and crews, and the card lists the unsure readings", () => {
+  const moves = new Set(), kinds = new Set(); let drawn = 0;
+  for (const [seats, seed] of [[2, "lw a"], [4, "lw b"], [6, "lw c"]]) {
+    direct(glass, choose, { seed, options: { style: "classic", seats, explore: "lairs" }, tiers: ["normal"], each: (p, ev) => {
+      for (const x of glass.moves(p).filter((y) => y.do.startsWith("x"))) {
+        const t = exploreLabel(p, x, n);
+        assert.match(t, /\w/, x.do); assert.doesNotMatch(t, BANNED, t);
+        if (x.do.startsWith("x")) { assert.ok(EX_KINDS[EX_KIND[x.do]] || ["xharbour", "xship", "xsettler", "xcrew"].includes(x.do), x.do); moves.add(x.do); }
+      }
+      for (const e of ev) {
+        const t = exploreLine(e, p, 0, n);
+        if (t !== undefined) { assert.match(t, /\w/, e.kind); assert.doesNotMatch(t, BANNED, t); assert.doesNotMatch(t, /undefined|NaN/, t); kinds.add(e.kind); }
+      }
+      for (const t of exploreInfo(p, 0)) { assert.match(t, /\w/); assert.doesNotMatch(t, /undefined|NaN/, t); }
+      if (p.phase !== "open" && drawn++ % 40 === 0) {
+        const at = (k) => [Math.cos((Math.PI / 3) * k - Math.PI / 2), Math.sin((Math.PI / 3) * k - Math.PI / 2)];
+        explorePieces(p, shapeFor(p), at, Array.from({ length: p.seats }, () => [1, 0, 0]));
+      }
+    } });
+  }
+  for (const k of ["xhome", "xcamp", "xdock", "xcrew", "xlair", "xchase", "xraid"]) assert.ok(moves.has(k), `${k}: ${[...moves].join(",")}`);
+  for (const k of ["crew", "lair", "raid", "track", "capture"]) assert.ok(kinds.has(k), `${k}: ${[...kinds].join(",")}`);
+  const p = createMatch(glass, { seed: "lr", options: { style: "classic", seats: 3, explore: "lairs" } }).position;
+  const text = exploreRules(p).join("\n");
+  for (const w of ["crew", "raider ship", "tribute", "lair", "gold field", "track", "12 points", "unsure", "ours"]) assert.match(text, new RegExp(w, "i"), w);
+  assert.doesNotMatch(text, BANNED);
+});
+

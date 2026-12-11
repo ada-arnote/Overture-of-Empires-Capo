@@ -11,7 +11,7 @@ import { boardOf } from "../src/games/glass/rules.js";
 import { CITY_KINDS, CORNER_MOVES, EDGE_MOVES, GOODS, WARE_RGB, cityInfo, cityLabel, cityLine, cityPieces, cityRules, todoText } from "./glasscities.js";
 import { SEA_MAPS } from "../src/games/glass/sea.js";
 import { settlersOut } from "../src/games/glass/explore.js";
-import { EX_BUILDS, EX_CORNER, EX_EDGE, EX_KIND, EX_KINDS, EX_PRICE, EX_WHY, exEdge, exLeft, exSpot, exploreInfo, exploreLabel, exploreLine, explorePieces, exploreRules, exploreStatus } from "./glassexplore.js";
+import { EX_BUILDS, EX_CORNER, EX_EDGE, EX_KIND, EX_KINDS, EX_PRICE, EX_WHY, exCrews, exEdge, exLeft, exSpot, exploreInfo, exploreLabel, exploreLine, explorePieces, exploreRules, exploreStatus } from "./glassexplore.js";
 import { TRADE_KINDS, eventText, tradeInfo, tradeLabel, tradeLine, tradeRules } from "./glasstraders.js";
 import { $, NAMES, RGB, el, radio, toast } from "./table.js";
 import { skinned } from "./words.js";
@@ -27,7 +27,7 @@ const KINDS = { roll: "Roll", road: "Road", settlement: "Village", city: "Town",
 const BUILDS_BASE = { road: ["Road", "on an edge"], settlement: ["Village", "1 point, on a corner"], city: ["Town", "2 points, on a village"], card: ["Progress card", "drawn from the deck"], ship: ["Ship", "on an edge by the sea (seafaring)"] };
 const BUILDS = { ...BUILDS_BASE, ...EX_BUILDS };
 const SEA_WORDS = { outer: "the outer isles", four: "four islands", mist: "into the mist" };
-const builds = (p) => p.ex ? ["road", "settlement", "xharbour", "xship", "xsettler"] : Object.keys(BUILDS).filter((k) => (k !== "ship" || p.sea) && (k !== "card" || !p.cities)); // the cities add-on has no Progress deck to buy from
+const builds = (p) => p.ex ? ["road", "settlement", "xharbour", "xship", "xsettler", ...(exCrews(p) ? ["xcrew"] : [])] : Object.keys(BUILDS).filter((k) => (k !== "ship" || p.sea) && (k !== "card" || !p.cities)); // the cities add-on has no Progress deck to buy from
 const AWARDS = { road: "Longest Road", army: "Largest Army" };
 const SEA = [70, 116, 140], WASTEG = [150, 140, 120], GOLDG = [214, 178, 64], MIST = [176, 180, 186];
 
@@ -123,7 +123,7 @@ export function cornerTable(ctx) {
   /** The move a pointer at `off` in hex i would make: the nearest corner or edge of the kind chosen, or the hex for the gate. */
   function pickAt(T, i, off) {
     const p = T.match.position, all = legal(T);
-    if (p.phase === "robber") { const here = all.filter((m) => m.at === i); return here.length === 1 ? here[0] : here.length ? { several: here } : null; }
+    if (p.phase === "robber" || p.phase === "raid") { const here = all.filter((m) => m.at === i); return here.length === 1 ? here[0] : here.length ? { several: here } : null; }
     const list = all.filter((m) => ["road", "ship", "sail", "settlement", "city", ...CORNER_MOVES, ...EDGE_MOVES, ...EX_CORNER, ...EX_EDGE].includes(m.do)).map((m) => [m, placeIn(p, i, m)]).filter(([, w]) => w);
     if (!list.length) return null;
     const mine = list.filter(([m]) => kindOf(m) === kind), from = mine.length ? mine : list;
@@ -136,17 +136,17 @@ export function cornerTable(ctx) {
     const got = pickAt(T, i, off), p = T.match.position;
     if (got && !got.several) return T.play(got);
     if (got?.several) { kind = kindOf(got.several[0]); where = keyOf(got.several[0]); return T.refresh(); }
-    return toast(p.phase === "robber" ? "Choose another hex for the bandit." : "Nothing you can build there now: choose a lit corner or edge.");
+    return toast(p.phase === "raid" ? "Choose another sea hex for the raider ship." : p.phase === "robber" ? "Choose another hex for the bandit." : "Nothing you can build there now: choose a lit corner or edge.");
   }
   function ghost(T, i, off) {
     if (!T.ready()) return null;
     const p = T.match.position, m = pickAt(T, i, off);
     if (!m || m.several) return null;
     if (m.do === "robber") return { kind: "gate" };
-    if (m.do === "pirate") return { kind: "pirate" };
+    if (m.do === "pirate" || m.do === "xraid") return { kind: "pirate" };
     if (CORNER_MOVES.includes(m.do) || EDGE_MOVES.includes(m.do) || m.do === "xsettler") return null; // the cities add-on's knights and walls: lit pins only
     const w = placeIn(p, i, m), rgb = RGB[p.seat];
-    return ["road", "ship", "sail", "xship", "xmove"].includes(m.do) ? { kind: "edge", ship: m.do !== "road", a: w.a, b: w.b, dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat } : { kind: m.do === "city" || m.do === "xharbour" ? "town" : "depot", dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat };
+    return ["road", "ship", "sail", "xship", "xmove", "xdock"].includes(m.do) ? { kind: "edge", ship: m.do !== "road", a: w.a, b: w.b, dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat } : { kind: m.do === "city" || m.do === "xharbour" ? "town" : "depot", dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat };
   }
 
   let shore = -1; // p122: where the roll's dice lie, by the near shore
@@ -263,7 +263,7 @@ export function cornerTable(ctx) {
     const left = piecesLeft(p, s), why = (k) => (k === "card" && !p.deck.length ? "none left" : BUILDS[k] && left[k] === 0 ? "no pieces left" : BUILDS[k] && missing(h, k) ? `missing ${missing(h, k)}` : EX_WHY[k] ?? { road: "nowhere to lay one", settlement: "no free corner your roads reach", city: "no village to raise" }[k]);
     $("sources").hidden = !["main", "roll", "build", ...(p.ex ? ["sail"] : [])].includes(p.phase) || kinds.length < (p.phase === "roll" ? 2 : 1); // the dice alone need no row
     radio($("sources"), [...new Set(shown)].map((k) => ({ value: k, label: KINDS[k] ?? CITY_KINDS[k] ?? TRADE_KINDS[k] ?? EX_KINDS[k] ?? k, off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : BUILDS[k] ? costText(priceOf(k)) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
-    let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.phase === "robber" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
+    let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.phase === "robber" || p.phase === "raid" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, tileOf = (k) => (k < 5 ? tiles()[k] : WARE_RGB[k - 5]), goods = (skip, note, off) => waresOf(p).flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tileOf(i), note: note?.(i), off: off?.(i) }]));
     const zero = () => waresOf(p).map(() => 0), empty = (v) => v.every((x) => !x), nine = p.rule.offers !== undefined; // nine: a version 9 game, with its limits
@@ -350,7 +350,8 @@ export function cornerTable(ctx) {
     $("end").onclick = () => { if (T.ready()) T.play({ do: "end" }); };
     // lit places: a pin on each corner or edge that can be chosen, the hexes for the bandit
     const pins = list.filter((x) => ["road", "settlement", "city", ...CORNER_MOVES, ...EDGE_MOVES, ...EX_CORNER, ...EX_EDGE].includes(x.do) && (EX_EDGE.concat(EX_CORNER).includes(x.do) ? exSpot(x) : x.at !== NONE)).map((x) => { const [i, w] = refOf(p, x); return { at: i, dx: w.mid[0], dy: w.mid[1], aim: m === x }; });
-    T.board.light(p.phase === "robber" ? [...new Set(list.map((x) => x.at))] : [], { aim: p.phase === "robber" && m ? m.at : -1, pins });
+    const hexes = p.phase === "robber" || p.phase === "raid";
+    T.board.light(hexes ? [...new Set(list.map((x) => x.at))] : [], { aim: hexes && m ? m.at : -1, pins });
     if (kind !== seen) { seen = kind; [$("desk"), $("wheres")].find((e) => !e.hidden)?.scrollIntoView({ block: "nearest" }); }
   }
 
@@ -432,7 +433,7 @@ export function cornerTable(ctx) {
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 
-  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? "desert" : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
+  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold field ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
   const stats = (p, s) => (p.ex ? [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Gold", p.ex.gold[s]], ["Ships", p.ex.ships.filter((sh) => sh.owner === s).length], ["Settlers", settlersOut(p, s)]] : p.cities ? [["Goods and wares", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.prog[s].length], ["Knights", p.kn.filter((o) => o === s).length], ["Tracks", p.track[s].join(" / ")], ["Awards", p.longest === s ? AWARDS.road : "None"]] : [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.held[s].length + p.fresh[s].length], ["Knights played", p.knights[s]], ["Awards", Object.keys(AWARDS).filter((k) => p[k === "road" ? "longest" : "army"] === s).map((k) => AWARDS[k]).join(", ") || "None"], ...(p.over ? [["Point cards", p.vp[s]]] : [])]);
   return { board, panel, line, rules, listing, stats, seenSay, costRows, changed: () => { where = null; }, kind: (k) => { kind = k; where = null; } };
 }

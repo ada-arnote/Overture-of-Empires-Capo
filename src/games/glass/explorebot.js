@@ -4,8 +4,8 @@
 // coast is in reach, make up a lack from gold or three alike, and sail: a settler ship toward the nearest corner it may land on, an
 // empty ship toward the nearest hex still face down (or toward a settler waiting in a basin). They never offer a trade and turn down
 // any offer, and never spend Wool to sail farther.
-import { NONE, PRICE, piecesLeft, shapeFor } from "./corner.js";
-import { HARBOUR, coastal, exploreMoves, hiddenAt, landingAt, mineOf, pipsAt, reach, roadSpots, seaDist, seaRoute, settlersOut, shipSpots, shipsAt, villageSpots } from "./explore.js";
+import { NONE, PRICE, inner, piecesLeft, shapeFor } from "./corner.js";
+import { CREW, HARBOUR, LAIR_CREWS, coastal, crewsOn, crewsOut, scenOf, exploreMoves, hiddenAt, landingAt, mineOf, pipsAt, reach, roadSpots, seaDist, seaRoute, settlersOut, shipSpots, shipsAt, villageSpots } from "./explore.js";
 
 const total = (h) => h.reduce((n, v) => n + v, 0);
 const best = (list, f) => list.reduce((a, m) => (a === undefined || f(m) > f(a) ? m : a), undefined);
@@ -22,18 +22,21 @@ const landEdges = (p, cs) => { const sh = shapeFor(p), n = shipsAt(p); return [.
 /** Edges where a ship turns hexes over. */
 const faceDown = (p) => { const sh = shapeFor(p), n = shipsAt(p); return sh.edges.flatMap((e, k) => (seaRoute(p, k) && (n.get(k) ?? 0) < 2 && e.ends.some((c) => hiddenAt(p, c)) ? [k] : [])); };
 
+/** Lairs still standing that want crews: with the edges round them where a ship may stand. */
+const lairs = (p) => p.ex.lair.flatMap((l, i) => (l && !l.done && crewsOn(p, i) < LAIR_CREWS ? [i] : []));
+const lairEdges = (p) => { const sh = shapeFor(p), n = shipsAt(p); return [...new Set(lairs(p).flatMap((i) => sh.hexEdges[i]))].filter((e) => seaRoute(p, e) && (n.get(e) ?? 0) < 2); };
 /** The ship step toward where its work is: a loaded ship to a landing, an empty one to a hex face down, or to a settler in a basin. */
 function shipStep(p, s) {
   const x = p.ex, cs = landings(p, s), sh = shapeFor(p);
-  const toLand = seaDist(p, landEdges(p, cs)), toHex = seaDist(p, faceDown(p));
+  const toLand = seaDist(p, landEdges(p, cs)), toHex = seaDist(p, faceDown(p)), toLair = seaDist(p, lairEdges(p));
   const basins = cs.length ? p.built.flatMap((o, c) => (o === s && p.city[c] && x.basin[c] ? sh.corners[c].edges.filter((e) => seaRoute(p, e)) : [])) : [];
   const toBasin = seaDist(p, basins);
-  const mine = mineOf(p, s).filter((ship) => !ship.done && ship.mp > 0 && (x.cur === NONE || x.cur === ship.id)).sort((a, b) => b.cargo - a.cargo || a.id - b.id);
+  const mine = mineOf(p, s).filter((ship) => !ship.done && ship.mp > 0 && (x.cur === NONE || x.cur === ship.id)).sort((a, b) => b.cargo + b.crew - a.cargo - a.crew || a.id - b.id);
   for (const ship of mine) {
-    const map = ship.cargo ? toLand : toHex.size ? toHex : toBasin, d0 = map.get(ship.at);
+    const map = ship.cargo ? toLand : ship.crew && toLair.size ? toLair : toHex.size ? toHex : toBasin, d0 = map.get(ship.at);
     if (d0 === undefined) continue;
     const step = best(reach(p, ship).filter((r) => map.has(r.to) && map.get(r.to) < d0), (r) => -map.get(r.to) * 100 - r.cost);
-    if (step) return { do: "xmove", ship: ship.id, to: step.to, cost: step.cost };
+    if (step) return { do: "xmove", ship: ship.id, to: step.to, cost: step.cost, ...(step.toll ? { toll: 1 } : {}) };
   }
   return undefined;
 }
@@ -45,6 +48,7 @@ function wishes(p, s) {
   if (left.city > 0 && p.built.some((o, c) => o === s && !p.city[c] && coastal(p, c))) out.push({ kind: "xharbour", cost: HARBOUR });
   if (left.road > 0 && !villageSpots(p, s).length && roadSpots(p, s).some((e) => roadWorth(p, s, e) > 0)) out.push({ kind: "road", cost: PRICE.road });
   if (cs.length && settlersOut(p, s) < 2 && (p.built.some((o, c) => o === s && p.city[c] && !x.basin[c]) || mine.some((sh) => !sh.cargo))) out.push({ kind: "xsettler", cost: PRICE.settlement });
+  if (scenOf(p).crews && lairs(p).length && crewsOut(p, s) < 3 && mine.length) out.push({ kind: "xcrew", cost: CREW });
   if (mine.length < 2 && (cs.length || faceDown(p).length) && shipSpots(p, s).length) out.push({ kind: "xship", cost: PRICE.ship });
   return out;
 }
@@ -58,6 +62,7 @@ function pickFor(p, s, kind, all) {
   if (!list.length) return undefined;
   if (kind === "settlement" || kind === "xharbour") return best(list, (m) => pipsAt(p, m.at));
   if (kind === "road") return best(list, (m) => roadWorth(p, s, m.at));
+  if (kind === "xcrew") return list.find((m) => m.ship !== undefined) ?? list[0];
   if (kind === "xsettler") return list.find((m) => m.ship !== undefined) ?? list[0];
   return list[0];
 }
@@ -68,12 +73,20 @@ export function* exploreThinking(p, dice, tier = "normal") {
   yield;
   const has = (f) => all.find(f);
   if (p.phase === "roll") return all[0];
+  if (p.phase === "open") return best(all, (m) => (m.do === "xhome" || m.do === "xcamp" ? pipsAt(p, m.at) : m.do === "road" ? roadWorth(p, s, m.at) : 0));
+  if (p.phase === "raid") return best(all, (m) => (m.from === undefined ? 0 : 1 + inner.total(p.hands[m.from]))); // a seat with something to take
   if (p.phase === "answer") return has((m) => m.do === "refuse");
   if (p.phase === "discard") return best(all, (m) => h[m.good] * 10 - m.good);
+  const lair = all.find((m) => m.do === "xlair") ?? (lairs(p).length ? all.find((m) => m.do === "xtake") : undefined);
+  if (lair) return lair;
+  const chase = all.find((m) => m.do === "xchase");
+  if (chase) return chase;
   const land = best(all.filter((m) => m.do === "xland"), (m) => pipsAt(p, m.at));
   if (land) return land;
   const cs = landings(p, s);
   if (p.phase === "main" || p.phase === "sail") {
+    const crewed = lairs(p).length && has((m) => m.do === "xcload");
+    if (crewed) return crewed;
     const load = has((m) => m.do === "xload"), unload = has((m) => m.do === "xunload");
     if (load && cs.length) return load;
     if (unload && !cs.length) return unload;

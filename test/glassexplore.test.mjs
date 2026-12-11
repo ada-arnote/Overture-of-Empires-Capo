@@ -160,3 +160,156 @@ test("bot games end by reaching the points at every seat count", () => {
     assert.equal(r.over.why, "reached the points", `${seats} seats, seed ${seed}`);
   }
 });
+
+// ---- scenario "lairs": crews, a raider ship, lairs and the mission track ----
+const lairs = (seats = 3, seed = "x") => structuredClone(createMatch(glass, { seed, options: { style: "classic", seats, explore: "lairs" } }).position);
+const opened = (seats = 3, seed = "x") => { // run the free setup round with the first listed move each time
+  let p = lairs(seats, seed); const seen = [];
+  while (p.phase === "open") { const st = p.ex.open.steps[p.ex.open.k]; seen.push([st.kind, st.seat, st.owner]); p = glass.apply(p, glass.moves(p)[0], dice(1)).position; }
+  return { p, seen };
+};
+const rich = (p, s) => { p.hands[s] = [9, 9, 9, 9, 9]; p.ex.gold[s] = 9; return p; };
+
+test("lairs: the option is offered, goal is 12 at every seat count, and the setup round goes forward, back, then forward", () => {
+  assert.ok(glass.options.explore.values.includes("lairs"));
+  for (const seats of [2, 3, 4, 5, 6]) {
+    const p = lairs(seats), f = p.first;
+    assert.equal(p.rule.goal, 12); assert.equal(p.phase, "open");
+    assert.equal(p.layout, seats > 4 ? "sea-lairs-large" : "sea-lairs-small");
+    const { p: q, seen } = opened(seats);
+    const kinds = seen.map((x) => x[0]), order = (k) => seen.filter((x) => x[0] === k && x[2] < seats).map((x) => x[1]);
+    const fwd = Array.from({ length: seats }, (_, j) => (f + j) % seats);
+    assert.deepEqual(order("home"), fwd); assert.deepEqual(order("camp"), [...fwd].reverse());
+    assert.deepEqual(order("road"), fwd); assert.deepEqual(order("dock"), fwd);
+    assert.ok(kinds.lastIndexOf("home") < kinds.indexOf("road"), "harbour villages before roads");
+    if (seats === 2) assert.equal(seen.filter((x) => x[2] >= seats).length, 4, "two neutral colours place a harbour village and a village each");
+    assert.equal(q.phase, "roll"); assert.equal(q.seat, f);
+    for (let s = 0; s < seats; s++) assert.equal(q.ex.ships.filter((k) => k.owner === s).length, 1);
+    assert.equal(q.rule.goal, 12);
+  }
+});
+
+test("lairs: a crew costs a Stone and a Wool, two to a basin, nine at most", () => {
+  const { p } = opened(3, "crew"), s = p.seat, c = p.built.findIndex((o, k) => o === s && p.city[k]);
+  rich(p, s); p.phase = "build"; p.ex.cur = -1; p.ex.basin[c] = 0; p.ex.ships.forEach((k) => { if (k.owner === s) k.cargo = 0; });
+  const made = (q) => glass.moves(q).filter((m) => m.do === "xcrew" && m.at === c);
+  assert.equal(made(p).length, 1);
+  const before = p.hands[s].slice(), q1 = play(p, made(p)[0]).position;
+  assert.equal(before[1] - q1.hands[s][1], 1); assert.equal(before[4] - q1.hands[s][4], 1);
+  assert.equal(q1.ex.cbasin[c], 1);
+  const q2 = play(q1, made(q1)[0]).position;
+  assert.equal(q2.ex.cbasin[c], 2); assert.equal(made(q2).length, 0, "no third crew in a basin");
+  const q3 = structuredClone(q2); q3.ex.basin[c] = 1; q3.ex.cbasin[c] = 0; assert.equal(made(q3).length, 0, "not with a settler in it");
+  const q4 = structuredClone(p); q4.ex.cbasin[c] = 0; q4.ex.ships.push(...Array.from({ length: 9 }, (_, i) => ({ id: 90 + i, owner: s, at: 0, mp: 0, crew: 1, cargo: 0 }))); assert.equal(made(q4).length, 0, "at most nine crews");
+});
+
+test("lairs: transshipping swaps a ship's load with the basin's", () => {
+  const { p } = opened(3, "trans"), s = p.seat, c = p.built.findIndex((o, k) => o === s && p.city[k]);
+  const ship = p.ex.ships.find((k) => k.owner === s);
+  p.phase = "sail"; p.ex.cur = -1; p.ex.basin[c] = 0; p.ex.cbasin[c] = 2; ship.cargo = 1; ship.crew = 0;
+  const m = glass.moves(p).find((x) => x.do === "xtrans" && x.at === c && x.ship === ship.id);
+  assert.ok(m, "transshipping is listed beside a harbour village");
+  const q = play(p, m).position, k = q.ex.ships.find((y) => y.id === ship.id);
+  assert.deepEqual([k.cargo, k.crew, q.ex.basin[c], q.ex.cbasin[c]], [0, 2, 1, 0]);
+});
+
+test("lairs: a 7 puts the raider ship on a sea hex, and it takes a good at random, or a gold when there are none", () => {
+  const { p } = opened(3, "raid"), s = p.seat, sh = shapeFor(p);
+  p.phase = "roll"; const q = play(p, { do: "roll" }, dice(3, 4)).position;
+  assert.equal(q.phase, "raid", "the roller places the raider ship");
+  const moves = glass.moves(q); assert.ok(moves.length > 0); assert.ok(moves.every((m) => m.do === "xraid"));
+  const R = sh.radius;
+  for (const m of moves) { const [a, b] = sh.cells[m.at]; assert.ok(!q.land[m.at] && !q.ex.hide[m.at]); assert.ok(Math.max(Math.abs(a), Math.abs(b), Math.abs(a + b)) < R, "not on the frame"); assert.ok(sh.near[m.at].every((n) => !q.ex.isle[n]), "not beside the start island"); }
+  const victim = moves.find((m) => m.from !== undefined);
+  if (victim) {
+    const v = victim.from, t = q.hands[v].reduce((a, b) => a + b, 0), g = q.ex.gold[v];
+    const r = play(q, victim, dice(1)).position;
+    if (t > 0) assert.equal(r.hands[v].reduce((a, b) => a + b, 0), t - 1, "one good"); else assert.equal(r.ex.gold[v], g - 1, "or one gold");
+    assert.deepEqual(r.ex.raider, { owner: s, at: victim.at });
+  }
+  const bare = structuredClone(q); const w = (moves.find((m) => m.from !== undefined) ?? { from: 0 }).from; bare.hands[w] = [0, 0, 0, 0, 0]; bare.ex.gold[w] = 3;
+  const mv = glass.moves(bare).find((m) => m.do === "xraid" && m.from === w);
+  if (mv) { const r = play(bare, mv, dice(1)).position; assert.equal(r.ex.gold[w], 2); assert.equal(r.ex.gold[s], bare.ex.gold[s] + 1); }
+});
+
+test("lairs: a ship pays 1 gold in tribute to move on a raider hex's routes, once a turn", () => {
+  const { p } = opened(3, "toll"), s = p.seat, sh = shapeFor(p);
+  p.phase = "sail"; p.ex.cur = -1; p.ex.gold[s] = 5;
+  const ship = p.ex.ships.find((k) => k.owner === s); ship.mp = 4; ship.moved = 0;
+  const free = glass.moves(p).filter((m) => m.do === "xmove" && m.ship === ship.id && !m.toll);
+  assert.ok(free.length > 0);
+  const edges = new Set(sh.hexEdges.flatMap((e, i) => (e.includes(ship.at) ? [i] : []))); // hexes the ship lies on
+  const hex = [...edges][0];
+  p.ex.raider = { owner: (s + 1) % 3, at: hex };
+  const pay = glass.moves(p).filter((m) => m.do === "xmove" && m.ship === ship.id && m.toll);
+  assert.ok(pay.length > 0, "a move that leaves the raider's routes costs tribute");
+  const q = play(p, pay[0]).position, k = q.ex.ships.find((y) => y.id === ship.id);
+  assert.equal(q.ex.gold[s], 4); assert.equal(k.paid, 1);
+  p.ex.gold[s] = 0; assert.equal(glass.moves(p).filter((m) => m.do === "xmove" && m.toll).length, 0, "no gold, no tribute");
+});
+
+test("lairs: a ship beside a raider ship chases it off on a 6 and not otherwise", () => {
+  const { p } = opened(3, "chase"), s = p.seat, sh = shapeFor(p);
+  p.phase = "sail"; p.ex.cur = -1;
+  const ship = p.ex.ships.find((k) => k.owner === s); ship.mp = 4; ship.moved = 0;
+  const hex = sh.edges[ship.at].hexes.find((i) => !p.land[i]);
+  p.ex.raider = { owner: (s + 1) % 3, at: hex };
+  const m = glass.moves(p).find((x) => x.do === "xchase" && x.ship === ship.id);
+  assert.ok(m, "chasing is listed beside the raider ship");
+  const miss = play(p, m, dice(3)).position;
+  assert.deepEqual(miss.ex.raider, p.ex.raider); assert.equal(miss.ex.ships.find((y) => y.id === ship.id).chased, 1);
+  assert.ok(!glass.moves(miss).some((x) => x.do === "xchase" && x.ship === ship.id), "once a turn");
+  const hit = play(p, m, dice(6)).position;
+  assert.equal(hit.phase, "raid"); assert.equal(hit.back, "sail"); assert.equal(hit.ex.raider, null);
+  const back = play(hit, glass.moves(hit)[0]).position;
+  assert.equal(back.phase, "sail"); assert.equal(back.ex.raider.owner, s);
+});
+
+test("lairs: three crews on a lair take it at the turn's end: gold, a hero, track points and the card", () => {
+  const { p } = opened(3, "capture"), s = p.seat, o = (s + 1) % 3, n = p.ex.hide.length;
+  const i = p.ex.lair.findIndex((l) => l === null), at = [...Array(n).keys()].find((k) => !p.land[k] && !p.ex.hide[k]);
+  p.ex.hide[at] = 0; p.good[at] = 5; p.num[at] = 8; p.ex.lair[at] = { crews: Array(3).fill(0), done: 0 };
+  p.ex.lair[at].crews[s] = 2; p.ex.lair[at].crews[o] = 1;
+  p.phase = "sail"; p.ex.cur = -1; const g = p.ex.gold.slice();
+  const q = play(p, { do: "end" }, dice(2, 5, 1, 4)).position;
+  assert.equal(q.ex.lair[at].done, 1, "the lair is taken");
+  assert.equal(q.ex.gold[s] - g[s], 2); assert.equal(q.ex.gold[o] - g[o], 2);
+  assert.ok(q.ex.track.lairs.at[s] >= 1 && q.ex.track.lairs.at[o] >= 1);
+  const pts = (t, who) => TRACK_STEPS.slice(0, 0).length + (t.at[who] ? TRACK_STEPS[t.at[who] - 1] : 0);
+  for (const who of [s, o]) assert.ok(q.tvp[who] >= pts(q.ex.track.lairs, who), "the marker's points count");
+  assert.ok([s, o].includes(q.ex.track.lairs.card), "the farthest marker holds the card");
+  void i;
+});
+const TRACK_STEPS = [1, 1, 2, 2, 2, 3, 3];
+
+test("lairs: the track pays 1,1,2,2,2,3,3 to the marker on the space, and the card goes to the first to arrive on a tie", () => {
+  const lone = (seed, at, stamp) => { // seat 0 takes a lair alone (two spaces: taker and hero), the others stand where we put them
+    const { p } = opened(3, seed), s = p.seat, t = p.ex.track.lairs, hex = [...Array(p.ex.hide.length).keys()].find((k) => !p.land[k] && !p.ex.hide[k]);
+    p.ex.lair[hex] = { crews: Array(3).fill(0), done: 0 }; p.ex.lair[hex].crews[s] = 3;
+    Object.assign(t, { at: at(s), stamp: stamp.slice(), n: 9, card: -1 }); p.phase = "sail"; p.ex.cur = -1;
+    return { s, q: play(p, { do: "end" }, dice(1)).position };
+  };
+  const { s, q } = lone("farthest", (me) => [0, 1, 2].map((k) => (k === me ? 2 : 7)), [1, 2, 3]);
+  const far = [0, 1, 2].find((k) => k !== s);
+  assert.equal(q.ex.track.lairs.at[s], 4); assert.equal(q.tvp[s], TRACK_STEPS[3]);
+  assert.equal(q.tvp[far], TRACK_STEPS[6] + (q.ex.track.lairs.card === far ? 1 : 0));
+  assert.equal(q.ex.track.lairs.card, [0, 1, 2].filter((k) => k !== s).sort((a, b) => q.ex.track.lairs.stamp[a] - q.ex.track.lairs.stamp[b])[0], "the first to arrive on the farthest space holds the card");
+  const tie = lone("tie", () => [5, 5, 5], [4, 3, 2]); // all on 5; the one with the lowest stamp arrived first, but the taker has moved on to 7
+  assert.equal(tie.q.ex.track.lairs.at[tie.s], 7); assert.equal(tie.q.ex.track.lairs.card, tie.s);
+  const hold = [0, 1, 2].filter((k) => k !== tie.s);
+  assert.equal(tie.q.tvp[hold[0]], TRACK_STEPS[4]); assert.equal(tie.q.tvp[tie.s], TRACK_STEPS[6] + 1);
+});
+
+test("lairs: bot games reach the goal of 12 at two to six seats", () => {
+  for (const seats of [2, 3, 4, 5, 6]) {
+    const r = direct(glass, choose, { seed: `lairs ${seats}`, tiers: ["normal"], options: { style: "classic", seats, explore: "lairs" } });
+    assert.ok(r.over, `seats ${seats}: no end`); assert.match(r.over.why, /point/i, `seats ${seats}: ${r.over.why}`);
+    const top = Math.max(...r.position.points ?? []); void top;
+  }
+});
+
+test("lairs: with the option off or on landfall nothing of the add-on's lairs shows", () => {
+  const a = start(3), b = createMatch(glass, { seed: "x", options: { style: "classic", seats: 3 } }).position;
+  assert.deepEqual(a.ex.track, {}); assert.equal(b.ex, undefined);
+  assert.equal(glass.moves(a).some((m) => m.do === "xcrew"), false);
+});
