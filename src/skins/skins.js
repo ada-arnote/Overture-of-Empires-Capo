@@ -50,6 +50,8 @@ const TRADITIONAL = {
     plan: "development card", toll: "knight", seal: "victory point card",
     "plays works": "plays road building", "plays harvest": "plays year of plenty", "a harvest": "a year of plenty",
     "raid roll": "robber roll", spoilage: "discard",
+    // the add-ons by the original's titles, here only (ruling 200)
+    seafaring: "Seafarers", "towns and knights": "Cities & Knights", raids: "Barbarian Attack", raiders: "barbarians", exploring: "Explorers & Pirates", harbourmaster: "harbormaster", "friendly bandit": "friendly robber",
   },
   // real-time territory games
   inch: {
