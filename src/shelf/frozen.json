@@ -131,6 +131,22 @@
   "from": "262ca81:src/games/glass/rules.js",
   "sha256": "4dd70e9973653881be84a0e980b62e1d6660e43ab10d8f8c2cbe34f84a6a91e0"
  },
+ "glass/v11/bot.js": {
+  "from": "f01d8a1:src/games/glass/bot.js",
+  "sha256": "81a6112b91b864f44fb482ee515587761c775c8bd4e776109103756c23c185ef"
+ },
+ "glass/v11/corner.js": {
+  "from": "f01d8a1:src/games/glass/corner.js",
+  "sha256": "b0393eedca35241de9ba5c02e2a4b50156110e1c69c751eda8026a269449a70c"
+ },
+ "glass/v11/cornerbot.js": {
+  "from": "f01d8a1:src/games/glass/cornerbot.js",
+  "sha256": "bd7dca7344758314e8d9638ecfe8db78159c5d74bf36c12172bd831f20c2ac4b"
+ },
+ "glass/v11/rules.js": {
+  "from": "f01d8a1:src/games/glass/rules.js",
+  "sha256": "ede34f970a9205b9deb70f59e99d78d164623ef1a1145b61288ebea60ec54eee"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"
