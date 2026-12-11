@@ -3,9 +3,11 @@
 // (the good it has least of, the richest rival, the good it has most of), a broken road mended when it can pay, and everything
 // else as the bot of the game below would (citiesbot.js or cornerbot.js), held to the add-on's legal moves. In the game for two
 // it builds the neutral pieces where they block its rival, sends the bandit home from its own hexes and forces a swap with a
-// rival who holds many goods.
+// rival who holds many goods. With the fishermen it passes the old boot to the leader and spends fish on a Progress card,
+// on sending the bandit away from its own hexes, and on a road or a good when it holds plenty.
 import { citiesThinking } from "./citiesbot.js";
-import { WAYS, settleSpots, shapeFor } from "./corner.js";
+import { WAYS, settleSpots, shapeFor, shownPoints } from "./corner.js";
+import { fishTotal } from "./fish.js";
 import { cornerThinking } from "./cornerbot.js";
 import { tradersMoves } from "./traders.js";
 
@@ -35,6 +37,14 @@ export function* tradersThinking(p, dice, tier = "normal") {
     const home = all.find((m) => m.do === "tdesert"), force = all.find((m) => m.do === "force");
     if (home && p.robber !== -1 && mine(p.robber)) { yield; return home; }
     if (force && handOf(p.hands[1 - s]) >= 5 && handOf(h) <= 7) { yield; return force; }
+  }
+  if (p.fish && p.phase === "main") { // the fishermen: pass the boot on, then spend fish on the dearest thing they buy
+    const boot = all.filter((m) => m.do === "boot");
+    if (boot.length) { yield; return best(boot, (m) => shownPoints(p, m.to)); }
+    const fish = all.filter((m) => m.do === "fish"), mine = (i) => i !== -1 && shapeFor(p).hexCorners[i].some((c) => p.built[c] === s);
+    const pick = (act) => best(fish.filter((m) => m.act === act), (m) => -(m.p1 + 2 * m.p2 + 3 * m.p3) * 10 - (m.good !== undefined ? h[m.good] : 0) + (m.from !== undefined ? handOf(p.hands[m.from]) / 100 : 0));
+    const go = pick("card") ?? (mine(p.robber) ? pick("off") : undefined) ?? (fishTotal(p, s) >= 6 ? pick("road") ?? pick("pick") : undefined);
+    if (go) { yield; return go; }
   }
   const theirs = p.cities ? yield* citiesThinking(p, dice, tier) : yield* cornerThinking(p, dice, tier);
   const legal = all.find((m) => sameMove(m, theirs));

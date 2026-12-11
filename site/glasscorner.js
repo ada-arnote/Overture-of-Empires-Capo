@@ -155,7 +155,8 @@ export function cornerTable(ctx) {
     if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });
     q.built.forEach((s, c) => { if (s === NONE) return; const [i, k] = sh.corners[c].at, [dx, dy] = at(k); out.push({ kind: q.city[c] ? "town" : "depot", at: i, dx, dy, seat: s, rgb: RGB[s] }); });
     if (q.cities) out.push(...cityPieces(q, sh, at, RGB));
-    out.push({ kind: "gate", at: q.robber });
+    if (q.fish) for (const g of q.fish.grounds) out.push({ kind: "token", at: g.sea, n: g.n, pips: WAYS[g.n], hot: HOT.includes(g.n), lit: false }); // the fishermen's grounds, out at sea
+    if (q.robber !== NONE) out.push({ kind: "gate", at: q.robber }); // the fishermen's bandit may be off the island
     out.push(...rollDice(q.roll, shore, RGB[q.seat])); // p122: the roll as 3D dice on its own faces (the tilted looks; Flat and the still picture keep the 2D roll)
     return out;
   }
@@ -166,7 +167,7 @@ export function cornerTable(ctx) {
     return hexBoard(T, stage, {
       era: "medieval",
       cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === DESERT || !p.land[i] || p.good[i] === GOLD ? 6 : [2, 4, 3, 5, 9][p.good[i]]),
-      ground: (i, st) => (sea[i] ? ctx.groundOf(st, "glass", "sea", SEA) : !p.land[i] ? MIST : p.good[i] === GOLD ? GOLDG : p.good[i] === DESERT ? ctx.groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
+      ground: (i, st) => (sea[i] ? ctx.groundOf(st, "glass", "sea", SEA) : !p.land[i] ? MIST : p.good[i] === GOLD ? GOLDG : p.good[i] === DESERT ? (p.fish ? ctx.groundOf(st, "glass", "sea", SEA) : ctx.groundOf(st, "glass", "waste", WASTEG)) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
       reading: { goods: (i) => (p.land[i] && p.good[i] !== DESERT && p.good[i] !== GOLD ? p.good[i] : -1), glyphs: (st) => ctx.marks(st) || [0, 1, 2, 3, 6], get colours() { return tiles(); }, get key() { return WARES.map((name, k) => ({ name: skinned(name), rgb: tiles()[k], glyph: (ctx.marks(ctx.worn()) || [0, 1, 2, 3, 6])[k] })); }, bold: true, spots: true },
       pieces: () => pieces(T.match.position),

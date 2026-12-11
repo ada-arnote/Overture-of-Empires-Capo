@@ -12,8 +12,11 @@
 //   duo:      the game for two: two neutral builders (seats 2 and 3, with no hands) start with a village each; building a road
 //             or village builds one for a neutral too. Each turn rolls twice, the second sum differing from the first. Trade
 //             tokens buy a forced swap of two goods or the bandit's return to the desert. Not with the cities add-on.
+//   fish:     the fishermen scenario (fish.js): a lake, fishing grounds and fish tokens that buy small actions. With the game
+//             for two, fish replace its tokens. Not with the seafaring or cities add-ons.
 import { DESERT, LIMITS, NONE, cornerApply, cornerMoves, inner, piecesLeft, roadSpots, robbable, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { citiesApply, citiesMoves } from "./cities.js";
+import { fishAfter, fishApply, fishMoves, fishOn, setupFish } from "./fish.js";
 
 const { canPay, settle, give } = inner;
 const baseMoves = (p) => (p.cities ? citiesMoves(p) : cornerMoves(p));
@@ -41,7 +44,7 @@ const stack = (dice) => { const d = dice.shuffle(CARDS.map((_, k) => k)); return
 export const TOKENS = 5, TOKEN_SUPPLY = 20, BY_DESERT = 2, BY_COAST = 1, RETIRE = 2;
 export const NEUTRALS = [2, 3];
 const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on";
-export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o);
+export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o);
 /** Our own spots for the neutral villages: the corners among three land hexes furthest west and furthest east. */
 export function neutralSpots(sh) {
   const xy = (c) => { const [i, k] = sh.corners[c].at, [q, r] = sh.cells[i]; return [2 * q + r + [0, 1, 1, 0, -1, -1][k], 3 * r + [-2, -1, 1, 2, 1, -1][k]]; };
@@ -59,7 +62,7 @@ export function setupTraders(p, o, dice) {
     t.built = [...p.built];
     for (const [k, c] of neutralSpots(shapeFor(p)).entries()) t.built[c] = NEUTRALS[k];
   }
-  return { ...p, ...t };
+  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : { ...p, ...t };
 }
 
 // unsure rule: "only two points" counts the points everyone can see, and protects the bandit's own player too
@@ -124,7 +127,8 @@ export function tradersMoves(p) {
     out = out.filter((m) => m.do !== "road" && !(m.do === "settlement" && ends.includes(m.at)));
     if (canPay(p.hands[s], REPAIR)) out.push({ do: "repair" });
   }
-  if (p.duo && p.phase === "main") out.push(...duoMoves(p, s));
+  if (p.duo && p.phase === "main" && !p.fish) out.push(...duoMoves(p, s)); // the game for two with fish: fish replace its tokens
+  if (p.fish && p.phase === "main") out.push(...fishMoves(p, s));
   return out;
 }
 /** The game for two: a token action costs 1 when your points are no more than your rival's, else 2. unsure rule: the points
@@ -166,7 +170,8 @@ function happen(p, event, events) {
     }
     case "neighbours": for (const o of fromActive(p)) p.tq.push({ seat: o, kind: "give", to: (o + 1) % p.seats }); break; // unsure rule: given in turn from the roller, not at once
     case "quake": ask(each(p).filter((o) => p.quake[o] === NONE), "quake"); break;
-    case "flee": if (deserts(p).length) { p.robber = deserts(p)[0]; events.push({ kind: "flee", at: p.robber }); } break; // unsure rule: with no waste, the bandit stays
+    case "flee": if (p.fish) { p.robber = NONE; events.push({ kind: "flee", at: NONE }); } // the fishermen: the bandit leaves the island
+      else if (deserts(p).length) { p.robber = deserts(p)[0]; events.push({ kind: "flee", at: p.robber }); } break; // unsure rule: with no waste, the bandit stays
     default: break; // the plague is settled in the harvest; the rest carry nothing
   }
 }
@@ -258,7 +263,7 @@ function duoAfter(r, before, m, dice, from = 0) {
   for (const e of r.events.slice(from)) {
     if (e.kind === "settlement" && e.seat < p.seats) {
       const hx = sh.corners[e.at].hexes, coast = hx.filter((i) => p.land[i]).length < 3, desert = hx.some((i) => p.land[i] && p.good[i] === DESERT);
-      gain(e.seat, (desert ? BY_DESERT : 0) + (coast ? BY_COAST : 0));
+      if (!p.fish) gain(e.seat, (desert ? BY_DESERT : 0) + (coast ? BY_COAST : 0)); // with fish, fish come only from grounds and lakes
       if (before.phase !== "open") owed.push({ seat: e.seat, kind: "nset" });
     }
     if (e.kind === "road" && e.seat < p.seats && before.phase !== "open") owed.push({ seat: e.seat, kind: "nroad" });
@@ -287,6 +292,7 @@ function duoAfter(r, before, m, dice, from = 0) {
 function after(r, before, m, dice) {
   if (before?.duo) r = duoAfter(r, before, m, dice);
   const p = r.position;
+  if (p.fish) fishAfter(p, before, r.events, 0, dice);
   if (p.master !== undefined) {
     harbourmaster(p, r.events);
     p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0));
@@ -302,6 +308,11 @@ export function tradersApply(before, m, dice) {
     const p = structuredClone(before), s = p.seat;
     inner.take(p, s, REPAIR); p.quake[s] = NONE;
     return after({ position: p, events: [{ kind: "repair", seat: s }] }, before, m, dice);
+  }
+  if (m.do === "fish" || m.do === "boot") {
+    const p = structuredClone(before), events = [];
+    fishApply(p, m, dice, events);
+    return after({ position: p, events }, before, m, dice);
   }
   if (["force", "tdesert", "retire"].includes(m.do)) return after(tokenAct(before, m, dice), before, m, dice);
   return after(baseApply(before, m, dice), before, m, dice);

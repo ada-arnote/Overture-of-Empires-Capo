@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty on the table, Traditional's traders add-on (rules version 13, ruling 200): the words for its variants'
+// Pastorale of Plenty on the table, Traditional's traders add-on (rules versions 13 to 15, ruling 200): the words for its variants'
 // moves and events, and its part of the rules card. site/glasscorner.js asks here only when a position says `traders`; it hands
 // over its own namers (hexes, corners, edges) so nothing here imports it back.
 import { NONE } from "../src/games/glass/corner.js";
 import { BY_COAST, BY_DESERT, CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR, RETIRE, TOKENS, TOKEN_SUPPLY, tokenCost } from "../src/games/glass/traders.js";
+import { ACTS, FISH_TOKENS, GROUND_NUMS, HOLD, MORE_GROUNDS, MORE_TOKENS, actCost, fishTotal, tokenCount } from "../src/games/glass/fish.js";
 import { GOODS } from "./glasscities.js";
 import { NAMES } from "./table.js";
 
@@ -23,10 +24,14 @@ export const EVENT_WORDS = {
   none: ["A quiet year", "nothing happens"],
 };
 /** The move kinds the table groups the add-on's moves in. */
-export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens" };
+export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot" };
 /** The neutral builders of the game for two, by seat number. */
 const NEUTRAL = { 2: "the first neutral", 3: "the second neutral" };
 const tokens = (n) => `${n} ${n === 1 ? "token" : "tokens"}`;
+const fishes = (n) => `${n} fish`;
+/** What fish buy, in our words. */
+const FISH_ACTS = { off: "send the bandit off the island", rob: "take a good, drawn blind, from a player", pick: "take a good from the bank", road: "build a free road", card: "take a free Progress card" };
+const paidWith = (m) => [[m.p1, 1], [m.p2, 2], [m.p3, 3]].flatMap(([k, v]) => (k ? [`${k}×${v}`] : [])).join(" + ");
 
 /** The table's label for a traders move, or undefined when it belongs to the game below. n: { hexName, cornerName, edgeName }. */
 export function tradeLabel(p, m, n) {
@@ -41,6 +46,8 @@ export function tradeLabel(p, m, n) {
     case "force": return `Forced swap with ${NAMES[1 - p.seat]}: take 2 goods drawn blind, give 2 back, for ${tokens(tokenCost(p, p.seat))}`;
     case "tdesert": return `Send the bandit home to ${n.hexName(p, m.at)} for ${tokens(tokenCost(p, p.seat))}`;
     case "retire": return `Put back a Knight played for ${tokens(RETIRE)}`;
+    case "fish": return `${{ off: "Send the bandit off the island", rob: `Take a good, drawn blind, from ${NAMES[m.from]}`, pick: `Take 1 ${GOODS[m.good]} from the bank`, road: "Build a free road", card: "Take a free Progress card" }[m.act]} for ${fishes(actCost(p, p.seat, m.act))}, paying ${paidWith(m)}`;
+    case "boot": return `Pass the old boot to ${NAMES[m.to]}`;
     default: return undefined;
   }
 }
@@ -60,7 +67,12 @@ export function tradeLine(e, p, viewer, n) {
     case "newyear": return "The New Year card: all the event cards are shuffled again.";
     case "event": { const head = `${who} draws the event card for ${e.n}${e.n === 7 ? ": the bandit moves" : ""}.`; if (e.event === "none") return head; const [name, says] = EVENT_WORDS[e.event]; return `${head} ${name}: ${says}.`; }
     case "roll": return p.edeck && !p.cities ? `${e.n} is the number.` : undefined;
-    case "flee": return `The bandit goes back to ${n.hexName(p, e.at)}.`;
+    case "flee": return e.at === NONE ? "The bandit leaves the island." : `The bandit goes back to ${n.hexName(p, e.at)}.`;
+    case "fish": return `${who} draws ${e.got.length === 1 ? "a fish token" : `${e.got.length} fish tokens`}${viewer === e.seat && e.got.length ? ` (${e.got.join(", ")} fish)` : ""}${e.start ? " for a village by a fishing ground" : ""}.`;
+    case "boot": return e.from === undefined ? `${who} draws the old boot: they need one point more to win.` : `${NAMES[e.from]} passes the old boot to ${who}.`;
+    case "nofish": return `Not enough fish tokens for everyone on ${e.n}: nobody draws any.`;
+    case "fishback": return "The fish tokens spent are shuffled back into the supply.";
+    case "fishact": return `${who} spends ${fishes(e.fish)}: ${e.act === "rob" ? `takes ${blind(e.good)} from ${NAMES[e.from]}` : e.act === "pick" ? `takes 1 ${GOODS[e.good]} from the bank` : e.act === "card" ? "takes a free Progress card" : e.act === "off" ? "the bandit leaves the island" : "builds a free road"}.`;
     case "tpick": return `${who} takes 1 ${GOODS[e.good]}.`;
     case "tgive": return `${who} gives ${NAMES[e.to]} 1 ${GOODS[e.good]}.`;
     case "trob": return `${who} takes ${blind(e.good)} from ${NAMES[e.from]}.`;
@@ -81,7 +93,9 @@ export function tradeInfo(p, s, n) {
   const out = [];
   if (p.master !== undefined) out.push(p.master === NONE ? `Harbourmaster: nobody yet (${MASTER_AT} harbour points take it)` : p.master === s ? "Harbourmaster: yours" : `Harbourmaster: ${NAMES[p.master]}`);
   if (p.edeck) out.push(`${p.edeck.length - 1 - p.edeck.indexOf(NEWYEAR)} event cards before the New Year`);
-  if (p.duo && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
+  if (p.duo && !p.fish && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
+  if (p.fish && s >= 0 && s < p.seats) out.push(`Fish: ${fishTotal(p, s)} on ${tokens(tokenCount(p, s))}${p.fish.boot === s ? ", and the old boot (you need a point more)" : ""}`);
+  if (p.fish && p.fish.boot !== NONE && p.fish.boot !== s) out.push(`${NAMES[p.fish.boot]} holds the old boot`);
   if (p.edeck && p.quake[s] !== NONE) out.push(`Your road at ${n.edgeName(p, p.quake[s])} is broken`);
   return out;
 }
@@ -99,6 +113,12 @@ export function tradeRules(p) {
       `For two (a traders variant): two neutral builders, with no goods and no points, start with a village each, on corners we chose ourselves (the furthest west and east among three land hexes). Each road you build brings a road for a neutral of your choice, each village a village (or a road, if none fits); a neutral may hold Longest Road.`,
       `Each turn rolls twice, and the second sum must differ from the first; each roll yields (or moves the bandit) at once. Each player starts with ${tokens(TOKENS)} from a supply of ${TOKEN_SUPPLY}. A village by the desert brings ${tokens(BY_DESERT)}, on the coast ${tokens(BY_COAST)}, both ${tokens(BY_DESERT + BY_COAST)}. Once a turn you may put back a Knight played for ${tokens(RETIRE)}.`,
       "Token actions cost 1 when your points are no more than your rival's, else 2: a forced swap (take 2 goods drawn blind from your rival, then give 2 of your choice back) or sending the bandit home to the desert.",
+    ] : []),
+    ...(p?.fish ? [
+      `The fishermen (a traders scenario): the desert is a lake, inland, yielding on 2, 3, 11 and 12${p.fish.lakes.length > 1 ? " (the second lake on 4 and 10)" : ""}. Fishing grounds lie off the coast, each with a number (${[...GROUND_NUMS, ...(p.seats > 4 ? MORE_GROUNDS : [])].join(", ")}) and each by three coastal corners; where they lie is our own choice, every other sea hex along three coastal corners. When a ground's or a lake's number comes up, each village beside it draws a fish token, each town two. A second opening village by a ground draws one. The bandit starts off the island.`,
+      `The supply holds ${[1, 2, 3].map((v) => `${FISH_TOKENS[v] + (p.seats > 4 ? MORE_TOKENS[v] : 0)} tokens of ${v}`).join(", ")} fish, and an old boot. Drawn, the boot is shown at once: its holder needs one point more to win, and after rolling may pass it to a player with as many points or more. You hold at most ${HOLD} tokens; spent tokens go back once the supply runs out, and when there are not enough for everyone, nobody draws. Fish are no goods: never taken by the bandit, lost on a 7 or traded.`,
+      `Spend fish in your turn, with no change given: ${Object.entries(ACTS).map(([k, v]) => `${v} to ${FISH_ACTS[k]}`).join("; ")}.${p.duo ? " For two: fish replace the trade tokens; each player starts with two 1s, two 2s and a 3, and the player with fewer points pays one fish less." : ""}`,
+      "Unsure rules, read the commonest way: a player at seven tokens keeps the better of a new token and their smallest; \"not enough tokens\" counts the spent ones too; the bandit on the lake stops its fish; fish are spent in the main part of a turn only; the 5-6 board's second lake yields on 4 and 10; with the friendly bandit and nowhere left, it goes to the lake.",
     ] : []),
     ...(p?.traders ? ["Unsure rules, read the commonest way: only the points everyone can see count for the friendly bandit, and it spares its own player too; which card of a number carries the event; a broken road stops roads bought (not a card's free roads) and villages at its ends; the advantage and the quarrel take a good drawn blind; ties for an event's lead each take; good neighbours give in turn from the player drawing; with no desert the bandit stays; a harbourmaster below 3 harbour points gives the card back; for two: the neutral piece matches the one you built and free roads bring them too, token actions count the points everyone can see and may be taken as often as you can pay, a forced swap gives back what you hold when you hold fewer than two, with event cards the second card stands even on the same number, and neutral roads do not lift the mist."] : []),
   ];

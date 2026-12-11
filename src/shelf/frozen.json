@@ -263,6 +263,54 @@
   "from": "1082a0b:src/games/glass/tradersbot.js",
   "sha256": "0eec2d3dc20f748cdb8c06cf5398000b3a1279b66f0e942b4acce85336604fc1"
  },
+ "glass/v14/bot.js": {
+  "from": "e164839:src/games/glass/bot.js",
+  "sha256": "d7b2d85f4d38e71e64e7b754b53008d6c323e289738d00875b51b5f24ffab57a"
+ },
+ "glass/v14/cities.js": {
+  "from": "e164839:src/games/glass/cities.js",
+  "sha256": "03ebc1e1f801191d6e475f6afb7cf6d3768c1ea77b554b0a305383cea155dc81"
+ },
+ "glass/v14/citiesbot.js": {
+  "from": "e164839:src/games/glass/citiesbot.js",
+  "sha256": "c24470cb1c1c9c6b4a7cce69f33073d460358274c0583545f42268f9ddf64e36"
+ },
+ "glass/v14/corner.js": {
+  "from": "e164839:src/games/glass/corner.js",
+  "sha256": "9844618c9858bba4d6326467c50f5e8f17c1f56e715a1f8d0c363e08018e085d"
+ },
+ "glass/v14/cornerbot.js": {
+  "from": "e164839:src/games/glass/cornerbot.js",
+  "sha256": "ef2bf2c4f2ef1377d40c8d802a01cfbc1419420988cc2a12299fc039804ba4c0"
+ },
+ "glass/v14/rules.js": {
+  "from": "e164839:src/games/glass/rules.js",
+  "sha256": "bb0a105ff9fd49bda2d36bddd143d9e88924f24b62e21c0bbb4c10a4a2420585"
+ },
+ "glass/v14/sea.js": {
+  "from": "e164839:src/games/glass/sea.js",
+  "sha256": "d3ce7b25950546c22b0369913067e08ff6ebae9a429c2bca8b936038f5fb31a9"
+ },
+ "glass/v14/src/games/areas.js": {
+  "from": "e164839:src/games/areas.js",
+  "sha256": "75cc02755f9df938150d0b32b34da0a935960e2e67f7a78ee3db74a9643d53ec"
+ },
+ "glass/v14/src/games/hex.js": {
+  "from": "e164839:src/games/hex.js",
+  "sha256": "5c14c22580403562b35522cb026fb8a923ac150244ca3888d151f31d03358295"
+ },
+ "glass/v14/src/games/maps/world.js": {
+  "from": "e164839:src/games/maps/world.js",
+  "sha256": "c8d587efcd2f8e8aa7a38928769616758c2977874f5b7c89e35eaa263be9d1e0"
+ },
+ "glass/v14/traders.js": {
+  "from": "e164839:src/games/glass/traders.js",
+  "sha256": "04bf90c2ff24610c604213f6b1764e7019fd9b55449084b25d617ce3f14947d8"
+ },
+ "glass/v14/tradersbot.js": {
+  "from": "e164839:src/games/glass/tradersbot.js",
+  "sha256": "6f6fcde5cfde6be86004422864e040984574995f0121201930796ac37cc01675"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "0a94a10c62ac55b875ee1a9e2a34830306c33af6e1e655ed68bdb3b2b4a8bfc0"
