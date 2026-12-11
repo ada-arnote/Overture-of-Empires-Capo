@@ -117,12 +117,24 @@ function city(p, all) {
   return best;
 }
 
+/** What a tile is worth at a fair, as a rule of thumb: its town edges, a banner, two for a chapel, one to lay at all. */
+const fairWorth = (k) => 1 + KINDS[k].feats.reduce((a, F) => a + (F.kind === "town" ? F.edges.length + (F.market ? 1 : 0) : F.kind === "well" ? 2 : 0), 0);
+/** The fair: choose the best tile and bid half its worth; raise by one while under half the worth; buy at up to half. */
+function bazaar(p, all) {
+  const a = p.sale, half = (k) => Math.floor(fairWorth(k) / 2);
+  if (a.step === "pick") { const buy = a.tiles.reduce((b, k, i) => (k >= 0 && (b < 0 || fairWorth(k) > fairWorth(a.tiles[b])) ? i : b), -1); return all.find((m) => m.buy === buy && m.bid === Math.min(half(a.tiles[buy]), 20)) ?? all[0]; }
+  const h = half(a.tiles[a.offer]);
+  if (a.step === "raise") return a.bid + 1 <= h ? all.find((m) => m.raise === a.bid + 1) ?? all[0] : all[0];
+  return a.bid <= h ? all[0] : all[1];
+}
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
   const s = p.seat, hard = tier === "hard";
   let all = tile.moves(p);
   if (tier === "random") return dice.pick(all);
   if (p.ward) return city(p, all);
+  if (p.hold) return all[p.bag.length >= p.seats * 3 ? 0 : 1]; // a manor while there is time for things to finish round it
+  if (p.sale && p.sale.step !== "lay") return bazaar(p, all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {
     const R0 = regions(p), size = ([t, f]) => { const i = R0.info.get(R0.find(t * 16 + f)); return i.tiles * 4 + i.markets * 4 + (i.open > 0 || i.kind === "meadow" ? 1 : 0); };
@@ -161,7 +173,7 @@ export function* thinking(p, dice, tier = "normal") {
     if (m.barn >= 0) v -= 80; // a granary is spent for good
     if (m.pick === NONE && p.row.length) v -= 40; // the square is worth keeping for a hole that needs it
     if (m.put !== undefined && m.put !== NONE) {
-      const F = KINDS[m.far >= 0 ? p.laid[m.far][2] : m.pick === NONE ? FOUNT : p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
+      const F = KINDS[m.far >= 0 ? p.laid[m.far][2] : after.laid[p.laid.length][2]].feats[m.put], back = after.home[s] > p.home[s] - 1;
       if (m.mayor || m.cart) { if (!(m.mayor ? after.mayor : after.cart)[s]) v -= 50; } // the reeve or the cart: one of a kind, but not the last steward
       else if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
     }
@@ -191,6 +203,10 @@ export function explain(p, m, names, you = false) {
 const PIECE = ["steward", "elder", "keeper"];
 function reason(p, m, names) {
   if (m.ransom !== undefined) return `It pays ${names[m.ransom]} ${A(RANSOM, "point")} to have its ${PIECE[m.piece]} back.`;
+  if (m.manor !== undefined) return m.manor ? "It makes the small town a manor: nothing now, but later it scores the best feature finished beside it." : "It scores the small town rather than make it a manor.";
+  if (m.buy !== undefined) return `It chooses a tile at the fair and bids ${A(m.bid, "point")}.`;
+  if (m.raise !== undefined) return m.raise ? `It raises the bid to ${A(m.raise, "point")}.` : "It lets the bid stand.";
+  if (m.keep !== undefined) { const a = p.sale; return m.keep ? `It buys the tile, paying ${names[a.high]} ${A(a.bid, "point")}.` : `It sells the tile to ${names[a.high]} for ${A(a.bid, "point")}.`; }
   const s = p.seat, { position: q, events } = tile.apply(p, m), mine = events.filter((e) => e.kind === "score" && e.seats.includes(s) && e.when === "now");
   const others = events.filter((e) => e.kind === "score" && e.when === "now" && !e.seats.includes(s));
   const t = q.laid.length - 1, R = regions(q), before = regions(p);

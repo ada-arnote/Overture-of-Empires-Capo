@@ -94,8 +94,14 @@ function tileModel(K, k) {
     strip(o, pts, 0.19, TOP - 0.004, TOP + 0.008, c("water"));
     if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.22 : 0.13; lathe(o, [[pool + 0.025, TOP - 0.004], [pool + 0.025, TOP + 0.004], [0, TOP + 0.004]], 16, c("stone")); lathe(o, [[pool, TOP + 0.004], [pool, TOP + 0.009], [0, TOP + 0.009]], 16, c("water")); }
   }
+  for (const F of K.feats) { // a causeway: a straight road on a low stone bank, over whatever it crosses
+    if (!F.span) continue;
+    const pts = F.edges.map((e) => at(MID[e]));
+    strip(o, pts, 0.19, TOP - 0.004, TOP + 0.03, c("stone"));
+    strip(o, pts, 0.12, TOP - 0.004, TOP + 0.036, c("lane"));
+  }
   for (const F of K.feats) {
-    if (F.kind !== "lane") continue;
+    if (F.kind !== "lane" || F.span) continue;
     const line = F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 12) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]];
     const pts = line.map(at);
     strip(o, pts, 0.17, TOP - 0.004, TOP + 0.012, c("cobble"));

@@ -224,6 +224,31 @@ const COUNT_RAW = [
   [-2, 1, { town: [[2]], meadow: [[6, 7, 0, 3]] }], [-1, 1, { meadow: [[3, 4, 5, 6]] }], [0, 1, { lane: [[2]], meadow: [[3, 4], [5, 6]] }], [1, 1, { town: [[1]], meadow: [[1, 4, 5, 6]] }],
 ];
 COUNT_RAW.forEach(([, , d], i) => RAW.push([`Walled city, part ${i + 1}`, 0, { ...d, ...(d.meadow ? { city: 1 } : {}), block: 1 }]));
+/** Causeways, manors and fairs (rules version 5, an option): the original's twelve tiles (its first printing), ours drawn.
+ *  Six carry a fair; one town edge with a road to its gate may never become a manor. */
+const FAIR_RAW = [
+  ["Walled town with a fair", 2, { town: [[0, 1, 2, 3]], fair: 1 }],
+  ["Three towns, a road to the east one's gate", 1, { town: [[3], [0], [1]], lane: [[2]], gate: [2], meadow: [[4], [5]], touch: [[1, 1], [1, 2]] }],
+  ["Town across with a fair", 1, { town: [[3, 1]], meadow: [[0, 1], [4, 5]], fair: 1 }],
+  ["Town edge, a road to its gate, three fields", 1, { town: [[3]], lane: [[1]], gate: [0], meadow: [[0, 1], [2], [3, 4, 5]], touch: [[1, 0], [2, 0]], nocastle: 1 }],
+  ["Town edge, a road ending, a fair", 1, { town: [[0]], lane: [[2]], meadow: [[2, 3, 4, 5, 6, 7]], fair: 1 }],
+  ["A fair in a field", 1, { meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], fair: 1 }],
+  ["Chapel in a town across", 1, { town: [[3, 1]], well: 2, meadow: [[0, 1], [4, 5]] }],
+  ["Chapel by a straight road", 1, { lane: [[3, 1]], well: 1, meadow: [[7, 0, 1, 2], [3, 4, 5, 6]] }],
+  ["A road ending at a tavern, a fair", 1, { lane: [[2]], inn: [0], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], fair: 1 }],
+  ["Two roads ending at a fair", 1, { lane: [[0], [2]], meadow: [[5, 6, 7, 0], [1, 2, 3, 4]], fair: 1 }],
+  ["Two roads ending at a fair, a tavern", 1, { lane: [[0], [2]], inn: [1], meadow: [[5, 6, 7, 0], [1, 2, 3, 4]], fair: 1 }],
+];
+for (const [name, , d] of FAIR_RAW) RAW.push([name, 0, d]);
+/** A causeway carries a road over a tile from one field edge to the facing one: every kind with two facing field edges
+ *  has a version with one laid across them (span 0 north to south, 1 east to west), never in a bag, put in place of the
+ *  plain tile when a causeway is built on it. Its road is the kind's last feature, so the others keep their numbers. */
+const SPAN_FROM = RAW.length;
+RAW.slice(0, SPAN_FROM).forEach(([name, , d]) => {
+  if (d.fount || d.block || d.river) return;
+  const e = [0, 1, 2, 3].map((i) => (d.town || []).some((t) => t.includes(i)) || (d.lane || []).some((l) => l.includes(i)));
+  for (const a of [0, 1]) if (!e[a] && !e[a + 2]) RAW.push([`${name}, ${a ? "bridged east to west" : "bridged north to south"}`, 0, { ...d, span: a + 1 }]);
+});
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -271,6 +296,7 @@ function compile([name, count, d]) {
     feats.push({ kind: "river", edges });
     for (const e of edges) { edge[e] = RIVER; port[e * 3 + 1] = f; }
   });
+  if (d.span) { const a = d.span - 1, f = feats.push({ kind: "lane", edges: [a, a + 2], gate: -1, span: 1 }) - 1; for (const e of [a, a + 2]) { edge[e] = LANE; port[e * 3 + 1] = f; } } // a causeway, last
   // which towns each meadow touches: a town port next to one of its ports, going round the edge of the tile
   feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
@@ -282,7 +308,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -332,6 +358,12 @@ export const withCrown = (counts) => { const c = [...counts]; for (const [k, n] 
 export const withTowers = (counts) => { const c = [...counts]; for (const [k, n] of TOWER_KINDS) c[k] += n; return c; };
 export const withWyrm = (counts) => { const c = [...counts]; for (const [k, n] of WYRM_KINDS) c[k] += n; return c; };
 export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };
+export const FAIR_KINDS = FAIR_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withFairs = (counts) => { const c = [...counts]; for (const [k, n] of FAIR_KINDS) c[k] += n; return c; };
+/** Each kind's causeway versions, [north to south, east to west] (-1 where it can take none), and each version's plain kind. */
+export const SPANS = KINDS.map(() => [-1, -1]);
+export const BASE = KINDS.map((_, k) => k);
+KINDS.forEach((K, v) => { if (!K.span) return; const k = KINDS.findIndex((P) => P.name === K.name.replace(/, bridged (north to south|east to west)$/, "")); SPANS[k][K.span - 1] = v; BASE[v] = k; });
 /** A mix's counts with the taverns and great halls added. */
 export const withTaverns = (counts) => { const c = [...counts]; for (const [k, n] of TAVERN_KINDS) c[k] += n; return c; };
 const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));

@@ -799,3 +799,36 @@ test("the walled city (version 5): twelve tiles laid first, one finished town; s
   }
   assert.ok(seen.enter > 0 && seen.join > 0 && seen.land > 0, JSON.stringify(seen));
 });
+test("causeways, manors and fairs (version 5): 12 tiles, 3 causeways and 3 manors each (2 at five), the fair's market, and every piece in play", async () => {
+  const { FAIR_KINDS, SPANS } = await import("../src/games/tile/tiles.js");
+  assert.equal(FAIR_KINDS.reduce((a, [, n]) => a + n, 0), 12);
+  assert.equal(FAIR_KINDS.filter(([k]) => KINDS[k].fair).reduce((a, [, n]) => a + n, 0), 8);
+  // a causeway turns a kind into its variant with one more lane, straight from field edge to field edge
+  for (const [k, sp] of SPANS.entries()) for (const v of sp) if (v >= 0) {
+    const F = KINDS[v].feats.filter((x) => x.span);
+    assert.equal(F.length, 1, KINDS[v].name);
+    assert.equal(Math.abs(F[0].edges[0] - F[0].edges[1]), 2);
+    assert.equal(KINDS[v].feats.length, KINDS[k].feats.length + 1);
+  }
+  const on = createMatch(tile, { seed: "bz", options: { style: "classic", seats: 3, fair: true } }).position, off = createMatch(tile, { seed: "bz", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(on.bag.length + on.row.length, off.bag.length + off.row.length + 12);
+  assert.deepEqual([on.spans, on.manor], [[3, 3, 3], [3, 3, 3]]);
+  assert.equal(off.spans, undefined);
+  const five = createMatch(tile, { seed: "bz", options: { style: "classic", seats: 5, fair: true } }).position;
+  assert.deepEqual([five.spans, five.manor], [[2, 2, 2, 2, 2], [2, 2, 2, 2, 2]]);
+  // whole games: stewards are home, on the board or in an unscored manor; points sum with the market's trades
+  const seen = { causeway: 0, manor: 0, sale: 0, bid: 0, bought: 0, scored: 0 };
+  for (let g = 0; g < 4; g++) {
+    let p = createMatch(tile, { seed: "bz" + g, options: { style: "classic", seats: 2 + g, fair: true } }).position, n = 0;
+    while (!p.over && n++ < 4000) {
+      const all = tile.moves(p), m = g ? all[(n * 7 + g) % all.length] : choose(p, { below: () => 0, pick: (a) => a[0], shuffle: (a) => a }, "normal");
+      const r = lay(p, m);
+      for (const e of r.events) { if (seen[e.kind] !== undefined) seen[e.kind]++; if (e.kind === "score" && e.what === "manor") seen.scored++; }
+      p = r.position;
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o]) => o === s).length + p.manors.filter((x) => x.seat === s && !x.done).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+    assert.equal(p.bag.length, 0);
+  }
+  assert.ok(Object.values(seen).every((v) => v > 0), JSON.stringify(seen));
+});

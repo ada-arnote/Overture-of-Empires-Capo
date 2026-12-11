@@ -113,7 +113,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.21 : 0.12; g.beginPath(); g.arc(0.5, 0.5, pool, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); }
   }
   for (const F of K.feats) {
-    if (F.kind !== "lane") continue;
+    if (F.kind !== "lane" || F.span) continue; // a causeway is drawn over everything below
     g.beginPath();
     if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); }
     else { const end = F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]; g.moveTo(...MID[F.edges[0]]); g.lineTo(...end); }
@@ -126,7 +126,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.beginPath(); g.arc(ix + 0.04, iy + 0.03, 0.06, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 2 * w; g.stroke();
     g.fillStyle = P.roof; g.fillRect(ix - 0.08, iy - 0.07, 0.08, 0.07); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(ix - 0.08, iy - 0.07, 0.08, 0.07);
   });
-  if (ends >= 2 && !well) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
+  if (ends >= 2 && !well && !K.fair) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town" || F.city) continue; // the walled city is drawn above
     townPath(g, F.edges);
@@ -144,6 +144,16 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
       g.fill(); g.stroke();
     }
     for (let b = 0; b < +F.market; b++) { const bx = ax - b * 0.13; g.fillStyle = P.flag; g.beginPath(); g.moveTo(bx + 0.02, ay + 0.02); g.lineTo(bx + 0.02, ay + 0.17); g.lineTo(bx + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(bx + 0.02, ay + 0.02); g.lineTo(bx + 0.02, ay + 0.22); g.stroke(); } // a banner, or two side by side
+  }
+  for (const F of K.feats) if (F.span) { // a causeway: a road between stone parapets, straight across
+    const [a, b] = F.edges.map((e) => MID[e]);
+    g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineCap = "butt";
+    g.strokeStyle = P.wall; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = P.stone; g.lineWidth = 0.17; g.stroke(); g.strokeStyle = P.lane; g.lineWidth = 0.11; g.stroke();
+  }
+  if (K.fair) { // a fair: a striped stall in the middle of the tile
+    g.fillStyle = P.lane; g.fillRect(0.4, 0.48, 0.2, 0.12); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(0.4, 0.48, 0.2, 0.12);
+    g.beginPath(); g.moveTo(0.36, 0.49); g.lineTo(0.5, 0.36); g.lineTo(0.64, 0.49); g.closePath(); g.fillStyle = P.roof; g.fill(); g.stroke();
+    g.fillStyle = P.flag; g.beginPath(); g.moveTo(0.5, 0.36); g.lineTo(0.47, 0.49); g.lineTo(0.53, 0.49); g.closePath(); g.fill();
   }
   if (K.fount) { g.fillStyle = P.stone; g.fillRect(0.22, 0.22, 0.56, 0.56); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.22, 0.22, 0.56, 0.56); g.beginPath(); g.arc(0.5, 0.5, 0.2, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.stroke(); } // the fountain square: paving round a basin, the chapel in it
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }

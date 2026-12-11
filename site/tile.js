@@ -2,7 +2,7 @@
 // Masonry Melody (working name) on the table, in an early version: choose a place for the tile in hand, turn it,
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
-import { FOUNT, KINDS, ROTS, WARES } from "../src/games/tile/tiles.js";
+import { FOUNT, KINDS, ROTS, SPANS, WARES } from "../src/games/tile/tiles.js";
 import { GOODS, GRANARY, HEAD, NONE, QUARTERS, RANSOM, STONES, SWITCHES, elders, inQuarter, keeps, pointsOf, reeves, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
@@ -23,7 +23,9 @@ const CORNER = ["north-west", "north-east", "south-east", "south-west"];
 const waresSaid = (w) => w.flatMap((n, i) => (n ? [`${n} ${WARES[i]}`] : [])).join(" and ");
 /** The placement being put together: which tile of the row, where, turned how, and what goes with it: no piece (-1), a steward
  *  on a feature (its number), the keeper on one (KEEP + its number), the keeper called home (BACK) or the elder on one (ELDER + its number). */
-let pick = 0, at = null, rot = 0, put = NONE;
+let pick = 0, at = null, rot = 0, put = NONE, bridge = "";
+/** A move's causeway, as the panel keeps it: "" for none, else "tile,axis". */
+const spanKey = (m) => (m.span ? m.span.join() : "");
 const KEEP = 100, BACK = 200, ELDER = 300, MASON = 400, HOG = 500;
 /** A legal move as that one choice, and back: with keepers on (orchards or gardens), the moves also say keeper and back. */
 const code = (m) => (m.hog ? HOG + m.put : m.mason ? MASON + m.put : m.elder ? ELDER + m.put : m.back ? BACK : m.keeper ? KEEP + m.put : m.put);
@@ -204,6 +206,44 @@ function rollPanel(T, all) {
   $("do").onclick = () => { if (put !== NONE && T.ready()) T.play(all[put]); };
   T.board.light(all.filter((m) => m.roll).map((m) => p.laid[m.roll[0]].slice(0, 2)), { ghost: null, hand: null });
 }
+/** One choice from a short list, for the manor and the fair: the same panel shape as the cart's. */
+function listPanel(T, all, ask, rows, head, info, go, cells = []) {
+  if (!(put >= 0 && put < all.length)) put = NONE;
+  $("status").textContent = skinned(ask);
+  const dl = el("dl");
+  for (const [a, b] of info) dl.append(el("dt", a), el("dd", b));
+  $("info").replaceChildren(dl);
+  $("tiles").hidden = true;
+  radio($("wheres"), [], null, () => {});
+  $("wheres").hidden = $("where-cap").hidden = true;
+  $("men-cap").textContent = skinned(head);
+  $("men").hidden = $("men-cap").hidden = false;
+  radio($("men"), rows, put, (v) => { put = v; T.refresh(); });
+  $("preview").replaceChildren();
+  $("trap").hidden = true;
+  $("hint").hidden = !hinter(T);
+  $("hint").onclick = () => hint(T);
+  $("spin").disabled = true;
+  $("do").disabled = put === NONE;
+  $("do").textContent = skinned(put === NONE ? "Choose" : go(all[put]));
+  $("do").onclick = () => { if (put !== NONE && T.ready()) T.play(all[put]); };
+  T.board.light(cells, { ghost: null, hand: null });
+}
+/** A small town just finished: make it a manor, or let it score. */
+function holdPanel(T, all) {
+  const p = T.match.position, s = p.seat, [, t, f] = p.hold.list[0], R = shape(p.laid), i = R.info.get(R.find(t * 16 + f)), cells = i.cells.map((c) => p.laid[c].slice(0, 2));
+  listPanel(T, all, `${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}: the small town at ${cells.map(placeName).join(" and ")} is finished. Make it a manor?`,
+    [{ value: 0, label: "Make it a manor", note: "nothing now; later, the best feature finished beside it" }, { value: 1, label: "Let it score", note: `${worth({ ...R, men: new Map(), rule: p.rule }, i, "done")} now` }],
+    "The small town", [["Manors left", String(p.manor[s])], ["Points", String(pointsOf(p, s))]], (m) => (m.manor ? "Make the manor" : "Let it score"), cells);
+}
+/** The fair: choose a tile and bid, raise or pass, then buy or sell. */
+function salePanel(T, all) {
+  const p = T.match.position, a = p.sale, s = p.seat, turn = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`, info = [["Points", String(pointsOf(p, s))], ["On offer", a.tiles.filter((k) => k >= 0).map((k) => kindName(k)).join("; ")]];
+  if (a.step === "pick") return listPanel(T, all, `${turn} at the fair: choose a tile and bid for it.`, all.map((m, i) => ({ value: i, label: `${kindName(a.tiles[m.buy])}, bid ${m.bid}`, note: m.bid ? "" : "free if no one raises" })), "Tile and bid", info, () => "Bid");
+  const k = a.tiles[a.offer];
+  if (a.step === "raise") return listPanel(T, all, `${turn} at the fair: ${NAMES[a.high]} bids ${a.bid} for ${kindName(k).toLowerCase()}. Raise?`, all.map((m, i) => ({ value: i, label: m.raise ? `Raise to ${m.raise}` : "Pass", note: "" })), "Raise", info, (m) => (m.raise ? "Raise" : "Pass"));
+  listPanel(T, all, `${turn} at the fair: ${NAMES[a.high]} bids ${a.bid} for ${kindName(k).toLowerCase()}. Buy it or sell it?`, [{ value: 0, label: `Buy it, paying ${NAMES[a.high]} ${a.bid}` , note: "" }, { value: 1, label: `Sell it to ${NAMES[a.high]} for ${a.bid}`, note: "" }], "Buy or sell", info, (m) => (m.keep ? "Buy" : "Sell"));
+}
 function tap(T, x, y) {
   if (!T.ready()) return;
   const p0 = T.match.position;
@@ -244,8 +284,9 @@ function hint(T) {
   if (!B) return;
   const p = T.match.position, m = B.choose(p, chance(seedState(`hint/${T.match.seed}/${T.match.list.length}`)), "hard");
   if (m.step !== undefined) put = m.step;
-  else if (odd(m)) { pick = m.pick; at = m.at; rot = m.rot; put = WYRM + legal(T).filter((x) => x.pick === m.pick && same(x.at, m.at) && x.rot === m.rot && !bare(x)).findIndex((x) => JSON.stringify(x) === JSON.stringify(m)); }
-  else { pick = m.pick; at = m.at; rot = m.rot; put = code(m); }
+  else if (m.pick === undefined) put = legal(T).findIndex((x) => JSON.stringify(x) === JSON.stringify(m));
+  else if (odd(m)) { pick = m.pick; at = m.at; rot = m.rot; bridge = spanKey(m); put = WYRM + legal(T).filter((x) => x.pick === m.pick && same(x.at, m.at) && x.rot === m.rot && !bare(x) && spanKey(x) === spanKey(m)).findIndex((x) => JSON.stringify(x) === JSON.stringify(m)); }
+  else { pick = m.pick; at = m.at; rot = m.rot; bridge = spanKey(m); put = code(m); }
   T.refresh();
   $("do").focus({ preventScroll: true }); // Enter then lays it
   toast(`Suggested. ${B.explain(p, m, NAMES, true)}`);
@@ -370,6 +411,7 @@ const TABLE = createTable({
     { key: "reeve", label: "Reeves and carts", normal: SWITCHES.reeve.normal, values: [[false, "Off"], [true, "On, with a reeve, a cart, a granary and a fountain square each"]] },
     { key: "crown", label: "The crown and the bandit", normal: SWITCHES.crown.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "count", label: "The walled city", normal: SWITCHES.count.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "fair", label: "Causeways, manors and fairs", normal: SWITCHES.fair.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -384,6 +426,7 @@ const TABLE = createTable({
     { key: "crown", label: "The crown and the bandit", note: "Five more tiles. Whoever finishes the first town takes the crown, and loses it to whoever finishes a town of more tiles; the bandit goes the same way for roads. At the end the crown scores 1 for every finished town on the table, the bandit 1 for every finished road." },
     { key: "count", label: "The walled city", note: "Twelve tiles of a walled city are laid first, in place of the start tile, with four quarters and the provost. When someone else scores with your tile and you do not, one of your stewards may go into a quarter and you may move the provost. Before a finished town, road or chapel scores, stewards in its quarter may join it; at the end, they go out to any feature of their kind, the market's to fields.",
       warn: (s) => (s.on?.river2 ? "Not advised with the forked river: the rulebook warns a river tile may find no place beside the city." : "") },
+    { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -427,6 +470,13 @@ const TABLE = createTable({
     if (e.kind === "goods") return `${NAMES[e.seat]} finished the town and takes its goods: ${waresSaid(e.wares)}.`;
     if (e.kind === "again") return `${NAMES[e.seat]}'s mason's road or town grew: ${NAMES[e.seat]} lays one more tile.`;
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${FEATURE[e.what]}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
+    if (e.kind === "causeway") return `${NAMES[e.seat]} builds a causeway on the tile at ${placeName(e.at)}.`;
+    if (e.kind === "manor") return `${NAMES[e.seat]} makes the small town at ${e.cells.map(placeName).join(" and ")} a manor: it scores nothing now.`;
+    if (e.kind === "nomanor") return `${NAMES[e.seat]} lets the small town score.`;
+    if (e.kind === "score" && e.what === "manor") return `${who(e.seats)} scores ${e.points} for the manor at ${e.cells.map(placeName).join(" and ")}: the best feature finished beside it.`;
+    if (e.kind === "sale") return `${NAMES[e.seat]} laid a fair: ${e.tiles.length} tiles go to market before the next turn.`;
+    if (e.kind === "bid") return e.raise ? (e.points ? `${NAMES[e.seat]} raises to ${e.points}.` : `${NAMES[e.seat]} passes.`) : `${NAMES[e.seat]} chooses ${kindName(e.tile).toLowerCase()} and bids ${e.points}.`;
+    if (e.kind === "bought") return e.to === null ? `${NAMES[e.seat]} takes ${kindName(e.tile).toLowerCase()}${e.points ? ` for ${e.points}` : ", the last, for nothing"}.` : `${NAMES[e.seat]} buys ${kindName(e.tile).toLowerCase()} from ${NAMES[e.to]} for ${e.points}.`;
     if (e.kind === "discard") return `${kindName(e.tile)} fits nowhere and is set aside.`;
     if (e.kind === "season") return `Season ${e.n} ends: what is claimed scores half, and every steward comes home. ${NAMES[e.next]}, furthest behind, starts the next season.`;
     if (e.kind === "end") return `The last tile is laid. ${p.seats > 1 ? "Final scores." : ""}`.trim();
@@ -441,6 +491,8 @@ const TABLE = createTable({
     if (T.match.position.grab) return grabPanel(T, legal(T));
     if (T.match.position.ward) return wardPanel(T, legal(T));
     if (T.match.position.roll) return rollPanel(T, legal(T));
+    if (T.match.position.hold) return holdPanel(T, legal(T));
+    if (T.match.position.sale && T.match.position.sale.step !== "lay") return salePanel(T, legal(T));
     const p = T.match.position, all = legal(T), s = p.seat, square = all.some((m) => m.pick === NONE);
     if (pick === NONE ? !square : !p.row[pick] || p.row.indexOf(p.row[pick]) !== pick) pick = p.row.length ? 0 : NONE;
     const k = kindOf(p, pick), mine = all.filter((m) => m.pick === pick), places = [];
@@ -448,21 +500,27 @@ const TABLE = createTable({
     if (at && !places.some((c) => same(c, at))) at = null;
     const ab = keeps(p.rule), eld = elders(p.rule), tr = traders(p.rule), rv = reeves(p.rule), word = ["steward", ...(ab ? ["keeper"] : []), ...(eld ? ["elder"] : []), ...(tr ? ["mason", "hog"] : []), ...(rv ? ["reeve", "cart"] : [])], ways = at ? mine.filter((m) => bare(m) && same(m.at, at)).map((m) => m.rot) : ROTS[k];
     if (!ways.includes(rot)) rot = ways[0];
+    // the causeways on offer here, turned this way: none, or one on this tile or a neighbour
+    const spansHere = at ? [...new Set(mine.filter((m) => same(m.at, at) && m.rot === rot && bare(m)).map(spanKey))] : [];
+    if (!spansHere.includes(bridge)) { put = NONE; bridge = spansHere.includes("") ? "" : spansHere[0] ?? ""; }
+    const sp = bridge ? bridge.split(",").map(Number) : null, kk = sp && sp[0] === p.laid.length ? SPANS[k][(sp[1] + rot) % 2] : k;
     // the pieces on offer here, turned this way: a steward on a feature, the keeper on a well or orchard, or the keeper called home
-    const posts = at ? mine.filter((m) => same(m.at, at) && m.rot === rot && !bare(m)) : [];
+    const posts = at ? mine.filter((m) => same(m.at, at) && m.rot === rot && !bare(m) && spanKey(m) === bridge) : [];
     if (put !== NONE && (put >= WYRM ? !posts[put - WYRM] || !odd(posts[put - WYRM]) : !posts.some((m) => !odd(m) && code(m) === put))) put = NONE;
-    const wy = wyrms(p.rule), pc = put >= WYRM ? { put: NONE } : decode(put), move = !at ? null : put >= WYRM ? posts[put - WYRM] : { pick, at, rot, put: pc.put, ...(ab ? { keeper: pc.keeper, back: pc.back } : {}), ...(eld ? { elder: pc.elder } : {}), ...(tr ? { mason: pc.mason, hog: pc.hog } : {}), ...(wy ? { far: NONE, sprite: null, oust: null } : {}), ...(p.tall ? { tower: NONE, top: NONE } : {}), ...(rv ? { mayor: false, cart: false, barn: NONE } : {}) };
+    const wy = wyrms(p.rule), pc = put >= WYRM ? { put: NONE } : decode(put), move = !at ? null : put >= WYRM ? posts[put - WYRM] : { pick, at, rot, put: pc.put, ...(ab ? { keeper: pc.keeper, back: pc.back } : {}), ...(eld ? { elder: pc.elder } : {}), ...(tr ? { mason: pc.mason, hog: pc.hog } : {}), ...(wy ? { far: NONE, sprite: null, oust: null } : {}), ...(p.tall ? { tower: NONE, top: NONE } : {}), ...(rv ? { mayor: false, cart: false, barn: NONE } : {}), ...(p.spans ? { span: sp } : {}) };
     $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}: ${at ? `turn it, choose a ${word.join(" or ")}, then lay it.` : p.coda ? "the last tile is laid: lay your fountain square in a hole, or keep it." : "choose a lit place on the board or in the list."}`);
     // the tile in hand, turned as it would be laid, and the counts that matter
     const pic = el("canvas"), dl = el("dl");
     pic.width = pic.height = 152; pic.setAttribute("role", "img"); pic.setAttribute("aria-label", `${kindName(k)}, turned ${rot} ${rot === 1 ? "time" : "times"}`);
-    tilePicture(pic, k, rot);
-    for (const [a, b] of [["Tile", kindName(k)], ["Stewards", `${p.home[s]} at home`], ...(p.tall ? [["Tower pieces", `${p.stones[s]} left`], ["Prisoners", p.jail[s].length ? p.jail[s].map(([o, q]) => `${NAMES[o]}'s ${PIECE[q]}`).join(", ") : "none"]] : []), ...(ab ? [["Keeper", p.keeper[s] ? "at home" : "out on the board"]] : []), ...(eld ? [["Elder", p.elder[s] ? "at home" : "out on the board"]] : []), ...(tr ? [["Mason", p.mason[s] ? "at home" : "out on the board"], ["Hog", p.hog[s] ? "at home" : "out on the board"], ["Goods", waresSaid(p.goods[s]) || "none yet"]] : []), ...(rv ? [["Reeve", p.mayor[s] ? "at home" : "out on the board"], ["Cart", p.cart[s] ? "at home" : "out on the board"], ["Granary", p.barn[s] ? "at home" : "built"]] : []), ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
+    tilePicture(pic, kk, rot);
+    for (const [a, b] of [["Tile", kindName(kk)], ["Stewards", `${p.home[s]} at home`], ...(p.spans ? [["Causeways", `${p.spans[s]} left${p.spanned ? ", one built this turn" : ""}`], ["Manors", `${p.manor[s]} left`]] : []), ...(p.tall ? [["Tower pieces", `${p.stones[s]} left`], ["Prisoners", p.jail[s].length ? p.jail[s].map(([o, q]) => `${NAMES[o]}'s ${PIECE[q]}`).join(", ") : "none"]] : []), ...(ab ? [["Keeper", p.keeper[s] ? "at home" : "out on the board"]] : []), ...(eld ? [["Elder", p.elder[s] ? "at home" : "out on the board"]] : []), ...(tr ? [["Mason", p.mason[s] ? "at home" : "out on the board"], ["Hog", p.hog[s] ? "at home" : "out on the board"], ["Goods", waresSaid(p.goods[s]) || "none yet"]] : []), ...(rv ? [["Reeve", p.mayor[s] ? "at home" : "out on the board"], ["Cart", p.cart[s] ? "at home" : "out on the board"], ["Granary", p.barn[s] ? "at home" : "built"]] : []), ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
     // towers: buy back a prisoner, once a turn, before or after laying
     const pay = all.filter((m) => m.ransom !== undefined).map((m) => { const b = el("button", `Pay ${NAMES[m.ransom]} ${RANSOM} for your ${PIECE[m.piece]}`); b.type = "button"; b.onclick = () => { if (T.ready()) T.play(m); }; return b; });
     // the last squares: keep it instead
     const keep = all.filter((m) => m.skip).map((m) => { const b = el("button", "Keep the fountain square"); b.type = "button"; b.onclick = () => { if (T.ready()) T.play(m); }; return b; });
-    $("info").replaceChildren(pic, dl, ...pay, ...keep);
+    // causeways: a choice of where to build one with this placement, or none
+    const ways2 = spansHere.length > 1 || bridge ? spansHere.map((v) => { const [t, ax] = v ? v.split(",").map(Number) : [], b = el("button", !v ? "No causeway" : t === p.laid.length ? `Causeway on this tile, ${ax % 2 ? "east to west" : "north to south"}` : `Causeway on the tile at ${placeName(p.laid[t])}, ${ax % 2 ? "east to west" : "north to south"}`); b.type = "button"; b.setAttribute("aria-pressed", String(v === bridge)); b.onclick = () => { bridge = v; put = NONE; T.refresh(); }; return b; }) : [];
+    $("info").replaceChildren(pic, dl, ...pay, ...keep, ...ways2);
     $("tiles").hidden = p.rule.choice < 2 && !square;
     radio($("tiles"), [...p.row.flatMap((kk, i) => (p.row.indexOf(kk) === i ? [{ value: i, label: kindName(kk) }] : [])), ...(square ? [{ value: NONE, label: kindName(FOUNT), note: "instead of the tile drawn" }] : [])], pick, (v) => { pick = v; at = null; put = NONE; rot = 0; T.refresh(); });
     $("wheres").hidden = $("where-cap").hidden = false;
@@ -471,7 +529,7 @@ const TABLE = createTable({
     $("men-cap").textContent = skinned(cap(word.join(" or "))); // the heading over the list, in the same words as the list
     radio($("men"), [none, ...posts.map((m, i) => (odd(m) ? oddChoice(p, m, i) : m.back
       ? { value: BACK, label: "Call the keeper home", note: "it scores what it stands in now" }
-      : { value: code(m), label: `${m.mason ? "Mason on the " : m.hog ? "Hog in the " : m.elder ? "Elder on the " : m.keeper ? "Keeper on the " : ""}${m.keeper || m.elder || m.mason || m.hog ? FEATURE[KINDS[k].feats[m.put].kind] : cap(FEATURE[KINDS[k].feats[m.put].kind])}, ${sideOf(k, rot, m.put)}`, note: featureNote(p, at[0], at[1], k, rot, m.put) }))], put, (v) => { put = v; T.refresh(); });
+      : { value: code(m), label: `${m.mason ? "Mason on the " : m.hog ? "Hog in the " : m.elder ? "Elder on the " : m.keeper ? "Keeper on the " : ""}${m.keeper || m.elder || m.mason || m.hog ? FEATURE[KINDS[kk].feats[m.put].kind] : cap(FEATURE[KINDS[kk].feats[m.put].kind])}, ${sideOf(kk, rot, m.put)}`, note: featureNote(sp && sp[0] < p.laid.length ? { ...p, laid: p.laid.map((c, i) => (i === sp[0] ? [c[0], c[1], SPANS[c[2]][(sp[1] + c[3]) % 2], c[3]] : c)) } : p, at[0], at[1], kk, rot, m.put) }))], put, (v) => { put = v; T.refresh(); });
     $("men").hidden = $("men-cap").hidden = !at;
     $("preview").replaceChildren(...(move ? [previewOf(T, p, move).text] : []));
     // the trap warning: a steward this placement would leave where no tile left can finish its feature
@@ -494,9 +552,9 @@ const TABLE = createTable({
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
     // p76: hand, the tile in hand for the see-through preview on a lit place: turned as chosen if it fits there that way, else its first way
     const rotAt = (x, y) => { const w = mine.filter((m) => bare(m) && same(m.at, [x, y])).map((m) => m.rot); return w.includes(rot) ? rot : w.length ? w[0] : -1; };
-    T.board.light(places, { ghost: at ? { x: at[0], y: at[1], k, r: rot, put: pc.put, keeper: pc.keeper, elder: pc.elder, mason: pc.mason, hog: pc.hog, seat: s } : null, hand: { k, seat: s, rot: rotAt } });
+    T.board.light(places, { ghost: at ? { x: at[0], y: at[1], k: kk, r: rot, put: pc.put, keeper: pc.keeper, elder: pc.elder, mason: pc.mason, hog: pc.hog, seat: s } : null, hand: { k, seat: s, rot: rotAt } });
   },
-  changed: () => { at = null; put = NONE; pick = 0; },
+  changed: () => { at = null; put = NONE; pick = 0; bridge = ""; },
   listing: (T) => { const p = T.match.position; return { head: ["Place", "Tile", "Stewards"], rows: p.laid.map(([x, y, k], t) => [placeName([x, y]), kindName(k), p.men.filter((m) => m[0] === t).map((m) => `${NAMES[m[2]]}${m[6] === 1 ? "'s reeve" : m[6] === 2 ? "'s cart" : m[5] === 1 ? "'s mason" : m[5] === 2 ? "'s hog" : m[4] ? "'s elder" : m[3] ? "'s keeper" : ""} on the ${FEATURE[KINDS[k].feats[m[1]].kind]}`).join(", ")]) }; },
   more: { label: "Tiles left by kind", body(T) {
     const p = T.match.position, left = new Map(), box = el("div", undefined, "ranks"), t = el("table");
@@ -534,6 +592,10 @@ const TABLE = createTable({
       "When a cart's road, town or chapel scores during the game, its owner may move it to a feature joined to that one, unfinished and with no one in it, or take it home: whoever laid the tile first, then the others in turn. Joined means: a road and the town at its gate, a road and the chapel it ends at, the roads of one crossing, a chapel and its roads, and the fountain square and everything round it.",
       `The granary goes, instead of a steward, on a corner of the tile you laid where four tiles meet and all four corners are field, never in a field that already has one. The stewards in that field score at once, as at the end, and come home; no steward may enter it again, and any field later joined to it scores 1 a finished town for its stewards, who come home. At the end each granary scores ${GRANARY} for each finished town of its field.`,
       "The fountain square is laid instead of drawing a tile, only into a hole with a tile on all four sides; the edges round it count as closed, and it is a chapel. After the last tile, each player still holding theirs may lay it, starting with the next player."] : []),
+    ...(r.fair ? ["Causeways, manors and fairs: twelve more tiles, and each player has " + (!p ? "three causeways and three manors (two each with five players)" : p.seats === 5 ? "two causeways and two manors" : "three causeways and three manors") + ".",
+      "A causeway carries a road straight across a tile from field edge to field edge, over whatever lies between. Once a turn, as you lay your tile, you may build one on it or on a tile beside it, as long as the new tile then fits; it makes a tile fit that would not. A tile that fits nowhere even with a causeway is set aside.",
+      "A manor: when your tile finishes a town of just two tiles, one town edge on each, held only by your stewards, you may make it a manor instead of scoring it. One steward stays in it and the rest come home. From your next turn on, whenever a road, town or chapel is finished on the manor's two tiles or the two beside each along its length, the manor scores what the most valuable of them scored, once, and its steward comes home; a manor in reach of one that scores this way scores the same. A manor not scored by the end scores nothing; in a field it counts as a finished town and one more.",
+      "A fair: when you lay a tile with a fair, after your turn as many tiles as players are drawn for the market. From your left, each player still without a tile chooses one of them and bids, maybe nothing; each other player without one may raise once, or pass. Then the chooser buys it, paying the highest bidder, or sells it to them for that bid. With no raise, the chooser pays its bid to no one. The last player takes the last tile free. Points may fall below nothing. Then, from your left, each lays the tile they have, as a turn of its own, and play goes on from your left. A fair laid at the market starts no new one."] : []),
     ...(r.count ? ["The walled city: twelve tiles laid first in place of the start tile, closed all round but for two towns and two roads leading out" + (r.river || r.river2 ? ", with the river's spring below it" : "") + ". It is one town of its own, finished from the start, which feeds the fields round it; no one stands in it, and the wyrm never enters it. It has four quarters: the citadel sends stewards to towns, the forge to roads, the chapter house to chapels, the market to fields. When a tile you lay lets others score and you score nothing, you may put one steward from your supply into any quarter, then move the provost to any quarter. Before a finished town, road or chapel scores, each player with stewards in its quarter, from the layer's left and the layer last, may send any of them to it. The quarter the provost is in sends no one. After the last tile, players take turns sending one steward at a time from a quarter to any unfinished feature of its kind (the market's to any field) until all stop; then the final scoring."] : []),
     ...(r.crown ? ["The crown and the bandit: five more tiles. Whoever lays the tile that finishes the first town takes the crown, stewards there or not, and keeps it until someone finishes a town of more tiles; a town of the same size does not take it. The bandit goes the same way for the longest finished road. At the end the crown scores 1 for every finished town on the table, the bandit 1 for every finished road."] : []),
     ...(r.traders ? ["Traders and masons: twenty of the tiles carry goods in a town, wine, wheat or wool. Whoever lays the tile that finishes a town takes its goods, stewards there or not. At the end, whoever has most of each good scores 10 for it; tied players each score it. Two tiles carry a road over a bridge: the two roads pass and do not meet. A field ringed by town edges touches every town round it.", "Each player also has a mason and a hog. Instead of a steward, send the mason to a road or town on the tile you lay where you already have a steward. Whenever you later lay a tile that adds to that road or town, you lay one more tile at once, with its own steward and scores (never a third). Instead of a steward, send the hog to a field on the tile you lay where you already have a steward: if you score that field, it scores 1 more for each finished town. Neither counts toward who has most; both come home with the stewards."] : []),
