@@ -44,6 +44,9 @@ const made = new Map();
 export function gardenModels() {
   if (made.size) return Object.fromEntries(made);
   for (const seat of [0, 1]) PLANT.forEach((f, k) => made.set(`garden-${seat}-${k}`, bake(f(base([], seat ? 8 : 18)))));
+  // the Stone a gardener sets (rules 3): a low grey boulder of three stacked, flattened lumps; the Stake: a post with a cap, set on a plant
+  made.set("garden-rock", bake(lathe(lathe([], [[0.3, 0], [0.34, 0.06], [0.27, 0.2], [0.12, 0.27], [0, 0.28]], 7, c("stone", 120), 1), [[0.18, 0.2], [0.2, 0.26], [0.1, 0.36], [0, 0.37]], 5, c("stone", 150), 1)));
+  made.set("garden-stake", bake(lathe(lathe([], [[0.045, 0], [0.04, 0.9], [0, 0.96]], 6, c("wood", 130)), [[0.1, 0.62], [0.1, 0.68], [0, 0.7]], 6, c("gold", 140))));
   made.set("garden-stone", bake(lathe([], [[0.2, 0], [0.22, 0.04], [0.16, 0.11], [0, 0.13]], 12, c("cloth"), 1)));
   return Object.fromEntries(made);
 }

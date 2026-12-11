@@ -2,7 +2,7 @@
 // The garden game's flat board: soil tiles round a pond, plants drawn in code, links as lines, and the pond meter.
 // Each kind has its own outline and each gardener their own base (a round one, a square one), so colour is never the only sign.
 // It answers the table as a board does (site/table.js): show, light, clear, layout, at, destroy; it has no looks to choose.
-import { NONE, boardOf, linksOf, meterOf } from "../src/games/garden/rules.js";
+import { NONE, STONE, boardOf, entryOf, linksOf, meterOf } from "../src/games/garden/rules.js";
 import { RGB } from "./table.js";
 
 const NS = "http://www.w3.org/2000/svg", S = 30, W = Math.sqrt(3) * S;
@@ -44,13 +44,13 @@ export function gardenBoard(T, stage, o) {
     svg = make("svg", { viewBox: `${-ext} ${-S * 1.5 * R - S * 1.4} ${2 * ext} ${S * 3 * R + S * 2.8}`, role: "img" });
     svg.setAttribute("aria-label", "The garden. The lists in the move panel choose places.");
     const tiles = make("g"), lines = make("g"), plants = make("g"), marks = make("g", { "pointer-events": "none" }), stones = make("g", { "pointer-events": "none" });
-    const bed = (i) => (p.rule.sowing === "rim" ? g.rim[i] : g.home[0][i] || g.home[1][i]);
+    const bed = (i) => entryOf(p, 0)[i] || entryOf(p, 1)[i];
     cells.forEach(([x, y], i) => {
       const t = make("polygon", { points: hex(x, y, S - 0.8), fill: g.pond[i] ? (g.ring[i] ? WATER2 : WATER) : bed(i) ? BED : SOIL[(i * 7 + (i >> 2)) % 3], stroke: g.pond[i] ? WATER : EDGE, "stroke-width": 1.4 });
       if (!g.pond[i]) t.addEventListener("click", () => o.tap(i));
       tiles.append(t);
       // Traditional's home beds: a stone edge in their gardener's colour
-      if (p.rule.sowing === "beds" && !g.pond[i]) for (const s of [0, 1]) if (g.home[s][i]) tiles.append(make("polygon", { points: hex(x, y, S - 5), fill: "none", stroke: rgb(RGB[s]), "stroke-width": 3, "stroke-dasharray": s ? "2 4" : "none", "pointer-events": "none" }));
+      if (p.rule.sowing === "beds" && !g.pond[i]) for (const s of [0, 1]) if (entryOf(p, s)[i]) tiles.append(make("polygon", { points: hex(x, y, S - 5), fill: "none", stroke: rgb(RGB[s]), "stroke-width": 3, "stroke-dasharray": s ? "2 4" : "none", "pointer-events": "none" }));
     });
     // links: a dark line under a line in the gardener's colour; a closed ring in gold
     const ring = p.over ? (T.match.events.find((e) => e.kind === "ring")?.cells || []) : [], inRing = new Set(ring.map((c, k) => `${c}.${ring[(k + 1) % ring.length]}`));
@@ -60,10 +60,16 @@ export function gardenBoard(T, stage, o) {
     }
     p.owner.forEach((s, i) => {
       if (s === NONE) return;
+      if (s === STONE) { // a Stone: a grey boulder, no one's
+        const [x, y] = cells[i], r = make("polygon", { points: [[-17, 6], [-12, -10], [2, -15], [15, -7], [17, 8], [0, 14]].map(([a, b]) => `${(x + a).toFixed(1)},${(y + b).toFixed(1)}`).join(" "), fill: "#8d8b82", stroke: EDGE, "stroke-width": 2.4 });
+        r.addEventListener("click", () => o.tap(i)); plants.append(r); return;
+      }
       const m = plantMark(p.kind[i], s, cells[i][0], cells[i][1]);
       m.addEventListener("click", () => o.tap(i));
       plants.append(m);
     });
+    // a Stake: a post beside the plant, in its gardener's colour
+    p.stake.forEach((c, s) => { if (c !== NONE && cells[c]) { const [x, y] = cells[c]; marks.append(make("rect", { x: x + 11, y: y - 22, width: 6, height: 30, rx: 2, fill: rgb(RGB[s]), stroke: EDGE, "stroke-width": 1.8 })); } });
     // the pond meter: six stones on the pond, one for each part round it, each half in the colour of a gardener whose best chain reaches it
     const meters = [0, 1].map((s) => meterOf(p, s).mask);
     for (let k = 0; k < 6; k++) {

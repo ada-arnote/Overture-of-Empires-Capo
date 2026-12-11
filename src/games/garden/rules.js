@@ -45,7 +45,7 @@ export const SWITCHES = {
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
-  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces }), // Traditional plays as the original
+  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces, tie: "shared" }), // Traditional plays as the original; equal counts share the garden (tuned by bot series: see tools/garden.mjs)
   ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }), // tuned by bot series: see tools/garden.mjs
 };
 
