@@ -11,6 +11,7 @@ import { settings } from "./shell.js";
 import { areaPicture } from "../src/map/areas.js";
 import { $, ICONS, NAMES, RGB, createTable, el, radio, sheet, toast } from "./table.js";
 import { hexBoard } from "./hexboard.js";
+import { startKit } from "./gamekit.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned, term } from "./words.js";
@@ -512,4 +513,5 @@ const T = createTable({
   },
 });
 table = T;
+startKit({ sheet }); // the app's game look (site/gamekit.css); the website page is left as it is
 campaign.mount(T); // legacy hook

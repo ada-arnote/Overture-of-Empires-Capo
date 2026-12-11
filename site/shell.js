@@ -12,8 +12,9 @@ export const CHOICES = {
   keys: [["on", "On"], ["off", "Off"]],
   panel: [["board", "Board first"], ["classic", "Classic panel"]],
 };
-// seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
-export const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 2;
+// seat patterns (hatches and dots) are an accessibility option, off unless a player turns them on (p149; they were the default from v2 on):
+// settings kept before v3 do not carry a patterns choice, as the old "on" was only the default being saved
+export const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "off", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 3;
 
 // Board first (p55): from about 1024 by 600 up, the board has most of the window. A top band holds the bar, the seats and the zoom;
 // the move is a drawer at the right edge that folds to one slim bar along the bottom. These say where, so they are tested in Node.

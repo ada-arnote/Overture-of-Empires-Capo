@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-41RPag86io5+WSB5WNkgfIdQ01POWxySzQPAZrq+5MM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uvOJJZPe8jzwOT+nZWckSC/EUqoTVB8M92e5E3cAaDc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Masonry Melody (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -493,6 +493,107 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 :is(#overview, .edge-pan, .edge-mark)[hidden], body:not(.bf) :is(#overview, .edge-pan, .edge-mark), body.side :is(#overview, .edge-pan, .edge-mark) { display: none !important }
 /* marked early (the slip rule, site/earlymark.js): a small badge and one plain line in the footer or the credit line */
 .early-mark { display: inline-flex; align-items: center; gap: 6px } .early-badge { padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-weight: 700; font-size: .85em; letter-spacing: .06em; text-transform: uppercase } .early-mark .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The game kit (p149, ruling 196): one set of panels, buttons, headings, tooltips and toasts that reads as a game, not a page.
+   It sits over table.css and takes every colour from table.css's roles, so a look (site/tablelook.js) still paints it.
+   Every rule waits for data-kit on the root, which site/gamekit.js sets only in the desktop app and only on a page that asks
+   for it (Concerto of Conquest first, Phase 5 the rest), so the website and the other games keep table.css alone.
+   1. tokens  2. app feel (no selection, cursor, scrollbars)  3. panels  4. headings  5. buttons  6. tooltips and toasts
+   7. the title screen  8. the About sheet. */
+
+/* ---- 1. tokens ---- */
+:root[data-kit] {
+  --k-frame: var(--edge);
+  --k-gloss: linear-gradient(180deg, rgb(255 255 255 / .09), rgb(255 255 255 0) 38%);
+  --k-well: rgb(var(--shade) / .55);
+  --k-engrave: 0 1px 0 rgb(255 255 255 / .12), 0 -1px 0 rgb(0 0 0 / .5);
+  --k-plate: linear-gradient(180deg, color-mix(in srgb, var(--slate) 88%, #fff), var(--slate) 55%, color-mix(in srgb, var(--slate) 80%, #000));
+  --k-chip: 3px; /* the one corner: a game's plates are nearly square, with ornament at the corners */
+  /* a 9-slice frame: a silver keyline, an inner hairline and a notch at each corner (drawn once, as a data: picture) */
+  --k-9: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' fill='none'><path d='M.75 14V3.5Q.75.75 3.5.75H14M34 .75h10.5q2.75 0 2.75 2.75V14M47.25 34v10.5q0 2.75-2.75 2.75H34M14 47.25H3.5q-2.75 0-2.75-2.75V34' stroke='%23dfe5ec' stroke-width='1.5' stroke-linecap='round'/><path d='M14 .75H34M47.25 14V34M34 47.25H14M.75 34V14' stroke='%23dfe5ec' stroke-opacity='.38' stroke-width='1'/><path d='M5 5l4 0M5 5l0 4' stroke='%23f6f8fb' stroke-opacity='.8' stroke-width='1.5' stroke-linecap='round'/></svg>");
+  --k-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M4 2.5l14 9-6.2 1.3 3.8 6.6-2.6 1.5-3.8-6.6L4.5 18z' fill='%23eef1f5' stroke='%230a121e' stroke-width='1.4' stroke-linejoin='round'/></svg>") 4 3, default;
+  --k-cursor-hand: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M9 3.5a1.6 1.6 0 013.2 0V10l.6-.1a1.5 1.5 0 012 .9l.4-.1a1.5 1.5 0 012 1.2l.2-.1a1.5 1.5 0 011.9 1.5V17c0 3-2 5-5 5h-2.5c-2 0-3.3-1-4.4-2.7L4.700 14.600a1.500 1.500 0 012.400-1.700L9 15.200z' fill='%23f6f8fb' stroke='%230a121e' stroke-width='1.3' stroke-linejoin='round'/></svg>") 10 3, pointer;
+}
+
+/* ---- 2. app feel ---- */
+:root[data-kit], :root[data-kit] body { cursor: var(--k-cursor); -webkit-user-select: none; user-select: none }
+:root[data-kit] :is(button, a, summary, [role=button], [role=radio], select, label, .pick button) { cursor: var(--k-cursor-hand) }
+:root[data-kit] :is(input, textarea, select, [contenteditable], .selectable, #sheet-body :is(p, li, pre, code)) { -webkit-user-select: text; user-select: text }
+:root[data-kit] :is(input, textarea) { cursor: text }
+:root[data-kit] :is(img, canvas, svg) { -webkit-user-drag: none }
+/* a scrollbar only where there is something to scroll, thin and in the plate's own colours */
+:root[data-kit] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent }
+:root[data-kit] ::-webkit-scrollbar { width: 8px; height: 8px }
+:root[data-kit] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 4px }
+:root[data-kit] ::-webkit-scrollbar-track { background: transparent }
+:root[data-kit] body { overscroll-behavior: none }
+
+/* ---- 3. panels: a frame, a well and a gloss ---- */
+:root[data-kit] :is(.panel, dialog.panel) {
+  border: 16px solid transparent; border-image: var(--k-9) 16 fill / 16px stretch; border-radius: 0;
+  background: var(--k-gloss), rgb(var(--shade) / .88); background-clip: padding-box; box-shadow: none; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .45));
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+:root[data-kit] dialog.panel { background: var(--k-gloss), var(--slate); filter: drop-shadow(0 18px 40px rgb(0 0 0 / .6)); padding: 10px 14px }
+:root[data-kit] dialog::backdrop { background: radial-gradient(70% 70% at 50% 45%, rgb(var(--shade) / .5), rgb(var(--shade) / .88)) }
+:root[data-kit] #bar { border-radius: 0 0 var(--k-chip) var(--k-chip); border-width: 0 14px 14px; border-image-slice: 0 16 16 fill; border-image-width: 0 14px 14px }
+/* paper stays paper: a thing read keeps its page, with a plain rule instead of the lacquer frame */
+:root[data-kit] :is(.paper, #news, #coach, #hand > *) { border-image: none; border: 1px solid var(--paper-edge); border-radius: var(--k-chip); filter: none; box-shadow: 0 6px 14px rgb(0 0 0 / .35), inset 0 0 0 3px var(--paper), inset 0 0 0 4px rgb(20 32 51 / .25) }
+:root[data-kit] .card { width: min(440px, 100%) }
+
+/* ---- 4. headings: small capitals, engraved, a rule with a diamond under the big ones ---- */
+:root[data-kit] :is(dialog h2, #sheet-title) { font: 400 var(--fs-5)/1.15 var(--display); letter-spacing: var(--caps); text-transform: uppercase; text-shadow: var(--k-engrave); padding-bottom: 14px; margin-bottom: var(--sp-4); position: relative; text-align: center }
+:root[data-kit] :is(dialog h2, #sheet-title)::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 9px; background:
+  linear-gradient(90deg, transparent, var(--edge) 30%, var(--edge) 46%, transparent 46%, transparent 54%, var(--edge) 54%, var(--edge) 70%, transparent) center 4px / 100% 1px no-repeat,
+  conic-gradient(from 45deg at 50% 50%, var(--accent) 0 25%, transparent 0) center / 7px 7px no-repeat }
+:root[data-kit] .title h1 { font-weight: 400; text-transform: none; letter-spacing: .01em; text-shadow: 0 2px 0 rgb(0 0 0 / .45), 0 6px 40px rgb(0 0 0 / .7); font-size: clamp(2.8rem, 1rem + 6vw, 6.4rem) }
+:root[data-kit] :is(.line > span, .more .head) { font: 700 var(--fs-1)/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3) }
+:root[data-kit] #round { font-family: var(--display); font-weight: 400; font-size: var(--fs-4); letter-spacing: .1em; text-transform: uppercase; text-shadow: var(--k-engrave) }
+
+/* ---- 5. buttons: a plate that bevels, sits and presses ---- */
+:root[data-kit] :is(.quiet, button.plain, .pick button, dialog .stack > button) { background: var(--k-plate); border: 1px solid var(--edge-soft); border-top-color: var(--edge); border-radius: var(--k-chip); box-shadow: 0 2px 0 rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .14); text-shadow: 0 -1px 0 rgb(0 0 0 / .5); font-weight: 700; letter-spacing: .03em }
+:root[data-kit] :is(.quiet, button.plain, .pick button, dialog .stack > button):hover:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--slate) 70%, #fff), color-mix(in srgb, var(--slate) 90%, #fff)); border-color: var(--edge) }
+:root[data-kit] :is(.main, button.go) { border-radius: var(--k-chip); background: linear-gradient(180deg, #fbfcfd, #d9e0e8 50%, #b1bfce 52%, #c6d1dd); border: 1px solid #55657a; color: #0d1726; text-shadow: 0 1px 0 rgb(255 255 255 / .6); box-shadow: 0 3px 0 rgb(0 0 0 / .5), 0 0 0 1px rgb(255 255 255 / .12), inset 0 1px 0 #fff; font-family: var(--display); font-weight: 400; letter-spacing: .08em; text-transform: uppercase }
+:root[data-kit] :is(.quiet, button.plain, .pick button, dialog .stack > button, .main, button.go):active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 3px rgb(0 0 0 / .45) }
+:root[data-kit] .pick [aria-checked=true], :root[data-kit] [aria-pressed=true]:is(button.plain, .pick button) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--slate)), color-mix(in srgb, var(--accent) 12%, var(--slate))); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), inset 0 2px 5px rgb(0 0 0 / .4) }
+:root[data-kit] button.icon { background: var(--k-plate); border: 1px solid var(--edge-soft); border-radius: var(--k-chip) }
+:root[data-kit] :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+:root[data-kit] .main:disabled, :root[data-kit] button.go:disabled { background: var(--k-well); color: var(--text-3); text-shadow: none }
+
+/* ---- 6. tooltips and toasts ---- */
+#kit-tip { position: fixed; z-index: 99; left: 0; top: 0; max-width: 260px; padding: 6px 10px; background: #0a121e; color: #eef1f5; border: 1px solid #8794a6; border-radius: var(--k-chip, 3px); box-shadow: 0 6px 16px rgb(0 0 0 / .55); font: 700 13px/1.3 var(--sans, sans-serif); letter-spacing: .02em; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s }
+#kit-tip.on { opacity: 1; transform: none }
+#kit-tip::after { content: ""; position: absolute; left: var(--ax, 50%); top: 100%; width: 8px; height: 8px; margin: -5px 0 0 -4px; background: #0a121e; border: solid #8794a6; border-width: 0 1px 1px 0; transform: rotate(45deg) }
+#kit-tip.under::after { top: auto; bottom: 100%; margin: 0 0 -5px -4px; border-width: 1px 0 0 1px }
+:root[data-kit] #toast { top: 78px; min-width: 220px; padding: 10px 34px; border: 0; border-radius: 0; border-image: none; background: linear-gradient(180deg, rgb(255 255 255 / .1), transparent 40%), #1a2c45; color: var(--text); font: 400 var(--fs-4)/1.3 var(--display); letter-spacing: .04em; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .5)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), inset 0 -2px 0 rgb(0 0 0 / .35);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%) }
+:root[data-kit] #toast::before { content: ""; position: absolute; inset: 0 14px; border-block: 2px solid var(--accent); opacity: .6; pointer-events: none }
+
+/* ---- 7. the title screen: the name, then a short column of plates. No hero copy, no links, no licence footer ---- */
+:root[data-kit] .title { max-width: none; align-items: center; justify-content: safe center; text-align: center; padding: max(5vh, 28px) 24px 40px }
+:root[data-kit] .title :is(.eyebrow, .tag) { display: none }
+:root[data-kit] .title .card { width: min(380px, 100%); border-width: 14px; padding: 6px }
+:root[data-kit] .title .card :is(.go, #own > summary) { justify-content: center }
+:root[data-kit] #quick { min-height: 62px; font-size: 22px }
+:root[data-kit] .title .links { flex-direction: column; align-items: stretch; width: min(380px, 100%); gap: 8px }
+:root[data-kit] .title .links :is(.text, a, button) { display: flex; align-items: center; justify-content: center; min-height: 46px; width: 100%; padding: 0 16px; text-decoration: none; color: var(--text); font: 700 var(--fs-2)/1 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+  background: linear-gradient(90deg, transparent, rgb(var(--shade) / .7) 18% 82%, transparent); border: 0; border-block: 1px solid var(--edge-soft); border-radius: 0; cursor: var(--k-cursor-hand) }
+:root[data-kit] .title .links :is(.text, a, button):hover { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 22%, rgb(var(--shade) / .8)) 18% 82%, transparent); border-color: var(--accent) }
+:root[data-kit] .title .links a[href]:not([href^="#"]) { display: none } /* "All games" is the app's own Home, and Home is a click on the title bar's name */
+:root[data-kit] #foot { display: none !important } /* the version, the source and the licence live in About (gamekit.js), not under the title */
+:root[data-kit] .shade { background: radial-gradient(90% 80% at 50% 45%, rgb(var(--shade) / .55), rgb(var(--shade) / .92)) }
+
+/* ---- 8. the About sheet ---- */
+:root[data-kit] .k-about { display: grid; gap: 6px; text-align: center }
+:root[data-kit] .k-about h3 { font: 400 var(--fs-6)/1.1 var(--display); letter-spacing: .02em; margin: 0 }
+:root[data-kit] .k-about p { margin: 0; color: var(--text-2); font-size: var(--fs-2) }
+:root[data-kit] .k-about .k-ver { font: 700 var(--fs-1)/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--text-3) }
+:root[data-kit] .k-about a { color: var(--accent-hi); text-decoration: none; border-bottom: 1px solid var(--edge-soft) }
+:root[data-kit] .k-about .k-fine { font-size: var(--fs-1); color: var(--text-3); margin-top: 8px }
+
+@media (prefers-reduced-motion: reduce) { #kit-tip { transition: none } }
+@media (forced-colors: active) { :root[data-kit] :is(.panel, dialog.panel) { border-image: none; border: 2px solid CanvasText } :root[data-kit] #toast { clip-path: none; border: 2px solid CanvasText } #kit-tip { border-color: CanvasText } }
 </style>
 <link rel="icon" href="../site/icons/tent/mark.svg">
 <style>
@@ -547,7 +648,7 @@ body.bf.filled:not(.side) #seats { right: calc(222px / var(--ui-scale)) }
 
 <section id="title" class="title" aria-labelledby="title-h">
   <p class="eyebrow">Overture of Empires: Capo <span class="early">Early</span></p>
-  <h1 id="title-h">Hedge and<br>Highway</h1>
+  <h1 id="title-h">Masonry<br>Melody</h1>
   <p class="tag">A tile-laying game, in an early version. Lay the countryside a tile at a time and send stewards to its roads, towns and fields.</p>
   <div class="panel card">
     <div class="go"><button id="resume" type="button" class="quiet" hidden>Continue</button><button id="quick" type="button" class="main">Play</button></div>
@@ -6266,7 +6367,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "7890ca8d";
+const BUILD = "49c613f4";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -7640,8 +7741,9 @@ const CHOICES = {
   keys: [["on", "On"], ["off", "Off"]],
   panel: [["board", "Board first"], ["classic", "Classic panel"]],
 };
-// seat patterns are on unless a player turns them off (accessibility): settings kept before they were (no `v`) do not carry the old "off"
-const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "on", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 2;
+// seat patterns (hatches and dots) are an accessibility option, off unless a player turns them on (p149; they were the default from v2 on):
+// settings kept before v3 do not carry a patterns choice, as the old "on" was only the default being saved
+const DEFAULTS = { sound: "on", volume: 60, speed: "normal", motion: "system", patterns: "off", text: "normal", keys: "on", panel: "board" }, SETTINGS_V = 3;
 
 // Board first (p55): from about 1024 by 600 up, the board has most of the window. A top band holds the bar, the seats and the zoom;
 // the move is a drawer at the right edge that folds to one slim bar along the bottom. These say where, so they are tested in Node.

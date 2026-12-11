@@ -42,10 +42,11 @@ test("the result reads as one line", () => {
   assert.equal(resultText("Game", [{ place: 1, name: "Azure", figures: [["Land", 30], ["Army", 12]] }, { place: 2, name: "Rust", figures: [] }]), "Game: 1. Azure (Land 30, Army 12); 2. Rust.");
 });
 
-test("seat patterns are on unless turned off since they became the default", () => {
-  assert.equal(DEFAULTS.patterns, "on");
-  assert.equal(parseSettings('{"patterns":"off"}').patterns, "on"); // kept before patterns were on by default: not a choice
-  assert.equal(parseSettings('{"patterns":"off","v":2}').patterns, "off");
+test("seat patterns are an accessibility option, off unless a player turns them on", () => {
+  assert.equal(DEFAULTS.patterns, "off");
+  assert.equal(parseSettings('{"patterns":"on"}').patterns, "off"); // kept before v3, when "on" was only the default being saved: not a choice
+  assert.equal(parseSettings('{"patterns":"on","v":2}').patterns, "off");
+  assert.equal(parseSettings('{"patterns":"on","v":3}').patterns, "on");
 });
 
 test("take back stops at chance and at other seats' moves, and the game still replays from its seed and moves", () => {

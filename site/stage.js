@@ -10,6 +10,7 @@
 // messages on the app's own origin, from a fixed list. The shell's rules for frames are desktop/frames.js.
 // The website never runs this: home.js starts it only in the app.
 
+export const LOAD_MIN = 700, LOAD_MAX = 20000; // the loading screen: shown at least this long, given up on after this long (ms)
 export const STAGE_KEY = "capo-stage"; // this window's game on the stage (sessionStorage), so a reload opens it again
 /** The frame's sandbox: scripts and its own origin (its saves and storage), its downloads and its outside links (the shell
  *  sends those to the system browser). Never the top page's navigation. */
@@ -137,6 +138,32 @@ export function createStage(doc, o = {}) {
     if (frame) frame.title = `Now playing: ${n}`;
   }
 
+  /** The loading screen: the game's name over a slow bar, drawn at once while its page loads. It goes when the page says ready
+   *  (kept up for LOAD_MIN so it never flashes), or after LOAD_MAX if that never comes, and it is never in the way of the keyboard. */
+  let veil = null, veilAt = 0;
+  function loading(k) {
+    unveil(true);
+    veil = doc.createElement("div");
+    veil.className = "now-loading";
+    veil.setAttribute("role", "status");
+    const inner = doc.createElement("div"), mark = doc.createElement("span"), label = doc.createElement("p"), line = doc.createElement("p"), bar = doc.createElement("span");
+    inner.className = "now-loading-in"; mark.className = "now-loading-mark"; label.className = "now-loading-name"; line.className = "now-loading-line"; bar.className = "now-loading-bar";
+    mark.setAttribute("aria-hidden", "true"); bar.setAttribute("aria-hidden", "true"); bar.append(doc.createElement("i"));
+    label.textContent = name(k); line.textContent = "Setting the table";
+    inner.append(mark, label, line, bar); veil.append(inner);
+    veilAt = Date.now();
+    stage.append(veil);
+    later(() => unveil(), LOAD_MAX);
+  }
+  function unveil(now = false) {
+    const v = veil;
+    if (!v) return;
+    veil = null;
+    if (now) { v.remove(); return; }
+    const wait = Math.max(0, LOAD_MIN - (Date.now() - veilAt));
+    later(() => { v.classList.add("done"); later(() => v.remove(), 400); }, wait);
+  }
+
   /** Puts a game on the stage: a new frame, once. A game the player opens is a new entry in the history; one reopened is not. */
   function start(p, again = false) {
     game = p.key; st = {}; ready = false; push = !again;
@@ -149,6 +176,7 @@ export function createStage(doc, o = {}) {
     // a page that has loaded is told where it stands, as its own "ready" also asks (whichever comes first)
     frame.addEventListener("load", () => { if (frame?.contentWindow?.location.href === "about:blank") return; ready = true; tell(mode === "stage" ? "shown" : "hidden"); paint(); });
     stage.append(frame);
+    loading(game);
     try { o.store?.setItem(STAGE_KEY, game); } catch { /* a reload starts at the launcher */ }
     setMode("stage");
     frame.focus();
@@ -181,6 +209,7 @@ export function createStage(doc, o = {}) {
     return closing.done.then(() => {
       closing = null;
       frame?.remove();
+      unveil(true);
       frame = null; game = null; st = {};
       try { o.store?.removeItem(STAGE_KEY); } catch { /* nothing kept */ }
       setMode(null);
@@ -240,6 +269,7 @@ export function createStage(doc, o = {}) {
     if (!d) return;
     if (d.stage === "ready") {
       ready = true;
+      unveil();
       // a page in the frame went to another game's page (Play again, a lesson): the card follows it
       const p = stagePage(frame.contentWindow.location.href, win.location.href);
       if (p && p.key !== game && o.gameName?.(p.key)) { game = p.key; st = {}; try { o.store?.setItem(STAGE_KEY, game); } catch { /* kept for this visit */ } address(); }

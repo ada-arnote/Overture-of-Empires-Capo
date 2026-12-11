@@ -86,6 +86,7 @@ export function page(html, css, js, home = "", fetches = false, from = path.join
   return assets(html, home, from)
     .replace(/<script src="source\.js"><\/script>\n?/, "") // the source pages' way to the built ones (site/source.js): not wanted in a built page
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, () => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src ${img}; font-src ${own}; media-src ${own};${talk}${workers} base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">`)
+    .replace(/<link rel="stylesheet" href="gamekit\.css">\n?/, "") // the kit rides inside the one inline sheet (its rules wait for data-kit, set only in the app)
     .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${assets(css, home, from)}</style>`)
     .replace(/<a href="\.\/" class="text">All games<\/a>/, home ? `<a href="${home}" class="text">All games</a>` : "")
     .replace(/<script type="module"[^>]*><\/script>/, () => `<script>\n${safe}\n</script>`);
@@ -105,9 +106,9 @@ if (process.argv[1]?.endsWith("bundle.mjs")) {
     let raw = `(() => {\n${bundle(path.join(root, "site", `${name}.js`), existsSync(shelf) ? [shelf] : [])}\n})();`;
     if (name === "stacking") raw = raw.replace('const BOT_CODE = "";', () => `const BOT_CODE = ${JSON.stringify(`"use strict";\n(() => {\n${bundle(path.join(root, "site", "stackbot.js"))}\n})();`)};`); // stacking hook: the helper's code inside its page
     const stamp = createHash("sha256").update(raw).digest("hex").slice(0, 8);
-    const fetches = ["world", "game"].includes(name), js = raw.replace('const BUILD = "dev";', `const BUILD = "${stamp}";`), text = page(at(`${name}.html`), at("table.css"), js, "", fetches);
+    const fetches = ["world", "game"].includes(name), js = raw.replace('const BUILD = "dev";', `const BUILD = "${stamp}";`), text = page(at(`${name}.html`), `${at("table.css")}\n${at("gamekit.css")}`, js, "", fetches);
     mkdirSync(path.join(root, "play"), { recursive: true });
-    writeFileSync(path.join(root, "play", `${name}.html`), page(at(`${name}.html`), at("table.css"), js, "../site/", true)); // shelf hook: a served page may read its own site (the community shelf); the double-click page reaches nothing
+    writeFileSync(path.join(root, "play", `${name}.html`), page(at(`${name}.html`), `${at("table.css")}\n${at("gamekit.css")}`, js, "../site/", true)); // shelf hook: a served page may read its own site (the community shelf); the double-click page reaches nothing
     writeFileSync(path.join(out, `play-${name}.html`), text);
     console.log(`dist/play-${name}.html, ${Math.round(text.length / 1000)} kB. Open it by double-click.`);
   }
