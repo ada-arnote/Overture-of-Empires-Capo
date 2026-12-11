@@ -881,7 +881,7 @@ function attacked(e, p) {
   const key = e.kind === "soaked" ? `s${e.by}` : e.by, last = told.get(key);
   if (last !== undefined && last <= p.tick && p.tick - last < 60) return "";
   told.set(key, p.tick);
-  return e.kind === "soaked" ? `${p.names[e.by]} surrounds a piece of your land: it soaks in until you break the ring.` : `${p.names[e.by]} attacks you.`;
+  return e.kind === "soaked" ? `${p.names[e.by]} surrounds a piece of your land${p.whole ? " and takes it" : ": it soaks in until you break the ring"}.` : `${p.names[e.by]} attacks you.`;
 }
 /** inchlive hook: in a game for two, the other person's own doings are told by name, or not at all. */
 const OWN = new Set(["pact", "pactend", "recall", "city", "boat", "mark", "card"]);
@@ -1030,7 +1030,7 @@ export function rules(p, want = "plain") {
     ...(plain && newer ? ["The bots never band together against a leader: every nation plays for itself."] : []),
     "Fronts: where one nation attacks another, chevrons in the attacker's colour march into the defender's land along the border they fight over, bolder for more strength. An attack on you also shows an arrow and the attacker's name and strength. Your own border with each neighbour is a clear line with a plate: your strength against theirs, and a bar for the balance. The one you aim at is gold and says what your share sends. Land you take flashes and counts up; land you lose flashes red.",
     limit ? `If nobody has${m ? " won, even in sudden death," : ""} after ${Math.floor(limit / 120)} minutes${limit % 120 ? ` ${(limit % 120) / 2} seconds` : ""}, the biggest nation wins.` : "There is no time limit.",
-    `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
+    p?.whole ? "Land wholly inside one nation, with no sea beside it, is taken by that nation at once." : `Land wholly inside one nation, with no sea beside it, soaks into that nation from its edge, up to ${ARC.soak} cells every half second. A landing on the ring breaks the circle.`,
     "If you lose all your land you are out: watch the others play on to the end, or start again.",
     rivalsLine(p),
     GIFTS,

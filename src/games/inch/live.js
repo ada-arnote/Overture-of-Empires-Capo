@@ -35,6 +35,10 @@ export const ARC = { empty: 6, hold: 5, root: 100, save: 9, front: 8, soak: 4, l
 /** Growth that is best at half full (version 14; it replaced a bonus for saving, which pulled the other way). Growth from land is
  *  multiplied by `low` tenths when the pool is empty or full, rising evenly to `high` tenths at half the limit. The Ink Dries keeps its own. */
 export const CURVE = { low: 5, high: 15 };
+/** Traditional's growth (version 15), as the genre it follows plays it: interest on the pool plus income from land, the pool capped by land
+ *  (maxOf). Interest is best at half the cap and falls to nothing at empty and at the cap, so it is a hump (humpOf); `rate` is its top, in
+ *  hundredths of the pool a tick, and income is `base` plus one for every `land` cells held. Best estimates of the original's curve, not its numbers. */
+export const INTEREST = { rate: 4, base: 1, land: 10 };
 /** The Ages' clocks (version 14), in ticks: when Age II and Age III begin (the seal opens at Age III), when the goal starts to ease and
  *  when it reaches LOW, and the clock, where the tally of land decides. A tie for the most land at the clock plays on in sudden death,
  *  until one nation holds the most, or the safety end. Sprint and Long page are Standard scaled, rounded to the half minute. */
@@ -235,6 +239,10 @@ export const humpOf = (troops, top) => (troops <= 0 || troops >= top ? 0 : Math.
  *  times the curve (CURVE), best at half full. */
 export const poolGainOf = (p, s) => {
   if (p.dries) return 1 + Math.floor(p.land[s] / 10) + Math.floor(p.troops[s] / 60);
+  if (p.interest) { // Traditional: income from land, plus interest on the pool, best at half the cap
+    const top = maxOf(p, s);
+    return Math.max(1, INTEREST.base + Math.floor(p.land[s] / INTEREST.land) + Math.floor((p.troops[s] * Math.max(0, top - p.troops[s]) * INTEREST.rate) / (top * 100)));
+  }
   const land = 1 + Math.floor(iroot(p.land[s] * ARC.root) / 10);
   return Math.max(1, Math.floor((land * (CURVE.low * 1000 + (CURVE.high - CURVE.low) * humpOf(p.troops[s], maxOf(p, s)))) / 10000));
 };
@@ -393,7 +401,8 @@ function soak(p, b, fell, events) {
     }
     if (by < 0 || (person(p, o) && (p.tick < tier(p).truce || by === pactOn(p, o))) || (person(p, by) && o !== NONE && o === pactOn(p, by))) continue;
     const outer = list.filter((c) => b.near[c].some((m) => p.owner[m] === by));
-    if (!p.dries && outer.length > ARC.soak) outer.sort((x, y) => p.order[x] - p.order[y]).length = ARC.soak;
+    if (p.whole) outer.length = 0, outer.push(...list); // encircled land is taken at once (Traditional, version 15)
+    else if (!p.dries && outer.length > ARC.soak) outer.sort((x, y) => p.order[x] - p.order[y]).length = ARC.soak;
     for (const c of outer) ring.push(c, by);
   }
   const closing = new Map(); // who is soaking up a person's land this tick
@@ -561,6 +570,8 @@ export function liveSetup(o, dice, chance) {
   p.choose = inks === "chosen";
   p.ages = ages || (set === "custom" && !!o.ages);
   p.ease = ages || (set === "custom" && !!o.ease);
+  p.interest = plain; // growth as interest plus income from land (INTEREST)
+  p.whole = plain || (set === "custom" && o.soak === "whole"); // encircled land taken at once, not ring by ring (the soak switch)
   p.band = !plain && !dries; // the plain game has no leader for the bots to band against
   p.dries = dries;
   for (const k of ["mark", "card"]) p[k] = Array(n).fill(NONE);
@@ -570,7 +581,8 @@ export function liveSetup(o, dice, chance) {
   const spots = [];
   for (let s = 0; s < n; s++) spots.push(deal(p, b, dice, spots));
   even(b, spots);
-  for (let s = 1; s < n; s++) if (!person(p, s)) claim(p, b, s, spots[s]);
+  p.late = plain; // Traditional (version 15): the bots choose their starts after the people have, by a rule (late)
+  if (!p.late) for (let s = 1; s < n; s++) if (!person(p, s)) claim(p, b, s, spots[s]);
   p.starts = spots;
   if (dries) { p.cap = spots.map((at, s) => (person(p, s) ? NONE : at)); p.fade = Array(b.n).fill(0); }
   // places: at least 6 cells from any bot's start and 4 from each other, the four kinds in turn
@@ -633,6 +645,30 @@ function even(b, spots) {
 }
 function claim(p, b, s, i) {
   for (const c of [i, ...b.near[i]]) if (b.land[c] && p.owner[c] === NONE) { p.owner[c] = s; p.land[s]++; }
+}
+/** The bots' starts in Traditional (version 15), after every person has chosen: each bot in turn takes the start with the most room that is
+ *  farthest from every start so far (up to SPREAD steps), the first in the game's own order among equals. Changes p. */
+function lateStarts(p, b) {
+  const memo = new Map(), reach = (i) => { // land within 5 steps: a start with less than half a hexagon of it is passed over, as in the deal
+    if (!memo.has(i)) { const d = new Map([[i, 0]]), list = [i]; for (let k = 0; k < list.length; k++) for (const m of b.near[list[k]]) if (b.land[m] && !d.has(m) && d.get(list[k]) < 5) { d.set(m, d.get(list[k]) + 1); list.push(m); } memo.set(i, list.length); }
+    return memo.get(i);
+  };
+  for (let s = 0; s < p.troops.length; s++) {
+    if (p.land[s]) continue;
+    let best = -1, score = -1;
+    for (const i of b.dry) {
+      if (!startable(p, b, i) || reach(i) < 66) continue;
+      let d = SPREAD;
+      for (let t = 0; t < p.starts.length; t++) if (p.land[t] && p.starts[t] >= 0) d = Math.min(d, apart(b, i, p.starts[t]));
+      let room = 0;
+      for (const m of b.near[i]) { room += b.land[m]; for (const x of b.near[m]) room += b.land[x]; }
+      const k = d * 100 + room;
+      if (k > score || (k === score && p.order[i] < p.order[best])) { score = k; best = i; }
+    }
+    if (best < 0) continue;
+    p.starts[s] = best;
+    claim(p, b, s, best);
+  }
 }
 /** Where you may start: empty land with an empty ring, and no place in it. */
 const startable = (p, b, i) => b.land[i] === 1 && p.owner[i] === NONE && b.near[i].every((m) => p.owner[m] === NONE) && !p.places.some(([at]) => at === i || b.near[i].includes(at));
@@ -707,7 +743,7 @@ export function liveApply(before, b, m, dice) {
 }
 function ownApply(before, b, m, dice) {
   const p = copy(before), events = [], s = p.human;
-  if (m.do === "spawn") { claim(p, b, s, m.at); if (p.dries) p.cap[s] = m.at; if (m.ink) p.ink[s] = INKS.findIndex((k) => k.id === m.ink); p.phase = peopleOf(p).every((h) => p.land[h]) ? "play" : "spawn"; events.push({ kind: "spawn", at: m.at, ...(p.people ? { seat: s } : {}) }); }
+  if (m.do === "spawn") { claim(p, b, s, m.at); if (p.dries) p.cap[s] = m.at; if (m.ink) p.ink[s] = INKS.findIndex((k) => k.id === m.ink); p.starts = [...p.starts]; p.starts[s] = m.at; p.phase = peopleOf(p).every((h) => p.land[h]) ? "play" : "spawn"; if (p.phase === "play" && p.late) lateStarts(p, b); events.push({ kind: "spawn", at: m.at, ...(p.people ? { seat: s } : {}) }); }
   else if (m.do === "attack") { send(p, s, m.to, Math.floor((p.troops[s] * m.pct) / 100)); events.push({ kind: "attack", seat: s, to: m.to, pct: m.pct }); }
   else if (m.do === "pact") { // a truce: attacks between you end, each side's strength coming home whole
     for (const a of p.attacks) if ((a.by === s && a.to === m.to) || (a.by === m.to && a.to === s)) p.troops[a.by] += a.left;

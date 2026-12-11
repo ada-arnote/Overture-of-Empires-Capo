@@ -265,7 +265,7 @@ export function sweep({ seeds = 40 } = {}) {
     for (const seed of many(seeds)) { const p = open(inch, { style: "custom", live: false, size, seats }, seed); note(`inch turns ${size}`, `${seats} seats, ${seed}`, inchCard(inchOf(p), p.home, p.cost)); }
   }
   for (const map of inch.options.map.values) for (const nations of inch.options.nations.values) {
-    for (const seed of many(map === "world" ? 1 : fableSeeds)) { const p = open(inch, { style: "classic", map, nations }, seed); note(`inch live ${map}`, `${nations} nations, ${seed}`, liveCard(liveBoardFor(p), p, { free: inch.moves(p).length })); }
+    for (const seed of many(map === "world" ? 1 : fableSeeds)) { const p = open(inch, { style: "classic", map, nations }, seed), free = inch.moves(p).length, q = p.late ? inch.apply(p, inch.moves(p)[0]).position : p; /* Traditional bots choose after the player (version 15): card the board once they have */ note(`inch live ${map}`, `${nations} nations, ${seed}`, liveCard(liveBoardFor(q), q, { free })); }
   }
   return [...rows.values()];
 }

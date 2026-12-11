@@ -16,14 +16,15 @@ test("one person: the rules for two leave a game for one exactly as it was (fing
   // played by a fixed script of every kind of order. Taken under version 12 as it stood before games for two, and taken again under
   // version 13, whose arc changes the classic and custom games, and again under version 14, where Traditional is the plain game, the
   // Ages (Capo) take what it was, and the curve changes growth. The Ink Dries plays the same moves to the same position each time: its
-  // fingerprint changed only because the version and the options (match, since 14) are part of it
-  const before = { "golden classic": [90, 324, "7e307390dc5cf688"], "golden dries": [69, 255, "742125084b13f00f"], "golden ages": [90, 304, "2adb7bee7afe40f7"], "golden custom": [90, 292, "693c253d1183adb4"] };
+  // fingerprint changed only because the version and the options (match, since 14) are part of it. Version 15 changed only Traditional (its
+  // fingerprint and ticks); the other three kept their ticks and moved only by the version in the fingerprint
+  const before = { "golden classic": [90, 320, "dbf120d7501a9499"], "golden dries": [69, 255, "4890a6514b6f53b3"], "golden ages": [90, 304, "12b54873296a9b9e"], "golden custom": [90, 292, "59c45db236159bcd"] };
   for (const [o, seed] of SCRIPTS) {
     const m = scripted(o, seed);
     assert.deepEqual([m.list.length, m.position.tick, m.fingerprint()], before[seed], seed);
     assert.ok(!("people" in m.options) && !("people" in m.position), "a game for one has no people");
   }
-  assert.equal(inch.version, "14");
+  assert.equal(inch.version, "15");
 });
 
 test("two people: both start where they choose, every order names its person, and the list and the quick check agree", () => {

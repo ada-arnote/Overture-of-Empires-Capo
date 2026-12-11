@@ -20,7 +20,7 @@ export const SWITCHES = {
   drawn: { values: [false, true], normal: false }, limit: { values: [10, 16, 20, 40], normal: 16 }, live: { values: [false, true], normal: false },
 };
 /** Real time in Custom: how inks are given, how many places, the ages with their marks and cards, and the easing goal. Traditional has them all. */
-export const LIVE_SWITCHES = { inks: { values: ["chosen", "drawn", "off"], normal: "chosen" }, places: { values: Object.keys(PLACE_RATE), normal: "normal" }, ages: { values: [false, true], normal: true }, ease: { values: [false, true], normal: true } };
+export const LIVE_SWITCHES = { inks: { values: ["chosen", "drawn", "off"], normal: "chosen" }, places: { values: Object.keys(PLACE_RATE), normal: "normal" }, ages: { values: [false, true], normal: true }, ease: { values: [false, true], normal: true }, soak: { values: ["ring", "whole"], normal: "ring" } };
 export const sharesOf = (p) => (p.rule.shares === "four" ? ["quarter", "half", "most", "all"] : ["third", "half", "all"]);
 
 export const boardOf = (p) => hexBoard(p.rule.size);
@@ -132,7 +132,7 @@ function advance(p, events, dice) {
 }
 
 export const inch = {
-  id: "inch", version: "14",
+  id: "inch", version: "15",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3], normal: 2 },
     // Capo's two sets (version 14): The Ink Dries, or the Ages on one of its clocks (live.js MATCHES)
     match: { values: ["dries", ...Object.keys(MATCHES)], normal: "dries" }, map: { values: LIVE_MAPS, normal: "world" }, nations: { values: [8, 12, 20, 30, 50], normal: 20 }, cities: { values: [false, true], normal: false }, boats: { values: [false, true], normal: false }, rivals: { values: ["gentle", "even", "hard"], normal: "gentle" }, time: { values: [600, 800, 1800, 0], normal: 1800 }, ...LIVE_SWITCHES, ...SWITCHES,

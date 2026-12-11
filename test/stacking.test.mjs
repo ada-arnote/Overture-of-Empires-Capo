@@ -255,8 +255,8 @@ test("Traditional, version 5: free placement, no swap, no topple; the set layout
     assert.equal(p.phase, "place", "every Traditional game opens with free placement, whatever the opening option says");
     assert.ok(p.cells.every((c) => !c.length));
     assert.deepEqual(p.hand, [COUNT, COUNT]);
-    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false, inner: true });
-    assert.equal(p.rule.limit, 40, "version 3: a count after 40 turns each");
+    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 0, drops: true, topple: false, extra: false, inner: true, repeat: 3 });
+    assert.equal(p.rule.limit, 0, "version 7: no count at a turn limit; a threefold repetition draws");
   }
   for (let layout = 0; layout < 3; layout++) {
     const p = start("t", { style: "custom", layout }).position;
@@ -433,4 +433,20 @@ test("the review marks a missed trap", () => {
   assert.equal(marks[0].trap, 1);
   assert.deepEqual(marks[0].best, z.answer);
   assert.ok(makeRule && hasMove && QUIET && SLINGER && WARDEN); // the rules' exports the cases above lean on
+});
+
+test("version 7, Traditional only: the third time a position comes up is a draw, and there is no count", () => {
+  const rule = { ...start("x", { style: "classic" }).position.rule };
+  assert.equal(rule.repeat, 3);
+  assert.equal(rule.limit, 0);
+  const p = bare([...LODES, [0, WARDEN, -2, 2], [1, WARDEN, 2, -2]], { rule });
+  // shuttle the two Wardens out and back: the opening position, same side to move, returns every four plies
+  const go = (q, a, b) => stacking.apply(q, legalOf(q).find((m) => m.do === "move" && m.from === a && m.to === b)).position;
+  const [a0, a1] = [cellAt(-2, 2, 4), cellAt(-2, 1, 4)], [b0, b1] = [cellAt(2, -2, 4), cellAt(2, -1, 4)];
+  let q = p;
+  for (let i = 0; i < 3 && !q.over; i++) { q = go(q, a0, a1); q = go(q, b0, b1); q = go(q, a1, a0); q = go(q, b1, b0); }
+  assert.deepEqual(q.over?.winners, [0, 1]);
+  assert.match(q.over.why, /3 times/);
+  const capo = start("y", { style: "ours" }).position.rule;
+  assert.equal(capo.repeat, undefined, "Capo does not draw by repetition");
 });
