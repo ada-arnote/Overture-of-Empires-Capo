@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { canon, chance, createMatch, packGame, seedState, unpackGame } from "../src/core/index.js";
 import { mapOf } from "../src/games/margins/map.js";
 import { resolve } from "../src/games/margins/resolve.js";
-import { LEADS, NONE, WORDS, alive, boardOf, formsOf, ledgerFor, margins, mineOf, ordersAt, pending, portsOf, reason, strengthOf, supplyOf, toWin, wordOf } from "../src/games/margins/rules.js";
+import { NONE, WORDS, alive, boardOf, formsOf, ledgerFor, margins, mineOf, ordersAt, pending, portsOf, reason, strengthOf, supplyOf, toWin, wordOf } from "../src/games/margins/rules.js";
 import { TIERS, characterOf, choose, plan, record } from "../src/games/margins/bot.js";
 import { CAST, FORMS, formText, judge } from "../src/games/margins/forms.js";
 import { inList, refused, replays, sameEachStep } from "./fixtures/bots.js";

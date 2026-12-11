@@ -47,7 +47,7 @@ import { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
 export const COLOURS = [["Azure", [0, 114, 178]], ["Rust", [200, 88, 0]], ["Moss", [138, 168, 81]], ["Plum", [163, 97, 134]], ["Saffron", [212, 146, 0]], ["Teal", [0, 158, 115]], ["Rose", [220, 124, 154]], ["Slate", [112, 124, 138]], ["Umber", [146, 100, 64]], ["Indigo", [88, 92, 190]], ["Lime", [186, 208, 72]], ["Crimson", [176, 48, 62]], ["Ivory", [236, 226, 200]], ["Night", [52, 58, 78]], ["Sky", [83, 173, 224]]];
-const LOOK0 = [[0, 0], [4, 1], [5, 2], [3, 3], [1, 8], [14, 4]];
+const LOOK0 = [[0, 0], [4, 1], [5, 2], [3, 3], [1, 8], [14, 4], [6, 5]]; // a seventh for Envoy Ensemble's seven-nation ring
 /** What each seat wears now: its name, colour and icon. Changed in place, so a board keeps what it was given. */
 export const NAMES = [], RGB = LOOK0.map(() => [0, 0, 0]), ICONS = [], PAPER = [[231, 217, 185], [228, 213, 180], [234, 221, 191]];
 // styles hook: the Seat colours setting (src/map/style.js) puts its own set on the seats in order; Standard keeps each seat's choice
@@ -56,7 +56,7 @@ let worn = LOOK0;
 export function dress(look = worn) {
   const set = seatsOf(stored(SEATS_KEY), stored(STYLE_KEY));
   worn = look;
-  look.forEach(([c, i], s) => { const [name, rgb] = set?.[s] || COLOURS[c % COLOURS.length]; NAMES[s] = name; RGB[s].splice(0, 3, ...rgb); ICONS[s] = i % EMBLEMS.length; });
+  LOOK0.forEach((first, s) => { const [c, i] = look[s] || first, [name, rgb] = set?.[s] || COLOURS[c % COLOURS.length]; NAMES[s] = name; RGB[s].splice(0, 3, ...rgb); ICONS[s] = i % EMBLEMS.length; });
 }
 dress(LOOK0);
 export const $ = (id) => document.getElementById(id);
@@ -1138,7 +1138,9 @@ export function createTable(G) {
     // gate hook: only the sets the target offers; a set it does not offer gives way to the first one it does
     const sets = Object.keys(STYLES).filter((k) => G.about[k] && offer().set(k)), none = offer().none;
     if (!sets.includes(setup.style) && sets.some((k) => k !== "coda")) setup.style = sets.find((k) => k !== "coda");
-    radio($("count"), many.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
+    const counts = G.seatsOf?.(setup.style) || many; // seats hook: a game whose rule sets seat different counts (Envoy Ensemble: seven only in Traditional)
+    if (!counts.includes(setup.seats)) setup.seats = counts.includes(G.normal) ? G.normal : counts[0];
+    radio($("count"), counts.map((n) => ({ value: n, label: String(n) })), setup.seats, (v) => { setup.seats = v; titleCard(); });
     radio($("style"), Object.entries(STYLES).filter(([k]) => sets.includes(k)).map(([value, label]) => ({ value, label, own: true, note: value === "coda" ? "coming soon" : undefined, soon: value === "coda" })), setup.style, (v) => { if (v === setup.style) return; setup.style = v; titleCard(); if (v !== "coda") attract(); });
     const soon = setup.style === "coda";
     for (const t of document.querySelectorAll("#title .tag")) { t.dataset.own ??= t.textContent; t.textContent = skinned(t.dataset.own); } // skins hook: the line under the title in the skin's words
