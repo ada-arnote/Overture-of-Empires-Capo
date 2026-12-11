@@ -72,3 +72,44 @@ test("lairs: the table has words for every move and event, draws the raider ship
   assert.doesNotMatch(text, BANNED);
 });
 
+
+test("fish, spices, all: words for every move and event, drawing, the info row, and a rules card naming what is ours and what is unsure", () => {
+  for (const way of ["fish", "spices", "all"]) {
+    const moves = new Set(), kinds = new Set(); let drawn = 0;
+    for (const [seats, seed] of [[2, `${way} a`], [5, `${way} b`]]) {
+      direct(glass, choose, { seed, options: { style: "classic", seats, explore: way }, tiers: ["normal"], each: (p, ev) => {
+        for (const x of glass.moves(p).filter((y) => y.do.startsWith("x"))) {
+          const t = exploreLabel(p, x, n);
+          assert.match(t, /\w/, x.do); assert.doesNotMatch(t, BANNED, t); assert.doesNotMatch(t, /undefined|NaN/, t);
+          assert.ok(EX_KINDS[EX_KIND[x.do]] || ["xharbour", "xship", "xsettler", "xcrew"].includes(x.do), x.do); moves.add(x.do);
+        }
+        for (const e of ev) {
+          const t = exploreLine(e, p, 0, n);
+          if (t !== undefined) { assert.match(t, /\w/, e.kind); assert.doesNotMatch(t, BANNED, t); assert.doesNotMatch(t, /undefined|NaN/, t); kinds.add(e.kind); }
+        }
+        for (const t of exploreInfo(p, 0)) { assert.match(t, /\w/); assert.doesNotMatch(t, /undefined|NaN/, t); }
+        if (p.phase !== "open" && drawn++ % 25 === 0) {
+          const at = (k) => [Math.cos((Math.PI / 3) * k - Math.PI / 2), Math.sin((Math.PI / 3) * k - Math.PI / 2)];
+          const pieces = explorePieces(p, shapeFor(p), at, Array.from({ length: p.seats }, () => [1, 0, 0]));
+          assert.equal(pieces.filter((k) => k.kind === "token" && k.n === "St").length, 1, "the station is drawn once");
+        }
+      } });
+    }
+    assert.ok(moves.has("xfish") && moves.has("xcatch") && moves.has("xdeliver"), `${way}: ${[...moves].join(",")}`);
+    assert.ok(kinds.has("fishroll") && kinds.has("deliver"), `${way}: ${[...kinds].join(",")}`);
+    if (way !== "fish") { assert.ok(moves.has("xspice"), `${way}: ${[...moves].join(",")}`); assert.ok(kinds.has("spice")); }
+    const p = createMatch(glass, { seed: "rc", options: { style: "classic", seats: 3, explore: way } }).position;
+    const text = exploreRules(p).join("\n");
+    for (const w of ["station", "fishing ground", "catch", "Fishing", "unsure", "ours", String(p.rule.goal)]) assert.match(text, new RegExp(w, "i"), `${way}: ${w}`);
+    if (way !== "fish") for (const w of ["spice field", "Fair Winds", "Sharp Eyes", "Quick Coin", "Spices"]) assert.match(text, new RegExp(w, "i"), `${way}: ${w}`);
+    assert.doesNotMatch(text, BANNED); assert.doesNotMatch(text, /undefined|NaN/);
+  }
+});
+
+test("the words for a spice field's find, a sale and a delivery are plain and ours", () => {
+  const p = createMatch(glass, { seed: "w", options: { style: "classic", seats: 3, explore: "all" } }).position;
+  for (const e of [{ kind: "sell", seat: 0, good: 1 }, { kind: "deliver", seat: 0, fish: 1, sacks: 2 }, { kind: "fishroll", seat: 0, die: 4 }, { kind: "catch", seat: 0, at: 1 }, { kind: "spice", seat: 0, at: 1, gift: "swift" }]) {
+    const t = exploreLine(e, p, 0, n);
+    assert.match(t, /\w/, e.kind); assert.doesNotMatch(t, BANNED, t); assert.doesNotMatch(t, /undefined|NaN/, t);
+  }
+});

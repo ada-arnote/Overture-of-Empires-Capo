@@ -56,7 +56,7 @@ const townFirst = (p) => p.cities && p.phase === "open" && p.opened >= 2 * p.sea
 const pips = (p, i) => (p.land[i] && p.good[i] !== DESERT ? WAYS[p.num[i]] : 0);
 /** What a corner yields in 36 rolls, and its goods in words. */
 const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + (i === p.robber ? 0 : pips(p, i)), 0);
-const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
+const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? (p.ex?.spice?.[i] ? "spice field" : "desert") : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${GOODS[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
 const RIVER = [70, 130, 190], CAMEL = [204, 168, 104], WALL = [150, 146, 140], RAIDER = [60, 40, 40]; // the rivers' water, the caravans' camels
@@ -433,7 +433,7 @@ export function cornerTable(ctx) {
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 
-  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold field ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
+  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? (p.ex?.spice?.[i] ? "spice field" : "desert") : p.good[i] === GOLD ? `gold field ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
   const stats = (p, s) => (p.ex ? [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Gold", p.ex.gold[s]], ["Ships", p.ex.ships.filter((sh) => sh.owner === s).length], ["Settlers", settlersOut(p, s)]] : p.cities ? [["Goods and wares", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.prog[s].length], ["Knights", p.kn.filter((o) => o === s).length], ["Tracks", p.track[s].join(" / ")], ["Awards", p.longest === s ? AWARDS.road : "None"]] : [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.held[s].length + p.fresh[s].length], ["Knights played", p.knights[s]], ["Awards", Object.keys(AWARDS).filter((k) => p[k === "road" ? "longest" : "army"] === s).map((k) => AWARDS[k]).join(", ") || "None"], ...(p.over ? [["Point cards", p.vp[s]]] : [])]);
   return { board, panel, line, rules, listing, stats, seenSay, costRows, changed: () => { where = null; }, kind: (k) => { kind = k; where = null; } };
 }

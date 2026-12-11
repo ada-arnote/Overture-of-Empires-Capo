@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+ymO6/+hUaFDecNeIe39x2plzDAW8hZnxZX9/G134kQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wQ2Bwwq1HtPOy+EdruaEfELKb+1j+58q9Xw9nuEcRYE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Pastorale of Plenty · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -12173,12 +12173,12 @@ return $x; })({});
 $m[46] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "c8445668677022e3008a7d688c26e9b6d4e0664a3b11912c745c22463eba6cbf";
+const LINE = "c1ef865a74d6ef92d9a1864ad2655210261b76718430ca648aadadf88f2e475b";
 const RULES = {
   banners: { version: "14", hash: "6b72eef41e793dab0d774adef5b5c75669f4129ce4847b38c8e6e7323aed8cc1" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
   garden: { version: "4", hash: "44c0bcfcb4d0b130be273beed4f50196de1db85fc5c83b7e03081c21a5ecacea" },
-  glass: { version: "15", hash: "5ae75d6a3f9b774ad562056fe67acb15012582a71e03b39ef355339b06e32e82" },
+  glass: { version: "15", hash: "07070bf7665ecadc6538768507bcdc638c9a48df773cd1eef9ac303efeb43813" },
   inch: { version: "15", hash: "f3c3bf4ca746259b43ffed4e7231ae54e44fea14a0964ee7a6d9fd833c887a69" },
   margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "7", hash: "d691ba9beaeb312f65697ccdd1082fb7c20e9f8cfb5323d9e036b9451797f71f" },
@@ -21987,7 +21987,12 @@ return $x; })({});
 $m[95] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // unsure: roads and ships may share an edge; load, unload and land are allowed in the main and the sail phase; settlers are the only cargo (no transfer between ships); the first village in each unexplored area by settler ship holds because roads cannot cross the sea.
-// Pastorale of Plenty, Traditional, with the exploring add-on (option explore, scenarios "landfall" and "lairs"). Part 1: the engine.
+// Pastorale of Plenty, Traditional, with the exploring add-on (option explore, scenarios "landfall", "lairs", "fish", "spices" and "all"). Part 1: the engine.
+// "fish", "spices" and "all" (the third to fifth scenarios) add to "lairs": the station (a sea hex off the start island's east shore, with two docks;
+// no raider ship may stand on it), fishing grounds (sea hexes with a die face; a roll may put a catch on one, a ship beside it takes the catch
+// to a dock for a space on the fishing track), spice fields (land hexes with a village, no number: a ship with a crew beside one trades the crew for
+// a spice sack and the field's gift, and takes the sack to a dock for a space on the spice track) and each scenario's own goal and board.
+// "fish" plays lairs and fishing (15 points); "spices" fishing and spices, no lairs (15); "all" the three (17). Moves they add: xfish xcatch xdeliver xspice xsell.
 // "lairs" (the second scenario) adds crews (1 Stone + 1 Wool; two to a basin or a hold), transshipping between a ship and a harbour
 // village, one raider ship a game on a sea hex (a 7 places it and steals), tribute (1 gold a ship that moves on a raider hex's routes),
 // chasing a raider ship off (a die of 6 for each battle-ready ship), lairs on the gold fields found in the hidden areas (3 crews
@@ -22016,10 +22021,23 @@ const CORNER = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]]; // as corn
 const SCEN = {
   landfall: { goal: 8, crews: false, raider: false, tracks: [], round: false },
   lairs: { goal: 12, crews: true, raider: true, tracks: ["lairs"], round: true },
+  fish: { goal: 15, crews: true, raider: true, tracks: ["lairs", "fish"], round: true, station: true, fish: true, spice: false },
+  spices: { goal: 15, crews: true, raider: true, tracks: ["fish", "spices"], round: true, station: true, fish: true, spice: true },
+  all: { goal: 17, crews: true, raider: true, tracks: ["lairs", "fish", "spices"], round: true, station: true, fish: true, spice: true },
 };
+/** The fishing grounds' hauls (6, 8 at five and six seats), the two docks of the station, and the tile values the hidden stacks hold besides goods. */
+const HAULS = 6, HAULS_BIG = 8, FISH = -3, SPICE = 6;
+/** The spice fields' gifts (kept for a seat once it has a crew on the field): swift (site name Fair Winds: +1 movement for each ship), bonus (Sharp Eyes: chase a
+ *  raider ship off on the field's own die, 5 in the north area and 4 in the south, as well as a 6) and gold (Quick Coin: sell a good for 1 gold, once a turn for each field).
+ *  unsure: the die of a bonus field is ours (the original's is not known to us); one crew a seat on a field; the gift is the seat's for as long as the crew stays. */
+const SPICE_KINDS = ["swift", "bonus", "gold"];
 /** The mission tracks (a table, so the next scenarios add theirs): the points the marker is worth on each space after the start, and
  *  the card (1 point) for the farthest marker (ties go to the first to arrive). A marker stays on the last space once there. */
-const TRACKS = { lairs: { name: "Lairs", steps: [1, 1, 2, 2, 2, 3, 3] } };
+const TRACKS = {
+  lairs: { name: "Lairs", steps: [1, 1, 2, 2, 2, 3, 3] },
+  fish: { name: "Fishing", steps: [1, 1, 2, 2, 2, 3, 3] }, // unsure: the fishing track's 7 spaces and what they are worth are our reading (medium confidence)
+  spices: { name: "Spices", steps: [1, 1, 2, 2, 3, 3] }, // unsure: the spice track's 6 spaces and what they are worth are our reading (medium confidence)
+};
 
 // ours: the board. Rows of letters as in sea.js: ~ sea, h the start island, f a hidden hex (an unexplored area's), a row for each r from -R to R.
 // The start island is the middle three rows, a strait of one sea row on each side, and an unexplored area beyond: north and south,
@@ -22055,16 +22073,58 @@ const SETS = {
     large: { goods: [3, 0, 4, 2, 1, 3, 0, 4, 1, 0, 3, 2, 4, 1, 2, 3, 0, 4, 1, 0, 2], nums: [9, 6, 3, 11, 5, 10, 4, 8, 12, 5, 9, 3, 10, 6, 4, 2, 8, 12, 9, 5, 11], north: [1, 1, 1, 2, 0], south: [2, 0, 1, 0, 2], nNums: [2, 4, 5, 6, 8, 9, 10, 11, 12], sNums: [2, 3, 4, 5, 6, 8, 9, 10, 11], sea: 3, gold: 4 },
   },
 };
+// ours: the third to fifth scenarios' boards: the lairs' island, the station (letter s, a sea hex touching the island's east shore at one hex only,
+// with a dock at each of its two free east corners) and bigger unexplored areas beyond the strait: 11 hexes each on the small fish board (the
+// original's 22 in all), 13 on the small spices board (26), 16 on the small board of all three (32) and on the large fish and spices boards
+// (32), and 20 on the large board of all three (40). Rows 3, 4 and 5 away from the middle row hold the areas; AREA_X is their x range.
+const AREA_X = {
+  fish: { small: { 3: [-5, 5], 4: [-4, 4] }, large: { 3: [-7, 5], 4: [-6, 4], 5: [-3, 1] } },
+  spices: { small: { 3: [-7, 5], 4: [-6, 4] }, large: { 3: [-7, 5], 4: [-6, 4], 5: [-3, 1] } },
+  all: { small: { 3: [-7, 5], 4: [-6, 4], 5: [-3, 1] }, large: { 3: [-7, 7], 4: [-6, 6], 5: [-5, 3] } },
+};
+const AREA_R = { fish: { small: 5, large: 6 }, spices: { small: 6, large: 6 }, all: { small: 6, large: 6 } };
+const stationRows = (way, size) => {
+  const big = size === "large", ax = AREA_X[way][size], [sr, sx] = big ? [0, 8] : [1, 7];
+  return grid(AREA_R[way][size], (r, x) => {
+    if (r === sr && x === sx) return "s";
+    if (r === 0 ? (big ? x >= -6 && x <= 6 : x >= -6 && x <= 4) : Math.abs(r) === 1 && (big ? x >= -7 && x <= 5 : x >= -5 && x <= 5)) return "h";
+    const a = ax[Math.abs(r)];
+    return Math.abs(r) >= 3 && a && x >= a[0] && x <= a[1] ? "f" : "~";
+  });
+};
+// ours: the stacks of the new scenarios, by area (the north stack's goods are Stone, Clay and Timber, the south's Grain, Timber and Wool; with
+// the lairs' island). Each area also holds some lairs (gold fields), shoals (nFish) and spice fields (nSpice), and sea.
+// unsure: the original's stacks are not known to us; counts of hexes per area are its, the make-up is ours.
+const NEW_SETS = {
+  fish: {
+    small: { north: [0, 2, 2, 2, 0], south: [2, 0, 0, 2, 2], nGold: 3, sGold: 2, nFish: 2, sFish: 3, nSpice: 0, sSpice: 0, sea: 0, nNums: [2, 3, 4, 5, 6, 8, 9, 10, 11], sNums: [3, 4, 5, 6, 8, 9, 10, 12] },
+    large: { north: [1, 2, 2, 3, 1], south: [3, 1, 1, 2, 2], nGold: 4, sGold: 4, nFish: 3, sFish: 3, nSpice: 0, sSpice: 0, sea: 0, nNums: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5, 6, 9], sNums: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 4, 8, 10] },
+  },
+  spices: {
+    small: { north: [0, 2, 2, 2, 0], south: [2, 0, 0, 2, 2], nGold: 0, sGold: 0, nFish: 3, sFish: 3, nSpice: 3, sSpice: 3, sea: 1, nNums: [2, 5, 6, 8, 9, 11], sNums: [3, 4, 5, 9, 10, 12] },
+    large: { north: [1, 2, 2, 3, 1], south: [3, 1, 1, 2, 2], nGold: 0, sGold: 0, nFish: 3, sFish: 3, nSpice: 3, sSpice: 3, sea: 1, nNums: [2, 4, 5, 6, 8, 9, 10, 11, 12], sNums: [2, 3, 4, 5, 6, 8, 9, 10, 11] },
+  },
+  all: {
+    small: { north: [0, 2, 2, 2, 0], south: [2, 0, 0, 2, 2], nGold: 3, sGold: 3, nFish: 3, sFish: 3, nSpice: 3, sSpice: 3, sea: 1, nNums: [2, 3, 5, 6, 8, 9, 10, 11, 4], sNums: [3, 4, 5, 6, 8, 9, 10, 12, 11] },
+    large: { north: [1, 2, 2, 3, 1], south: [3, 1, 1, 2, 2], nGold: 4, sGold: 4, nFish: 3, sFish: 3, nSpice: 3, sSpice: 3, sea: 1, nNums: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5, 6, 9], sNums: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 4, 8, 10] },
+  },
+};
+for (const [way, sizes] of Object.entries(NEW_SETS)) SETS[way] = { small: { ...SETS.lairs.small, ...sizes.small }, large: { ...SETS.lairs.large, ...sizes.large } };
 // the boards join the seafaring ones' tables, so the shape code builds them (their goods and numbers are dealt here, not there)
 for (const way of Object.keys(SCEN)) {
   SEA_MAPS[way] = { goal: SCEN[way].goal, bonus: 0, opening: "home" };
   for (const size of ["small", "large"]) {
-    SEA_MAPS[way][size] = { radius: way === "lairs" ? (size === "small" ? 5 : 6) : size === "small" ? 4 : 5, rows: (way === "lairs" ? LAIRS_ROWS : ROWS)[size] };
+    SEA_MAPS[way][size] = AREA_R[way] ? { radius: AREA_R[way][size], rows: stationRows(way, size) } : { radius: way === "lairs" ? (size === "small" ? 5 : 6) : size === "small" ? 4 : 5, rows: (way === "lairs" ? LAIRS_ROWS : ROWS)[size] };
     const L = size === "small" ? LAYOUTS.base : LAYOUTS.big;
     LAYOUTS[`sea-${way}-${size}`] = { radius: SEA_MAPS[way][size].radius, deck: L.deck, bank: L.bank, ports: [], sea: true };
   }
 }
 
+/** What an area of a scenario holds beyond what it shows: the counts of land, gold fields (lairs), sea, fishing grounds and spice fields (a: 0 north, 1 south). */
+const areaMix = (name, seats, a) => {
+  const set = SETS[name][seats > 4 ? "large" : "small"], land = (a ? set.south : set.north).reduce((n, v) => n + v, 0);
+  return { land, gold: (a ? set.sGold : set.nGold) ?? set.gold, sea: set.sea, fish: (a ? set.sFish : set.nFish) ?? 0, spice: (a ? set.sSpice : set.nSpice) ?? 0 };
+};
 const exploreOn = (o) => o.style === "classic" && Object.hasOwn(SCEN, o.explore);
 /** The scenario a position plays. */
 const scenOf = (p) => SCEN[p.ex.name];
@@ -22089,9 +22149,21 @@ const lairAt = (p, c) => Boolean(p.ex.lair) && shapeFor(p).corners[c].hexes.some
 /** The seat's crews on a lair, and everyone's. */
 const crewsOn = (p, i) => p.ex.lair[i].crews.reduce((n, v) => n + v, 0);
 /** Crews a seat has out: in basins, in holds and on lairs (it has CREWS in all). */
-const crewsOut = (p, s) => p.built.reduce((n, o, c) => n + (o === s ? p.ex.cbasin[c] : 0), 0) + mineOf(p, s).reduce((n, sh) => n + sh.crew, 0) + p.ex.lair.reduce((n, l) => n + (l ? l.crews[s] : 0), 0);
+const crewsOut = (p, s) => p.built.reduce((n, o, c) => n + (o === s ? p.ex.cbasin[c] : 0), 0) + mineOf(p, s).reduce((n, sh) => n + sh.crew, 0) + p.ex.lair.reduce((n, l) => n + (l ? l.crews[s] : 0), 0) + Object.values(p.ex.spice ?? {}).reduce((n, f) => n + f.crew[s], 0);
 const roadAt = (p, s, c) => shapeFor(p).corners[c].edges.some((e) => p.road[e] === s);
 const openAt = (p, s, c) => p.built[c] === NONE || p.built[c] === s;
+/** The hold (two places): a settler or a catch fills it, a crew or a sack takes one place each.
+ *  unsure: the original's hold is read this way (it says a ship carries one settler, one catch, or up to two crews and sacks). */
+const emptyHold = (sh) => !sh.cargo && !sh.crew && !sh.fish && !sh.sack;
+const roomFor = (sh) => !sh.cargo && !sh.fish && sh.crew + (sh.sack ?? 0) < HOLD;
+/** A spice field is dealt to a seat only once it has a crew there: no road beside it and no village or landing at its corners before. */
+const spiceBar = (p, s, hexes) => hexes.some((i) => { const f = p.ex.spice?.[i]; return f && !f.crew[s]; });
+/** The seat's fields by gift: those where it has a crew. */
+const giftsOf = (p, s, kind) => Object.values(p.ex.spice ?? {}).filter((f) => f.kind === kind && f.crew[s] > 0).length;
+/** The dice that chase a raider ship off for a seat: a 6, and the number of each Raider Bonus field it has a crew on. */
+const chaseDice = (p, s) => [6, ...Object.values(p.ex.spice ?? {}).filter((f) => f.kind === "bonus" && f.crew[s] > 0).map((f) => f.die)];
+/** The edges beside a dock of the station (where a ship unloads a catch or sacks). */
+const dockEdges = (p) => (p.ex.docks ? [...new Set(p.ex.docks.flatMap((c) => shapeFor(p).corners[c].edges))] : []);
 const shipsAt = (p) => { const n = new Map(); for (const sh of p.ex.ships) n.set(sh.at, (n.get(sh.at) ?? 0) + 1); return n; };
 const pipsAt = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + (p.land[i] ? WAYS[p.num[i]] : 0), 0);
 const mineOf = (p, s) => p.ex.ships.filter((sh) => sh.owner === s);
@@ -22102,7 +22174,7 @@ const settlersOut = (p, s) => p.built.reduce((n, o, c) => n + (o === s ? p.ex.ba
 function roadSpots(p, s) {
   const sh = shapeFor(p), out = [];
   sh.edges.forEach((e, n) => {
-    if (p.road[n] !== NONE || !e.hexes.some((i) => p.land[i]) || e.hexes.some((i) => p.ex.hide[i] || lairOn(p, i))) return;
+    if (p.road[n] !== NONE || !e.hexes.some((i) => p.land[i]) || e.hexes.some((i) => p.ex.hide[i] || lairOn(p, i)) || spiceBar(p, s, e.hexes)) return;
     if (e.ends.some((c) => p.built[c] === s || (openAt(p, s, c) && roadAt(p, s, c)))) out.push(n);
   });
   return out;
@@ -22111,11 +22183,11 @@ function roadSpots(p, s) {
  *  the first village in an unexplored area can only come by a settler ship.) */
 function villageSpots(p, s) {
   const sh = shapeFor(p), out = [];
-  for (let c = 0; c < p.built.length; c++) if (roomAt(p, c) && roadAt(p, s, c) && sh.corners[c].hexes.some((i) => p.land[i]) && !hiddenAt(p, c) && !lairAt(p, c)) out.push(c);
+  for (let c = 0; c < p.built.length; c++) if (roomAt(p, c) && roadAt(p, s, c) && sh.corners[c].hexes.some((i) => p.land[i]) && !hiddenAt(p, c) && !lairAt(p, c) && !spiceBar(p, s, sh.corners[c].hexes)) out.push(c);
   return out;
 }
 /** Where a settler may land from a ship: a land corner with room, and no hidden hex beside it. */
-const landingAt = (p, c) => roomAt(p, c) && !hiddenAt(p, c) && !lairAt(p, c) && shapeFor(p).corners[c].hexes.some((i) => p.land[i]);
+const landingAt = (p, c, s) => roomAt(p, c) && !hiddenAt(p, c) && !lairAt(p, c) && shapeFor(p).corners[c].hexes.some((i) => p.land[i]) && (s === undefined || !spiceBar(p, s, shapeFor(p).corners[c].hexes));
 /** Where a seat may put a ship: a free sea route beside one of its harbour villages and no hidden hex, with room (two ships to an edge). */
 function shipSpots(p, s) {
   const sh = shapeFor(p), n = shipsAt(p), out = [];
@@ -22159,8 +22231,8 @@ function seaDist(p, from) {
 }
 const harbourAt = (p, s, ship) => shapeFor(p).edges[ship.at].ends.filter((c) => p.built[c] === s && p.city[c]);
 
-/** A new ship: a settler (cargo) or up to two crews (crew) in its hold, and what it has done this turn. */
-const newShip = (p, owner, at, cargo = 0) => ({ id: p.ex.nextId++, owner, at, cargo, crew: 0, mp: MOVE, boost: 0, done: 0, paid: 0, moved: 0, chased: 0 });
+/** A new ship: a settler (cargo), a catch (fish), or up to two crews and sacks (crew, sack) in its hold, and what it has done this turn. */
+const newShip = (p, owner, at, cargo = 0) => ({ id: p.ex.nextId++, owner, at, cargo, crew: 0, fish: 0, sack: 0, mp: MOVE, boost: 0, done: 0, paid: 0, moved: 0, chased: 0 });
 // ---- the first position -------------------------------------------------------------------------------------------------------
 function setupExplore(o, dice) {
   const name = o.explore, sc = SCEN[name], seats = o.seats, layout = seaName(name, seats), L = LAYOUTS[layout], sh = shapeOf(layout), sb = seaBoard(layout), set = SETS[name][seats > 4 ? "large" : "small"];
@@ -22170,8 +22242,10 @@ function setupExplore(o, dice) {
   if (order.length !== set.goods.length) throw new Error(`${layout}: ${order.length} island hexes`);
   order.forEach((i, k) => { land[i] = 1; good[i] = set.goods[k]; num[i] = set.nums[k]; });
   sh.cells.forEach(([, r], i) => { if (sb.letter[i] === "f") { hide[i] = 1; area[i] = r < 0 ? 1 : 2; } });
-  const stack = (counts) => dice.shuffle([...counts.flatMap((k, g) => Array(k).fill(g)), ...Array(set.gold).fill(GOLD), ...Array(set.sea).fill(SEA)]);
-  const first = dice.below(seats), each = (f) => Array.from({ length: seats }, f);
+  const stack = (counts, gold, fish, spice) => dice.shuffle([...counts.flatMap((k, g) => Array(k).fill(g)), ...Array(gold).fill(GOLD), ...Array(set.sea).fill(SEA), ...Array(fish).fill(FISH), ...Array(spice).fill(SPICE)]);
+  const tiles = [stack(set.north, set.nGold ?? set.gold, set.nFish ?? 0, set.nSpice ?? 0), stack(set.south, set.sGold ?? set.gold, set.sFish ?? 0, set.sSpice ?? 0)];
+  for (const a of [0, 1]) if (sc.station && tiles[a].length !== area.filter((v) => v === a + 1).length) throw new Error(`${layout}: area ${a + 1} has ${area.filter((v) => v === a + 1).length} hexes for ${tiles[a].length} tiles`);
+  const faces = dice.shuffle([1, 2, 3, 4, 5, 6]), nF = set.nFish ?? 0, first = dice.below(seats), each = (f) => Array.from({ length: seats }, f);
   const p = {
     style: o.style, classic: true, corner: true, layout, seats,
     rule: { goal: sc.goal, hand: 7, limit: 40, roll: "sum", awards: false, plans: false, market: "fixed", build: seats >= 5 },
@@ -22182,8 +22256,12 @@ function setupExplore(o, dice) {
     army: NONE, longest: NONE, first, seat: first, active: first, step: 0, round: 1, rounds: 80,
     phase: "roll", opened: 0, last: NONE, then: "main", played: 0, free: 0, offers: 0, tried: [], ask: null, draft: null, builder: NONE, deal: "random", need: Array(seats).fill(0),
     roll: null, rolls: Array(13).fill(0), gained: each(zero), lit: [], over: null,
-    ex: { name, hide, area, tiles: [stack(set.north), stack(set.south)], nums: [dice.shuffle([...set.nNums]), dice.shuffle([...set.sNums])], ships: [], nextId: 0, track: {}, isle: sb.letter.map((l) => (l === "h" ? 1 : 0)), marked: [], open: null, basin: sh.corners.map(() => 0), cbasin: sh.corners.map(() => 0), lair: Array(n).fill(null), raider: null, back: null, gold: Array(seats).fill(2), bought: 0, cur: NONE },
+    ex: { name, hide, area, tiles, nums: [dice.shuffle([...set.nNums]), dice.shuffle([...set.sNums])], ships: [], nextId: 0, track: {}, isle: sb.letter.map((l) => (l === "h" ? 1 : 0)), marked: [], open: null, basin: sh.corners.map(() => 0), cbasin: sh.corners.map(() => 0), lair: Array(n).fill(null), raider: null, back: null, gold: Array(seats).fill(2), bought: 0, cur: NONE },
   };
+  if (sc.station) { // the station, its two docks, the shoals' faces, the spice fields' gifts, the catches (6, 8 at five and six seats) and the sells and rolls of a turn
+    const at = sb.letter.indexOf("s"), docks = [sh.hexCorners[at][1], sh.hexCorners[at][2]];
+    Object.assign(p.ex, { station: at, docks, shoal: {}, spice: {}, faces: [faces.slice(0, nF), faces.slice(nF, nF + (set.sFish ?? 0))], kinds: [dice.shuffle([...SPICE_KINDS]), dice.shuffle([...SPICE_KINDS])], supply: seats > 4 ? HAULS_BIG : HAULS, fished: 0, sold: 0 });
+  }
   if (sc.round) return openRound(p, { sh, sb, order, made, duo, seats });
   // ours: the places. A coast corner of the island touching the strait (a sea row beside the island's rows) is a place for a harbour
   // village; they are taken in order round the coast (the top from left to right, then the bottom from right to left) and spread evenly,
@@ -22269,11 +22347,11 @@ function buildMoves(p, s, out) {
   }
   if (canPay(h, PRICE.settlement) && settlersOut(p, s) < SETTLERS) { // a settler: the village's price, into an empty basin or an empty hold beside a harbour village
     p.built.forEach((o, at) => { if (o === s && p.city[at] && !x.basin[at] && !x.cbasin[at]) out.push({ do: "xsettler", at }); });
-    for (const sh of mineOf(p, s)) if (!sh.cargo && !sh.crew && harbourAt(p, s, sh).length) out.push({ do: "xsettler", ship: sh.id });
+    for (const sh of mineOf(p, s)) if (emptyHold(sh) && harbourAt(p, s, sh).length) out.push({ do: "xsettler", ship: sh.id });
   }
   if (scenOf(p).crews && canPay(h, CREW) && crewsOut(p, s) < CREWS) { // a crew: a Stone and a Wool, into a basin or a hold (two to one) with no settler in it
     p.built.forEach((o, at) => { if (o === s && p.city[at] && !x.basin[at] && x.cbasin[at] < HOLD) out.push({ do: "xcrew", at }); });
-    for (const sh of mineOf(p, s)) if (!sh.cargo && sh.crew < HOLD && harbourAt(p, s, sh).length) out.push({ do: "xcrew", ship: sh.id });
+    for (const sh of mineOf(p, s)) if (roomFor(sh) && harbourAt(p, s, sh).length) out.push({ do: "xcrew", ship: sh.id });
   }
   return out;
 }
@@ -22282,15 +22360,16 @@ function portMoves(p, s, out) {
   const left = piecesLeft(p, s), sh = shapeFor(p);
   for (const ship of mineOf(p, s)) {
     const here = harbourAt(p, s, ship);
-    if (!ship.cargo && !ship.crew && here.some((c) => p.ex.basin[c])) out.push({ do: "xload", ship: ship.id });
+    if (emptyHold(ship) && here.some((c) => p.ex.basin[c])) out.push({ do: "xload", ship: ship.id });
     if (ship.cargo && here.some((c) => !p.ex.basin[c] && !p.ex.cbasin[c])) out.push({ do: "xunload", ship: ship.id });
     if (scenOf(p).crews) for (const c of here) { // crews: aboard one at a time, off again, or the hold and the basin swap (transshipping)
       const bc = p.ex.cbasin[c], bs = p.ex.basin[c];
-      if (!ship.cargo && ship.crew < HOLD && bc) out.push({ do: "xcload", ship: ship.id, at: c });
+      if (roomFor(ship) && bc) out.push({ do: "xcload", ship: ship.id, at: c });
       if (ship.crew && !bs && bc < HOLD) out.push({ do: "xcunload", ship: ship.id, at: c });
-      if ((ship.cargo || ship.crew) && (bs || bc) && (ship.cargo !== bs || ship.crew !== bc)) out.push({ do: "xtrans", ship: ship.id, at: c });
+      if (!ship.fish && !ship.sack && (ship.cargo || ship.crew) && (bs || bc) && (ship.cargo !== bs || ship.crew !== bc)) out.push({ do: "xtrans", ship: ship.id, at: c });
     }
-    if (ship.cargo && left.settlement > 0) for (const c of sh.edges[ship.at].ends) if (landingAt(p, c)) out.push({ do: "xland", ship: ship.id, at: c });
+    if ((ship.fish || ship.sack) && sh.edges[ship.at].ends.some((c) => p.ex.docks?.includes(c))) out.push({ do: "xdeliver", ship: ship.id }); // a catch or sacks, unloaded at a dock
+    if (ship.cargo && left.settlement > 0) for (const c of sh.edges[ship.at].ends) if (landingAt(p, c, s)) out.push({ do: "xland", ship: ship.id, at: c });
   }
   return out;
 }
@@ -22303,7 +22382,12 @@ function crewMoves(p, s, ship) {
     const l = x.lair[i];
     if (!l) continue;
     if (!l.done && ship.crew > 0 && crewsOn(p, i) < LAIR_CREWS) out.push({ do: "xlair", ship: ship.id, at: i });
-    if (l.done && l.crews[s] > 0 && !ship.cargo && ship.crew < HOLD) out.push({ do: "xtake", ship: ship.id, at: i });
+    if (l.done && l.crews[s] > 0 && roomFor(ship)) out.push({ do: "xtake", ship: ship.id, at: i });
+  }
+  for (const i of hexes) { // the fishing grounds and spice fields: a catch into an empty hold; a crew traded for a sack (one crew a seat on a field)
+    const g = x.shoal?.[i], f = x.spice?.[i];
+    if (g?.catch && emptyHold(ship)) out.push({ do: "xcatch", ship: ship.id, at: i });
+    if (f && ship.crew > 0 && f.sacks > 0 && !f.crew[s]) out.push({ do: "xspice", ship: ship.id, at: i });
   }
   const r = x.raider;
   if (r && r.owner !== s && !ship.moved && !ship.chased && hexes.includes(r.at)) out.push({ do: "xchase", ship: ship.id });
@@ -22312,6 +22396,7 @@ function crewMoves(p, s, ship) {
 function sailMoves(p, s) {
   const h = p.hands[s], x = p.ex, out = [{ do: "end" }];
   if (x.cur !== NONE) out.push({ do: "xstop" });
+  else if (canFish(p)) out.push({ do: "xfish" });
   for (const ship of mineOf(p, s)) {
     if (ship.done || (x.cur !== NONE && ship.id !== x.cur)) continue;
     if (ship.mp > 0) for (const r of reach(p, ship)) out.push({ do: "xmove", ship: ship.id, to: r.to, cost: r.cost, ...(r.toll ? { toll: 1 } : {}) });
@@ -22320,6 +22405,10 @@ function sailMoves(p, s) {
   }
   return portMoves(p, s, out);
 }
+/** Whether a seat may roll for a catch: once a turn, between ships' moves, with a fishing ground turned over that has no catch and no raider ship,
+ *  and a catch left in the supply. unsure: the roll is offered only when some face could place a catch (the original lets one roll in any case). */
+const freeShoals = (p) => Object.entries(p.ex.shoal ?? {}).filter(([i, g]) => !g.catch && !(p.ex.raider && p.ex.raider.at === Number(i))).map(([i]) => Number(i));
+const canFish = (p) => Boolean(scenOf(p).fish) && !p.ex.fished && p.ex.supply > 0 && freeShoals(p).length > 0;
 /** Where the raider ship may be placed: a sea hex turned face up, not on the board's frame, not beside the start island, and not where the placing
  *  seat's own raider already stands; with a rival's ship on its routes, from whom to take. */
 function raidMoves(p) {
@@ -22354,6 +22443,7 @@ function exploreMoves(p) {
     out.push({ do: "xgold", give: g });
     for (let w = 0; w < 5; w++) if (w !== g && p.bank[w] > 0) out.push({ do: "swap", give: g, get: w });
   }
+  if (giftsOf(p, s, "gold") > (x.sold ?? 0)) for (let g = 0; g < 5; g++) if (h[g] > 0) out.push({ do: "xsell", good: g }); // Fast Gold: a good for 1 gold, once a field a turn
   if (x.gold[s] >= GOLD_COST && x.bought < BUYS) for (let w = 0; w < 5; w++) if (p.bank[w] > 0) out.push({ do: "xbuy", good: w });
   // unsure: trading gold with the other players (the original lets a seat) is left out; goods go for goods as in the base game
   if (h.some((v) => v > 0) || p.draft) {
@@ -22418,6 +22508,17 @@ function discover(p, s, edge, events) {
     x.hide[i] = 0;
     const a = x.area[i] - 1, tile = x.tiles[a].pop();
     if (tile === undefined || tile === SEA) { x.gold[s] += 2; events.push({ kind: "discover", seat: s, at: i, good: NONE, gold: 2 }); continue; }
+    if (tile === FISH) { // a fishing ground: a sea hex with a die face; the finder gets 2 gold
+      x.shoal[i] = { face: x.faces[a].pop(), catch: 0 }; x.gold[s] += 2;
+      events.push({ kind: "discover", seat: s, at: i, good: NONE, gold: 2, shoal: x.shoal[i].face });
+      continue;
+    }
+    if (tile === SPICE) { // a spice field: land with no number and a gift (one of each kind in an area), a sack for each seat; the finder gets 2 gold
+      p.land[i] = 1; p.good[i] = NONE; p.num[i] = 0;
+      x.spice[i] = { kind: x.kinds[a].pop(), die: a === 0 ? 5 : 4, sacks: p.seats, crew: Array(p.seats).fill(0) }; x.gold[s] += 2;
+      events.push({ kind: "discover", seat: s, at: i, good: NONE, gold: 2, spice: x.spice[i].kind });
+      continue;
+    }
     p.land[i] = 1; p.good[i] = tile; p.num[i] = x.nums[a].pop() ?? 0;
     if (tile === GOLD) { // a gold field with a lair on it, until three crews take it; the finder gets 2 gold
       x.lair[i] = { crews: Array(p.seats).fill(0), done: 0 }; x.gold[s] += 2;
@@ -22476,7 +22577,7 @@ function openApply(before, m) {
 function exploreApply(before, m, dice) {
   if (["put", "less", "clear", "offer", "counter", "accept", "refuse"].includes(m.do)) return cornerApply(before, m, dice);
   if (before.phase === "open") return openApply(before, m);
-  const p = structuredClone(before), s = p.seat, x = p.ex, events = [], shipOf = () => x.ships.find((sh) => sh.id === m.ship);
+  const p = structuredClone(before), s = p.seat, x = p.ex, events = [], shipOf = () => x.ships.find((sh) => sh.id === m.ship), shipOf2 = (id) => x.ships.find((sh) => sh.id === id);
   switch (m.do) {
     case "roll": {
       const a = dice.die(), b = dice.die(), n = a + b;
@@ -22500,7 +22601,7 @@ function exploreApply(before, m, dice) {
     case "xharbour": inner.take(p, s, HARBOUR); p.city[m.at] = 1; events.push({ kind: "harbour", seat: s, at: m.at }); break;
     case "xship": {
       inner.take(p, s, PRICE.ship);
-      if (m.off !== undefined) x.ships = x.ships.filter((sh) => sh.id !== m.off);
+      if (m.off !== undefined) { if (shipOf2(m.off)?.fish) x.supply++; x.ships = x.ships.filter((sh) => sh.id !== m.off); } // its load is lost; a catch goes back to the supply
       x.ships.push(newShip(p, s, m.at, 0)); // a ship built this turn may sail
       events.push({ kind: "ship", seat: s, at: m.at, ...(m.off !== undefined ? { off: m.off } : {}) });
       break;
@@ -22527,15 +22628,40 @@ function exploreApply(before, m, dice) {
     }
     case "xlair": shipOf().crew--; x.lair[m.at].crews[s]++; events.push({ kind: "lair", seat: s, ship: m.ship, at: m.at, crews: crewsOn(p, m.at) }); break;
     case "xtake": shipOf().crew++; x.lair[m.at].crews[s]--; events.push({ kind: "fetch", seat: s, ship: m.ship, at: m.at }); break;
+    case "xfish": { // the roll for a catch: the shoal with the face (if turned over and free) gets one from the supply
+      const die = dice.die(), at = freeShoals(p).find((i) => x.shoal[i].face === die);
+      x.fished = 1;
+      if (at !== undefined) { x.shoal[at].catch = 1; x.supply--; }
+      events.push({ kind: "fishroll", seat: s, die, ...(at !== undefined ? { at } : {}) });
+      break;
+    }
+    case "xcatch": { const ship = shipOf(); x.shoal[m.at].catch = 0; ship.fish = 1; events.push({ kind: "catch", seat: s, ship: ship.id, at: m.at }); break; }
+    case "xspice": {
+      const ship = shipOf(), f = x.spice[m.at];
+      ship.crew--; ship.sack++; f.crew[s] = 1; f.sacks--;
+      if (f.kind === "swift") for (const k of mineOf(p, s)) if (!k.done) k.mp++; // Swift Voyage: a space more for each of the seat's ships, now and every turn
+      events.push({ kind: "spice", seat: s, ship: ship.id, at: m.at, gift: f.kind });
+      break;
+    }
+    case "xdeliver": {
+      const ship = shipOf(), fish = ship.fish, sacks = ship.sack;
+      if (fish) { x.supply++; advance(p, "fish", s, events); } // the catch goes back to the supply and the marker one space on
+      for (let k = 0; k < sacks; k++) advance(p, "spices", s, events); // each sack is a space on the spice track and leaves the game
+      ship.fish = 0; ship.sack = 0;
+      events.push({ kind: "deliver", seat: s, ship: ship.id, fish, sacks });
+      break;
+    }
+    case "xsell": p.hands[s][m.good]--; p.bank[m.good]++; x.gold[s]++; x.sold = (x.sold ?? 0) + 1; events.push({ kind: "sell", seat: s, good: m.good }); break;
     case "xchase": {
-      const ship = shipOf(), die = dice.die();
+      const ship = shipOf(), die = dice.die(), off = chaseDice(p, s).includes(die);
       ship.chased = 1; // a ship that chased may still move as usual afterwards (the rulebook says so)
-      events.push({ kind: "chase", seat: s, ship: ship.id, die, off: die === 6 });
-      if (die === 6) { x.raider = null; if (canRaid(p)) { p.phase = "raid"; p.back = "sail"; } } // the raider ship is chased away, and the chaser puts it down again
+      events.push({ kind: "chase", seat: s, ship: ship.id, die, off });
+      if (off) { x.raider = null; if (canRaid(p)) { p.phase = "raid"; p.back = "sail"; } } // the raider ship is chased away, and the chaser puts it down again
       break;
     }
     case "xraid": {
       x.raider = { owner: s, at: m.at };
+      if (x.shoal?.[m.at]?.catch) { x.shoal[m.at].catch = 0; x.supply++; } // a raider ship on a fishing ground sends its catch back to the supply
       const ev = { kind: "raid", seat: s, at: m.at };
       if (m.from !== undefined) {
         const v = m.from, t = inner.total(p.hands[v]);
@@ -22602,8 +22728,8 @@ function exploreApply(before, m, dice) {
         }
       }
       p.seat = p.active = (p.first + p.step) % p.seats;
-      x.bought = 0;
-      for (const ship of x.ships) if (ship.owner === p.active) { ship.mp = MOVE; ship.boost = 0; ship.done = 0; ship.paid = 0; ship.moved = 0; ship.chased = 0; }
+      x.bought = 0; x.fished = 0; x.sold = 0;
+      for (const ship of x.ships) if (ship.owner === p.active) { ship.mp = MOVE + giftsOf(p, p.active, "swift"); ship.boost = 0; ship.done = 0; ship.paid = 0; ship.moved = 0; ship.chased = 0; }
       inner.start(p, events);
       return { position: p, events };
     }
@@ -22613,7 +22739,7 @@ function exploreApply(before, m, dice) {
   return { position: p, events };
 }
 
-$x.MOVE = MOVE; $x.BOOST = BOOST; $x.GOLD_COST = GOLD_COST; $x.BUYS = BUYS; $x.SHIPS = SHIPS; $x.SETTLERS = SETTLERS; $x.SEA = SEA; $x.CREWS = CREWS; $x.HOLD = HOLD; $x.LAIR_CREWS = LAIR_CREWS; $x.REWARD = REWARD; $x.HARBOUR = HARBOUR; $x.CREW = CREW; $x.SCEN = SCEN; $x.TRACKS = TRACKS; $x.exploreOn = exploreOn; $x.scenOf = scenOf; $x.seaRoute = seaRoute; $x.hiddenAt = hiddenAt; $x.discovering = discovering; $x.coastal = coastal; $x.lairOn = lairOn; $x.lairAt = lairAt; $x.crewsOn = crewsOn; $x.crewsOut = crewsOut; $x.shipsAt = shipsAt; $x.pipsAt = pipsAt; $x.mineOf = mineOf; $x.settlersOut = settlersOut; $x.roadSpots = roadSpots; $x.villageSpots = villageSpots; $x.landingAt = landingAt; $x.shipSpots = shipSpots; $x.tollEdges = tollEdges; $x.reach = reach; $x.seaDist = seaDist; $x.setupExplore = setupExplore; $x.openMoves = openMoves; $x.exploreMoves = exploreMoves; $x.trackPoints = trackPoints; $x.exploreApply = exploreApply;
+$x.MOVE = MOVE; $x.BOOST = BOOST; $x.GOLD_COST = GOLD_COST; $x.BUYS = BUYS; $x.SHIPS = SHIPS; $x.SETTLERS = SETTLERS; $x.SEA = SEA; $x.CREWS = CREWS; $x.HOLD = HOLD; $x.LAIR_CREWS = LAIR_CREWS; $x.REWARD = REWARD; $x.HARBOUR = HARBOUR; $x.CREW = CREW; $x.SCEN = SCEN; $x.HAULS = HAULS; $x.HAULS_BIG = HAULS_BIG; $x.FISH = FISH; $x.SPICE = SPICE; $x.SPICE_KINDS = SPICE_KINDS; $x.TRACKS = TRACKS; $x.areaMix = areaMix; $x.exploreOn = exploreOn; $x.scenOf = scenOf; $x.seaRoute = seaRoute; $x.hiddenAt = hiddenAt; $x.discovering = discovering; $x.coastal = coastal; $x.lairOn = lairOn; $x.lairAt = lairAt; $x.crewsOn = crewsOn; $x.crewsOut = crewsOut; $x.emptyHold = emptyHold; $x.roomFor = roomFor; $x.spiceBar = spiceBar; $x.giftsOf = giftsOf; $x.chaseDice = chaseDice; $x.dockEdges = dockEdges; $x.shipsAt = shipsAt; $x.pipsAt = pipsAt; $x.mineOf = mineOf; $x.settlersOut = settlersOut; $x.roadSpots = roadSpots; $x.villageSpots = villageSpots; $x.landingAt = landingAt; $x.shipSpots = shipSpots; $x.tollEdges = tollEdges; $x.reach = reach; $x.seaDist = seaDist; $x.setupExplore = setupExplore; $x.openMoves = openMoves; $x.exploreMoves = exploreMoves; $x.trackPoints = trackPoints; $x.exploreApply = exploreApply;
 return $x; })({});
 $m[85] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -22899,7 +23025,7 @@ const glass = {
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
     friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, caravans: { values: ["off", "on"], normal: "off" }, barbarians: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
-    explore: { values: ["off", "landfall", "lairs"], normal: "off" }, // the exploring add-on (explore.js): off, or a scenario; with it on, sea, cities and the traders' scenarios are ignored
+    explore: { values: ["off", "landfall", "lairs", "fish", "spices", "all"], normal: "off" }, // the exploring add-on (explore.js): off, or a scenario; with it on, sea, cities and the traders' scenarios are ignored
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {
@@ -23903,9 +24029,10 @@ $m[102] = (($x) => {
 // where the numbers are best, upgrade one to a harbour village, lay a road toward a free corner, buy a settler and a ship when a free
 // coast is in reach, make up a lack from gold or three alike, and sail: a settler ship toward the nearest corner it may land on, an
 // empty ship toward the nearest hex still face down (or toward a settler waiting in a basin). They never offer a trade and turn down
-// any offer, and never spend Wool to sail farther.
+// any offer, and never spend Wool to sail farther. With the station: a ship takes a catch from a fishing ground (and rolls for one first),
+// a crew to a spice field it has none on, and what it holds to a dock; with lairs, crews go to a lair. They never sell for gold.
 const { NONE, PRICE, inner, piecesLeft, shapeFor } = $m[87];
-const { CREW, HARBOUR, LAIR_CREWS, coastal, crewsOn, crewsOut, scenOf, exploreMoves, hiddenAt, landingAt, mineOf, pipsAt, reach, roadSpots, seaDist, seaRoute, settlersOut, shipSpots, shipsAt, villageSpots } = $m[95];
+const { CREW, HARBOUR, LAIR_CREWS, TRACKS, coastal, crewsOn, crewsOut, dockEdges, scenOf, exploreMoves, hiddenAt, landingAt, mineOf, pipsAt, reach, roadSpots, seaDist, seaRoute, settlersOut, shipSpots, shipsAt, villageSpots } = $m[95];
 
 const total = (h) => h.reduce((n, v) => n + v, 0);
 const best = (list, f) => list.reduce((a, m) => (a === undefined || f(m) > f(a) ? m : a), undefined);
@@ -23914,7 +24041,7 @@ const best = (list, f) => list.reduce((a, m) => (a === undefined || f(m) > f(a) 
 function landings(p, s) {
   if (piecesLeft(p, s).settlement <= 0) return [];
   const sh = shapeFor(p), out = [];
-  for (let c = 0; c < p.built.length; c++) if (landingAt(p, c) && sh.corners[c].edges.some((e) => seaRoute(p, e))) out.push(c);
+  for (let c = 0; c < p.built.length; c++) if (landingAt(p, c, s) && sh.corners[c].edges.some((e) => seaRoute(p, e))) out.push(c);
   return out;
 }
 /** Edges (not full) where a ship could stand to land on one of these corners. */
@@ -23924,16 +24051,24 @@ const faceDown = (p) => { const sh = shapeFor(p), n = shipsAt(p); return sh.edge
 
 /** Lairs still standing that want crews: with the edges round them where a ship may stand. */
 const lairs = (p) => p.ex.lair.flatMap((l, i) => (l && !l.done && crewsOn(p, i) < LAIR_CREWS ? [i] : []));
+/** Spice fields where the seat has no crew yet and a sack is left, and the catches waiting on fishing grounds. */
+const spices = (p, s) => Object.entries(p.ex.spice ?? {}).flatMap(([i, f]) => (f.sacks > 0 && !f.crew[s] && open(p, s, "spices") ? [Number(i)] : []));
+const catches = (p, s) => (open(p, s, "fish") ? Object.entries(p.ex.shoal ?? {}).flatMap(([i, g]) => (g.catch ? [Number(i)] : [])) : []);
+/** Whether a track has a space left for the seat (a full track earns nothing more: the bot leaves its fishing and spices alone). */
+const open = (p, s, key) => Boolean(p.ex.track[key]) && p.ex.track[key].at[s] < TRACKS[key].steps.length;
+const hexEdgesOf = (p, hexes) => { const sh = shapeFor(p), n = shipsAt(p); return [...new Set(hexes.flatMap((i) => sh.hexEdges[i]))].filter((e) => seaRoute(p, e) && (n.get(e) ?? 0) < 2); };
+const dockSpots = (p) => { const n = shipsAt(p); return dockEdges(p).filter((e) => seaRoute(p, e) && (n.get(e) ?? 0) < 2); };
 const lairEdges = (p) => { const sh = shapeFor(p), n = shipsAt(p); return [...new Set(lairs(p).flatMap((i) => sh.hexEdges[i]))].filter((e) => seaRoute(p, e) && (n.get(e) ?? 0) < 2); };
 /** The ship step toward where its work is: a loaded ship to a landing, an empty one to a hex face down, or to a settler in a basin. */
 function shipStep(p, s) {
   const x = p.ex, cs = landings(p, s), sh = shapeFor(p);
-  const toLand = seaDist(p, landEdges(p, cs)), toHex = seaDist(p, faceDown(p)), toLair = seaDist(p, lairEdges(p));
+  const toLand = seaDist(p, landEdges(p, cs)), toHex = seaDist(p, faceDown(p)), toLair = seaDist(p, lairEdges(p)), toSpice = seaDist(p, hexEdgesOf(p, spices(p, s))), toDock = seaDist(p, dockSpots(p)), toCatch = seaDist(p, hexEdgesOf(p, catches(p, s)));
   const basins = cs.length ? p.built.flatMap((o, c) => (o === s && p.city[c] && x.basin[c] ? sh.corners[c].edges.filter((e) => seaRoute(p, e)) : [])) : [];
   const toBasin = seaDist(p, basins);
   const mine = mineOf(p, s).filter((ship) => !ship.done && ship.mp > 0 && (x.cur === NONE || x.cur === ship.id)).sort((a, b) => b.cargo + b.crew - a.cargo - a.crew || a.id - b.id);
   for (const ship of mine) {
-    const map = ship.cargo ? toLand : ship.crew && toLair.size ? toLair : toHex.size ? toHex : toBasin, d0 = map.get(ship.at);
+    const near = (maps) => maps.filter((m) => m.has(ship.at)).sort((a, b) => a.get(ship.at) - b.get(ship.at))[0]; // the nearest of the places a crew is wanted
+    const map = ship.fish || (ship.sack && !(ship.crew && toSpice.size)) ? toDock : ship.cargo ? toLand : ship.crew && (toLair.size || toSpice.size) ? near([toLair, toSpice]) ?? toLair : toCatch.size ? toCatch : toHex.size ? toHex : toBasin, d0 = map?.get(ship.at);
     if (d0 === undefined) continue;
     const step = best(reach(p, ship).filter((r) => map.has(r.to) && map.get(r.to) < d0), (r) => -map.get(r.to) * 100 - r.cost);
     if (step) return { do: "xmove", ship: ship.id, to: step.to, cost: step.cost, ...(step.toll ? { toll: 1 } : {}) };
@@ -23948,7 +24083,7 @@ function wishes(p, s) {
   if (left.city > 0 && p.built.some((o, c) => o === s && !p.city[c] && coastal(p, c))) out.push({ kind: "xharbour", cost: HARBOUR });
   if (left.road > 0 && !villageSpots(p, s).length && roadSpots(p, s).some((e) => roadWorth(p, s, e) > 0)) out.push({ kind: "road", cost: PRICE.road });
   if (cs.length && settlersOut(p, s) < 2 && (p.built.some((o, c) => o === s && p.city[c] && !x.basin[c]) || mine.some((sh) => !sh.cargo))) out.push({ kind: "xsettler", cost: PRICE.settlement });
-  if (scenOf(p).crews && lairs(p).length && crewsOut(p, s) < 3 && mine.length) out.push({ kind: "xcrew", cost: CREW });
+  if (scenOf(p).crews && (lairs(p).length || spices(p, s).length) && crewsOut(p, s) < (spices(p, s).length ? 6 : 3) && mine.length) out.push({ kind: "xcrew", cost: CREW });
   if (mine.length < 2 && (cs.length || faceDown(p).length) && shipSpots(p, s).length) out.push({ kind: "xship", cost: PRICE.ship });
   return out;
 }
@@ -23977,6 +24112,8 @@ function* exploreThinking(p, dice, tier = "normal") {
   if (p.phase === "raid") return best(all, (m) => (m.from === undefined ? 0 : 1 + inner.total(p.hands[m.from]))); // a seat with something to take
   if (p.phase === "answer") return has((m) => m.do === "refuse");
   if (p.phase === "discard") return best(all, (m) => h[m.good] * 10 - m.good);
+  const drop = all.find((m) => m.do === "xdeliver") ?? all.find((m) => m.do === "xcatch" && open(p, s, "fish")) ?? all.find((m) => m.do === "xspice") ?? all.find((m) => m.do === "xfish" && open(p, s, "fish"));
+  if (drop) return drop;
   const lair = all.find((m) => m.do === "xlair") ?? (lairs(p).length ? all.find((m) => m.do === "xtake") : undefined);
   if (lair) return lair;
   const chase = all.find((m) => m.do === "xchase");
@@ -23985,7 +24122,7 @@ function* exploreThinking(p, dice, tier = "normal") {
   if (land) return land;
   const cs = landings(p, s);
   if (p.phase === "main" || p.phase === "sail") {
-    const crewed = lairs(p).length && has((m) => m.do === "xcload");
+    const crewed = (lairs(p).length || spices(p, s).length) && has((m) => m.do === "xcload");
     if (crewed) return crewed;
     const load = has((m) => m.do === "xload"), unload = has((m) => m.do === "xunload");
     if (load && cs.length) return load;
@@ -27326,7 +27463,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "6e30e56b";
+const BUILD = "201cd187";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -35160,11 +35297,11 @@ $x.GOODS = GOODS; $x.WARE_RGB = WARE_RGB; $x.TRACK_NAMES = TRACK_NAMES; $x.PROG 
 return $x; })({});
 $m[168] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pastorale of Plenty on the table, Traditional's exploring add-on (option explore, scenarios "landfall" and "lairs"; src/games/glass/explore.js): the words
+// Pastorale of Plenty on the table, Traditional's exploring add-on (option explore, scenarios "landfall", "lairs", "fish", "spices" and "all"; src/games/glass/explore.js): the words
 // for its moves and events, the pieces it draws (hidden hexes, ships, settlers) and its part of the rules card. site/glasscorner.js asks here
 // only when a position says `ex`; it hands over its own namers (hexes, corners, edges) so nothing here imports it back.
 const { GOLD, NONE, PRICE } = $m[87];
-const { BOOST, BUYS, CREW, CREWS, GOLD_COST, HARBOUR, HOLD, LAIR_CREWS, MOVE, REWARD, SCEN, SETTLERS, SHIPS, TRACKS, crewsOn, crewsOut, discovering, mineOf, settlersOut, shipsAt, trackPoints } = $m[95];
+const { BOOST, BUYS, CREW, CREWS, GOLD_COST, HARBOUR, HAULS, HAULS_BIG, HOLD, LAIR_CREWS, MOVE, REWARD, SCEN, SETTLERS, SHIPS, TRACKS, areaMix, chaseDice, crewsOn, crewsOut, discovering, giftsOf, mineOf, settlersOut, shipsAt, trackPoints } = $m[95];
 const { GOODS } = $m[167];
 const { NAMES } = $m[103];
 
@@ -35180,12 +35317,18 @@ const exCrews = (p) => Boolean(SCEN[p.ex.name]?.crews);
 /** The build row's extra entries: [name, what it is]. */
 const EX_BUILDS = { xharbour: ["Harbour village", "2 points, on a coastal village"], xship: ["Ship", "on a sea edge by your harbour village"], xsettler: ["Settler", "in a harbour basin or on a ship"], xcrew: ["Crew", "two to a basin or a hold; three take a lair"] };
 /** Which row of the panel a move belongs to, and the row's name. */
-const EX_KIND = { xsail: "xsail", xmove: "xmove", xwool: "xmove", xstop: "xmove", xload: "xport", xunload: "xport", xland: "xport", xgold: "xgold", xbuy: "xgold", xharbour: "xharbour", xship: "xship", xsettler: "xsettler", xcrew: "xcrew", xcload: "xport", xcunload: "xport", xtrans: "xport", xlair: "xport", xtake: "xport", xchase: "xmove", xhome: "xhome", xcamp: "xcamp", xdock: "xdock", xraid: "xraid" };
+const EX_KIND = { xsail: "xsail", xmove: "xmove", xwool: "xmove", xstop: "xmove", xload: "xport", xunload: "xport", xland: "xport", xgold: "xgold", xbuy: "xgold", xharbour: "xharbour", xship: "xship", xsettler: "xsettler", xcrew: "xcrew", xcload: "xport", xcunload: "xport", xtrans: "xport", xlair: "xport", xtake: "xport", xchase: "xmove", xfish: "xmove", xcatch: "xport", xspice: "xport", xdeliver: "xport", xsell: "xgold", xhome: "xhome", xcamp: "xcamp", xdock: "xdock", xraid: "xraid" };
 const EX_KINDS = { xsail: "Sail", xmove: "Move a ship", xport: "Load and land", xgold: "Gold", xharbour: "Harbour village", xship: "Ship", xsettler: "Settler", xcrew: "Crew", xhome: "Harbour village", xcamp: "Village", xdock: "Ship", xraid: "Raider ship" };
 
+/** The spice fields' gifts: name, and what it does (ours: the names). */
+const EX_GIFT = { swift: ["Fair Winds", "+1 movement for each of your ships"], bonus: ["Sharp Eyes", "chase off a raider ship on the field's own die too"], gold: ["Quick Coin", "once a turn, sell 1 good to the bank for 1 gold"] };
+/** The scenarios' names on the rules card. */
+const EX_TITLE = { landfall: "Landfall", lairs: "Lairs", fish: "Fishing grounds", spices: "Spice routes", all: "The whole voyage" };
 /** A move's place on the board: an edge for ships, else a corner; null for a move that has none. */
 const exEdge = (m) => (m.do === "xmove" ? m.to : m.do === "xship" || m.do === "xdock" ? m.at : undefined);
 const exSpot = (m) => (m.do === "xmove" || m.at !== undefined);
+/** The hold in words: nothing, a settler, a catch, or the crews and sacks in it. */
+const holdOf = (sh) => [sh.cargo ? "a settler" : "", sh.fish ? "a catch" : "", sh.crew ? plural(sh.crew, "crew") : "", sh.sack ? plural(sh.sack, "spice sack") : ""].filter(Boolean).join(" and ") || "nothing";
 
 /** How many of a piece a seat has left, for the cost card. */
 function exLeft(p, s, k, left) {
@@ -35210,7 +35353,12 @@ function exploreLabel(p, m, n) {
     case "xtrans": return `Transship at ${n.cornerName(p, m.at)}: the ship's load and the basin's change places`;
     case "xlair": return `Put a crew on the lair at ${n.hexName(p, m.at)} (${crewsOn(p, m.at)} of ${LAIR_CREWS} there)`;
     case "xtake": return `Take your crew back from the captured lair at ${n.hexName(p, m.at)}`;
-    case "xchase": return `Chase off the raider ship with the ship at ${ship ? n.edgeName(p, ship.at) : "the coast"} (a die of 6 does it)`;
+    case "xchase": return `Chase off the raider ship with the ship at ${ship ? n.edgeName(p, ship.at) : "the coast"} (a die of ${chaseDice(p, p.seat).sort((a, b) => b - a).join(" or ")} does it)`;
+    case "xfish": return "Roll for a catch (once a turn): a die that matches a fishing ground turned over puts a catch there";
+    case "xcatch": return `Take the catch at the fishing ground ${n.hexName(p, m.at)} into the hold of the ship at ${ship ? n.edgeName(p, ship.at) : "the coast"}`;
+    case "xspice": return `Put a crew on the spice field ${n.hexName(p, m.at)}, and take a spice sack (${EX_GIFT[x.spice[m.at].kind][0]}: ${EX_GIFT[x.spice[m.at].kind][1]})`;
+    case "xdeliver": return `Unload at the station${ship ? `: ${holdOf(ship)}` : ""}${ship?.fish ? " (1 space on the Fishing track)" : ""}${ship?.sack ? ` (${plural(ship.sack, "space")} on the Spices track)` : ""}`;
+    case "xsell": return `Quick Coin: sell 1 ${GOODS[m.good]} to the bank for 1 gold`;
     case "xraid": return `Raider ship to ${n.hexName(p, m.at)}${m.from === undefined ? "" : `, take from ${NAMES[m.from]}`}`;
     case "xstop": return "Stop the ship here";
     case "xwool": return `Spend a Wool: +${BOOST} movement${ship ? ` for the ship at ${n.edgeName(p, ship.at)}` : ""}`;
@@ -35234,6 +35382,8 @@ function exploreLine(e, p, viewer, n) {
     case "harvest": return e.fields ? `${e.fields.flatMap((g, o) => (g ? [`${NAMES[o]} ${g}`] : [])).join(", ")} gold from gold fields.` : undefined;
     case "comfort": return `${who} gets nothing from the roll, and takes ${e.gold} gold.`;
     case "discover":
+      if (e.shoal !== undefined) return `${who} turns over ${n.hexName(p, e.at)}: a fishing ground (face ${e.shoal}), and takes ${e.gold} gold.`;
+      if (e.spice) return `${who} turns over ${n.hexName(p, e.at)}: a spice field (${EX_GIFT[e.spice][0]}), and takes ${e.gold} gold.`;
       if (e.good === NONE) return `${who} turns over ${n.hexName(p, e.at)}: sea, and takes ${e.gold} gold.`;
       if (e.good === GOLD) return `${who} turns over ${n.hexName(p, e.at)}: a gold field (${e.num}) with a lair on it, and takes ${e.gold} gold.`;
       return `${who} turns over ${n.hexName(p, e.at)}: ${GOODS[e.good]} ${e.num}${e.got === NONE ? "; the bank has none to give" : `, and takes 1 ${GOODS[e.got]}`}.`;
@@ -35248,6 +35398,11 @@ function exploreLine(e, p, viewer, n) {
     case "fetch": return `${who} takes a crew back from ${n.hexName(p, e.at)}.`;
     case "chase": return `${who} rolls ${e.die} to chase off the raider ship: ${e.off ? "it is gone, and goes down again" : "it stays"}.`;
     case "raid": return `${who} puts the raider ship on ${n.hexName(p, e.at)}${e.from === undefined ? "" : e.got !== undefined ? `, and takes 1 ${GOODS[e.got]} from ${NAMES[e.from]}` : e.gold ? `, and takes 1 gold from ${NAMES[e.from]}` : `: ${NAMES[e.from]} has nothing to take`}.`;
+    case "fishroll": return `${who} rolls ${e.die} for a catch: ${e.at === undefined ? "nothing is placed" : `a catch is placed at ${n.hexName(p, e.at)}`}.`;
+    case "catch": return `${who} takes the catch at ${n.hexName(p, e.at)} aboard a ship.`;
+    case "spice": return `${who} puts a crew on the spice field ${n.hexName(p, e.at)} and takes a sack aboard (${EX_GIFT[e.gift][0]}).`;
+    case "deliver": return `${who} unloads at the station${e.fish ? ": a catch" : ""}${e.sacks ? `${e.fish ? " and " : ": "}${plural(e.sacks, "spice sack")}` : ""}.`;
+    case "sell": return `${who} sells 1 ${GOODS[e.good]} to the bank for 1 gold (Quick Coin).`;
     case "track": return `${who} goes to space ${e.at} of the ${TRACKS[e.track].name} track${e.card === e.seat ? ", and holds its card" : ""}.`;
     case "capture": return `The lair at ${n.hexName(p, e.at)} is taken: ${e.seats.map((o) => NAMES[o]).join(", ")} get ${REWARD} gold each; ${NAMES[e.hero]} is the hero${e.rolls.length ? ` (${e.rolls.map((r) => `${NAMES[r.seat]} ${r.die}`).join(", ")})` : ""}.`;
     case "ship": if (e.free) return `${NAMES[e.seat]} puts a settler ship at ${n.edgeName(p, e.at)}.`; return `${who} builds a ship at ${n.edgeName(p, e.at)}${e.off !== undefined ? ", taking another back (and any settler on it is lost)" : ""}.`;
@@ -35279,6 +35434,11 @@ function exploreInfo(p, s) {
     out.push(`${TRACKS[key].name} track: ${t.at.map((at, o) => `${NAMES[o]} ${at ? `space ${at} (${trackPoints(p, key, o)})` : "start"}`).join(", ")}${t.card === NONE ? "" : `; the 1-point card: ${NAMES[t.card]}`}`);
   }
   if (x.raider) out.push(`${NAMES[x.raider.owner]}'s raider ship stands on a sea hex`);
+  if (x.station !== undefined) { // the station: the catches left, the holds and the gifts of the seat
+    const waiting = Object.values(x.shoal).filter((g) => g.catch).length;
+    out.push(`Catches: ${x.supply} in the supply, ${waiting} waiting at fishing grounds${s >= 0 && s < p.seats ? `; in your holds ${mineOf(p, s).reduce((t, sh) => t + (sh.fish ?? 0), 0)} catches and ${mineOf(p, s).reduce((t, sh) => t + (sh.sack ?? 0), 0)} spice sacks` : ""}`);
+    if (SCEN[x.name].spice && s >= 0 && s < p.seats) out.push(`Gifts: ${Object.entries(EX_GIFT).map(([k, [name]]) => `${name} ${giftsOf(p, s, k)}`).join(", ")}`);
+  }
   return out;
 }
 
@@ -35311,6 +35471,16 @@ function explorePieces(q, sh, at, rgb) {
     if (!l.done) out.push({ kind: "gate", at: i });
     l.crews.forEach((n, o) => { for (let k = 0; k < n; k++) { const [dx, dy] = at(2 * k + (o % 2)); out.push({ kind: "unit", at: i, dx: dx * 0.6, dy: dy * 0.6, rank: 2, ready: false, seat: o, rgb: rgb[o] }); } });
   });
+  if (x.station !== undefined) out.push({ kind: "token", at: x.station, n: "St", pips: 2, hot: false, lit: false }); // the station: two dots, its two docks
+  for (const [i, g] of Object.entries(x.shoal ?? {})) out.push({ kind: "token", at: Number(i), n: `F${g.face}`, pips: g.catch, hot: false, lit: false }); // a fishing ground: its face, a dot for a catch
+  for (const [i, f] of Object.entries(x.spice ?? {})) { // a spice field: its gift's letter, a dot for each sack left, and the crews on it
+    out.push({ kind: "token", at: Number(i), n: EX_GIFT[f.kind][0][0], pips: f.sacks, hot: false, lit: false });
+    f.crew.forEach((n, o) => { if (n) { const [dx, dy] = at(2 * o + 1); out.push({ kind: "unit", at: Number(i), dx: dx * 0.7, dy: dy * 0.7, rank: 2, ready: false, seat: o, rgb: rgb[o] }); } });
+  }
+  for (const ship of x.ships) if (ship.fish || ship.sack) { // a catch (three marks) or sacks (four) aboard, over the hull
+    const h = seaHex(sh.edges[ship.at].hexes), jj = sh.hexEdges[h].indexOf(ship.at), c = at(jj), d = at(jj + 1);
+    out.push({ kind: "unit", at: h, dx: (c[0] + d[0]) / 2, dy: (c[1] + d[1]) / 2, rank: ship.fish ? 3 : 4, ready: false, seat: ship.owner, rgb: rgb[ship.owner] });
+  }
   if (x.raider) out.push({ kind: "pirate", at: x.raider.at }); // the raider ship
   for (const ship of x.ships) if (ship.crew) { // crews aboard: one figure each over the hull
     const h = seaHex(sh.edges[ship.at].hexes), jj = sh.hexEdges[h].indexOf(ship.at), c = at(jj), d = at(jj + 1);
@@ -35331,16 +35501,19 @@ function explorePieces(q, sh, at, rgb) {
 
 /** The rules card's part for the add-on. */
 function exploreRules(p) {
-  const x = p.ex, big = p.seats > 4, lairs = exCrews(p), area = x.area.reduce((t, a) => t + (a === 1 ? 1 : 0), 0), sea = lairs ? (big ? 3 : 2) : Math.round(area / 4), gold = lairs ? (big ? 4 : 3) : 0, land = area - sea - gold;
+  const x = p.ex, big = p.seats > 4, lairs = exCrews(p), sc = SCEN[x.name], st = Boolean(sc.station), hasLairs = Boolean(x.track.lairs), area = x.area.reduce((t, a) => t + (a === 1 ? 1 : 0), 0), sea = lairs ? (big ? 3 : 2) : Math.round(area / 4), gold = lairs ? (big ? 4 : 3) : 0, land = area - sea - gold;
+  const mixOf = (a) => { const m = areaMix(x.name, p.seats, a); return `${m.land} land${m.gold ? `, ${m.gold} lairs` : ""}${m.fish ? `, ${m.fish} fishing grounds` : ""}${m.spice ? `, ${m.spice} spice fields` : ""}${m.sea ? `, ${m.sea} sea` : ""}`; };
   const out = [
-    `Exploring, "${lairs ? "Lairs" : "Landfall"}" (an add-on of Traditional): the first to ${p.rule.goal} points wins, on their own turn. A village is worth 1, a harbour village 2${lairs ? ", and the mission track adds its points" : ""}. There are no Progress cards, no Longest Road, no Largest Army and no bandit; the seafaring and cities add-ons and the traders' scenarios are ignored.`,
-    `The board: a start island of ${lairs ? (big ? 21 : 18) : big ? 15 : 10} land hexes between two strips of sea, and beyond them two hidden areas of ${area} hexes each (${land} land, ${sea} sea${lairs ? `, ${gold} gold fields with lairs` : ""}; ${lairs ? "the north one rich in Stone, Clay and Timber, the south one in Grain, Timber and Wool" : "the north one rich in Timber, the south one in Grain"}). Hidden hexes lie face down, marked with a question mark, until a ship reaches one.`,
+    `Exploring, "${EX_TITLE[x.name]}" (an add-on of Traditional): the first to ${p.rule.goal} points wins, on their own turn. A village is worth 1, a harbour village 2${lairs ? ", and the mission tracks add their points" : ""}. There are no Progress cards, no Longest Road, no Largest Army and no bandit; the seafaring and cities add-ons and the traders' scenarios are ignored.`,
+    st
+      ? `The board: a start island of ${big ? 21 : 18} land hexes between two strips of sea, with the station (a sea hex touching the island's east shore, marked St, with two docks, shown as its two dots; no raider ship may stand there), and beyond the strips two hidden areas of ${area} hexes each: the north one (${mixOf(0)}; rich in Stone, Clay and Timber) and the south one (${mixOf(1)}; rich in Grain, Timber and Wool). Hidden hexes lie face down, marked with a question mark, until a ship reaches one.`
+      : `The board: a start island of ${lairs ? (big ? 21 : 18) : big ? 15 : 10} land hexes between two strips of sea, and beyond them two hidden areas of ${area} hexes each (${land} land, ${sea} sea${lairs ? `, ${gold} gold fields with lairs` : ""}; ${lairs ? "the north one rich in Stone, Clay and Timber, the south one in Grain, Timber and Wool" : "the north one rich in Timber, the south one in Grain"}). Hidden hexes lie face down, marked with a question mark, until a ship reaches one.`,
     lairs
       ? `Start, a free round: in turn order each player puts a harbour village on a marked coast place (a coast corner of the island on a strait's side); then in the reverse order a village anywhere on land (you take one good for each hex beside it); then in turn order each player lays a road from the village and puts a settler ship beside the harbour village, with a settler aboard. At two players, two neutral colours add a harbour village and a village each, placed by the players in turn. You start with 2 gold.`
       : `Start: each player has a harbour village on the coast, a village and a road inland (you start with one good for each hex beside the village), a ship beside the harbour village, and a settler aboard it. You start with ${x.gold[0] ?? 2} gold.`,
     `Harbour villages score 2 and yield like a village (one good a hex). Each keeps a basin for one settler${lairs ? " or up to two crews" : ""}. Build one by raising a coastal village: ${costOf(HARBOUR)}. Roads and villages cannot stand beside a hidden hex${lairs ? " or a lair" : ""}.`,
     `Ships (${costOf(PRICE.ship)}, at most ${SHIPS} a player) lie on sea edges, up to two to an edge, and are built beside a harbour village. With all ${SHIPS} out, a new one takes an old one back, and loses what it carries. A settler (${costOf(PRICE.settlement)}, at most ${SETTLERS}) is made in an empty basin or on a ship beside your harbour village.`,
-    `Sailing, once a turn after the roll: each ship moves up to ${MOVE} edges along the sea (each ship may take a Wool once a turn for +${BOOST}), but may not stop on a full edge. Once you start sailing, you may not build or trade; only load, unload and land. A ship that stops beside a hidden hex turns it over and stops: land gives its player 1 of its good, taken from the area's hidden stack and given a number; sea gives 2 gold${lairs ? "; a gold field gives 2 gold and a lair stands on it" : ""}.`,
+    `Sailing, once a turn after the roll: each ship moves up to ${MOVE} edges along the sea (each ship may take a Wool once a turn for +${BOOST}), but may not stop on a full edge. Once you start sailing, you may not build or trade; only load, unload and land. A ship that stops beside a hidden hex turns it over and stops: land gives its player 1 of its good, taken from the area's hidden stack and given a number; sea gives 2 gold${hasLairs ? "; a gold field gives 2 gold and a lair stands on it" : ""}${st ? `; a fishing ground (a sea hex with a die face) or a spice field also gives 2 gold` : ""}.`,
     "Settlers: a settler in a basin may be loaded onto a ship beside its harbour village, and back. A ship with a settler beside a free corner of land (with no hidden hex round it, and room for a village) may land it: a free village there; the ship and settler go back to the supply. This is how you settle a new area, as roads cannot cross the sea.",
     `Gold: you get 1 for a roll (other than 7) that gives you nothing, 2 for a sea hex turned over, and 1 for 3 of one good given to the bank. ${GOLD_COST} gold buys 1 good of your choice, ${BUYS} times a turn, before sailing.`,
     "Trade with the bank is 3 of one good for 1 of another (no harbours), and with players as in Traditional.",
@@ -35351,19 +35524,36 @@ function exploreRules(p) {
     return out;
   }
   out.push(
-    `Crews (${costOf(CREW)}, at most ${CREWS} a player): made in a basin or a hold beside your harbour village, up to ${HOLD} to a basin or hold, and never with a settler in it. A crew goes aboard one at a time and back, and transshipping swaps what a ship holds with what the basin beside it holds. A ship with a crew beside a lair puts it on the lair while sailing.`,
+    `Crews (${costOf(CREW)}, at most ${CREWS} a player): made in a basin or a hold beside your harbour village, up to ${HOLD} to a basin or hold, and never with a settler in it. A crew goes aboard one at a time and back, and transshipping swaps what a ship holds with what the basin beside it holds. A ship with a crew beside a lair${st ? " or a spice field" : ""} puts it there while sailing.`,
     `A 7: anyone holding more than ${p.rule.hand} goods loses half, rounded down; then the roller puts the raider ship on a sea hex turned face up, not on the board's frame and not beside the start island (a raider ship already there goes back to its owner, and your own cannot stay where it was). If a rival has a ship on that hex's routes, take 1 good from them at random, or 1 gold if they hold no goods.`,
     "Tribute: a ship that moves onto, along or off the routes of a hex with a rival's raider ship pays 1 gold, once for that ship that turn (with no gold it cannot).",
-    "Chasing off: while sailing, a ship beside a rival's raider ship that has not moved this turn may roll a die, once: a 6 sends the raider ship away, and you put it down again as for a 7. The ship may still move after.",
-    `Lairs: a lair stands on each gold field until captured; nothing may be built beside it. When three crews (anyone's) are on a lair as a turn ends, it falls: each player with crews there gets ${REWARD} gold and moves one space on the lairs track; the crews roll a die each, plus the crews they have there, for the hero, who moves one more space and loses one crew to the supply. The rest stay on the hex until their owners fetch them with a ship. A captured gold field gives each village or harbour village on it ${REWARD} gold when its number rolls.`,
-    `The lairs track: ${TRACKS.lairs.steps.length} spaces after the start, worth ${TRACKS.lairs.steps.join(", ")} points to the marker on them (a marker stays on the last space). The farthest marker holds a 1-point card; a tie goes to the first to arrive.`,
-    "Ours: the board (the start island, the strait and the two hidden areas, their goods, numbers, sea hexes and gold fields are our own shapes and our own choice, with about the same count of hexes as the original), the marked coast places, and where the lairs lie (dealt face down with the area's other hexes).",
+    "Chasing off: while sailing, a ship beside a rival's raider ship that has not moved this turn may roll a die, once: a 6 sends the raider ship away (so does the die of a Sharp Eyes field you have a crew on), and you put it down again as for a 7. The ship may still move after.",
+    ...(hasLairs ? [`Lairs: a lair stands on each gold field until captured; nothing may be built beside it. When three crews (anyone's) are on a lair as a turn ends, it falls: each player with crews there gets ${REWARD} gold and moves one space on the lairs track; the crews roll a die each, plus the crews they have there, for the hero, who moves one more space and loses one crew to the supply. The rest stay on the hex until their owners fetch them with a ship. A captured gold field gives each village or harbour village on it ${REWARD} gold when its number rolls.`,
+    `The lairs track: ${TRACKS.lairs.steps.length} spaces after the start, worth ${TRACKS.lairs.steps.join(", ")} points to the marker on them (a marker stays on the last space). The farthest marker holds a 1-point card; a tie goes to the first to arrive.`] : []),
+    ...(st ? stationRules(p, sc) : []),
+    st ? ourStation(p, sc) : "Ours: the board (the start island, the strait and the two hidden areas, their goods, numbers, sea hexes and gold fields are our own shapes and our own choice, with about the same count of hexes as the original), the marked coast places, and where the lairs lie (dealt face down with the area's other hexes).",
     "Where the original is unclear we read it the common way. Unsure: the neutral colours' pieces are placed after the harbour villages and before the villages, a neutral village has no road; with no marked place left a harbour village may go on any coast corner; a gold field takes its number from its area's stack (the original prints it on the lair); the finder of a lair gets 2 gold; gold from a gold field counts as getting something from the roll; a crew goes on a lair only while sailing, and nothing replaces a load already in a basin or hold; ties in the hero roll go to the seat with more crews there, then roll again; the farthest marker keeps the card on a tie in space by arriving first.",
+    ...(st ? [unsureStation(p, sc)] : []),
   );
   return out;
 }
+/** The station scenarios' rules: the fishing grounds and the spice fields, with their tracks. */
+function stationRules(p, sc) {
+  const out = [
+    `The station and the tracks: ${sc.tracks.map((k) => `${TRACKS[k].name} (${TRACKS[k].steps.length} spaces, worth ${TRACKS[k].steps.join(", ")})`).join("; ")}. Each track works as the lairs track does: the marker's space is worth its number, and the farthest marker holds a 1-point card (a tie goes to the first to arrive). A ship unloads a catch or sacks while it is beside a dock of the station.`,
+    `A ship's hold has ${HOLD} places: a settler or a catch fills it; a crew or a spice sack takes one place each.`,
+  ];
+  if (sc.fish) out.push(`Fishing grounds: a sea hex with a die face (1 to 6), turned over by a ship, gives 2 gold. There are ${p.seats > 4 ? HAULS_BIG : HAULS} catches. Once a turn while sailing, between ships' moves, roll a die: if it matches the face of a fishing ground turned over that has no catch and no raider ship, a catch goes there (shown as a dot). A ship with an empty hold beside a fishing ground with a catch may take it. Unloaded at a dock, the catch goes back to the supply and your marker one space on the Fishing track. A raider ship put on a fishing ground sends its catch back to the supply.`);
+  if (sc.spice) out.push(
+    "Spice fields: land with no number, turned over by a ship (2 gold to the finder), each with a sack for every player and a gift: Fair Winds (+1 movement for each of your ships), Sharp Eyes (a raider ship is also chased off by the field's own die, 5 in the north area and 4 in the south) or Quick Coin (once a turn, sell 1 good to the bank for 1 gold); each area has one of each. A ship with a crew beside the field puts the crew on it (once for each player there) and takes a sack aboard; the gift is yours while the crew stays. Roads and villages cannot be put beside a spice field until you have a crew on it. Unloaded at a dock, each sack is a space on the Spices track and leaves the game.",
+    "On the board: the letters W, E and Q mark the fields' gifts, a dot on a field is a sack left, a figure of two marks a crew, three marks a catch aboard and four marks sacks aboard.",
+  );
+  return out;
+}
+const ourStation = (p, sc) => `Ours: the boards (the island, the station with its docks, the strait and the hidden areas are our own shapes with about the same count of hexes as the original: ${p.ex.area.reduce((t, a) => t + (a === 1 ? 1 : 0), 0)} to an area), the fishing grounds' faces and where they, the lairs and the spice fields lie in each area (our make-up), the names Fair Winds, Sharp Eyes and Quick Coin, and the tracks' point values below.`;
+const unsureStation = (p, sc) => `Unsure in these scenarios: ${sc.tracks.filter((k) => k !== "lairs").map((k) => `the ${TRACKS[k].name} track's ${TRACKS[k].steps.length} spaces and what they are worth (${TRACKS[k].steps.join(", ")}: medium confidence)`).join(" and ")}; the hold's two places (a settler or a catch fills it, crews and sacks take one each); the roll for a catch is offered only when some fishing ground turned over could take one; one crew a player on a spice field; the die of a Sharp Eyes field (5 in the north, 4 in the south); the station's docks lie on its two east corners; the stacks' make-up of each area; ${p.seats > 4 ? HAULS_BIG : HAULS} catches in the supply.`;
 
-$x.EX_CORNER = EX_CORNER; $x.EX_EDGE = EX_EDGE; $x.EX_PRICE = EX_PRICE; $x.exCrews = exCrews; $x.EX_BUILDS = EX_BUILDS; $x.EX_KIND = EX_KIND; $x.EX_KINDS = EX_KINDS; $x.exEdge = exEdge; $x.exSpot = exSpot; $x.exLeft = exLeft; $x.EX_WHY = EX_WHY; $x.exploreLabel = exploreLabel; $x.exploreLine = exploreLine; $x.exploreInfo = exploreInfo; $x.exploreStatus = exploreStatus; $x.explorePieces = explorePieces; $x.exploreRules = exploreRules;
+$x.EX_CORNER = EX_CORNER; $x.EX_EDGE = EX_EDGE; $x.EX_PRICE = EX_PRICE; $x.exCrews = exCrews; $x.EX_BUILDS = EX_BUILDS; $x.EX_KIND = EX_KIND; $x.EX_KINDS = EX_KINDS; $x.EX_GIFT = EX_GIFT; $x.EX_TITLE = EX_TITLE; $x.exEdge = exEdge; $x.exSpot = exSpot; $x.exLeft = exLeft; $x.EX_WHY = EX_WHY; $x.exploreLabel = exploreLabel; $x.exploreLine = exploreLine; $x.exploreInfo = exploreInfo; $x.exploreStatus = exploreStatus; $x.explorePieces = explorePieces; $x.exploreRules = exploreRules;
 return $x; })({});
 $m[169] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -35617,7 +35807,7 @@ const townFirst = (p) => p.cities && p.phase === "open" && p.opened >= 2 * p.sea
 const pips = (p, i) => (p.land[i] && p.good[i] !== DESERT ? WAYS[p.num[i]] : 0);
 /** What a corner yields in 36 rolls, and its goods in words. */
 const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + (i === p.robber ? 0 : pips(p, i)), 0);
-const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
+const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? (p.ex?.spice?.[i] ? "spice field" : "desert") : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${GOODS[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
 const RIVER = [70, 130, 190], CAMEL = [204, 168, 104], WALL = [150, 146, 140], RAIDER = [60, 40, 40]; // the rivers' water, the caravans' camels
@@ -35994,7 +36184,7 @@ function cornerTable(ctx) {
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 
-  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold field ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
+  const listing = (T) => { const p = T.match.position, sh = shapeFor(p); return { head: ["Hex", "Gives", "In 36 rolls", "Corners built"], rows: p.land.map((l, i) => i).filter((i) => p.land[i]).map((i) => [hexName(p, i), p.good[i] === DESERT ? (p.ex?.spice?.[i] ? "spice field" : "desert") : p.good[i] === GOLD ? `gold field ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`, pips(p, i), [...sh.hexCorners[i].flatMap((c) => (p.built[c] === NONE ? [] : [`${NAMES[p.built[c]]}'s ${p.city[c] ? (p.ex ? "harbour village" : "town") : "village"}`])), p.robber === i ? "the bandit" : ""].filter(Boolean).join("; ")]) }; };
   const stats = (p, s) => (p.ex ? [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Gold", p.ex.gold[s]], ["Ships", p.ex.ships.filter((sh) => sh.owner === s).length], ["Settlers", settlersOut(p, s)]] : p.cities ? [["Goods and wares", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.prog[s].length], ["Knights", p.kn.filter((o) => o === s).length], ["Tracks", p.track[s].join(" / ")], ["Awards", p.longest === s ? AWARDS.road : "None"]] : [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], ["Progress cards", p.held[s].length + p.fresh[s].length], ["Knights played", p.knights[s]], ["Awards", Object.keys(AWARDS).filter((k) => p[k === "road" ? "longest" : "army"] === s).map((k) => AWARDS[k]).join(", ") || "None"], ...(p.over ? [["Point cards", p.vp[s]]] : [])]);
   return { board, panel, line, rules, listing, stats, seenSay, costRows, changed: () => { where = null; }, kind: (k) => { kind = k; where = null; } };
 }
@@ -36337,7 +36527,7 @@ createTable({
     { key: "limit", label: "Rounds", normal: SWITCHES.limit.normal, values: [[12, "12"], [16, "16"], [24, "24"], [40, "40"]] },
   ],
   expansionsFor: (style) => style !== "classic", // Traditional is the original's game: ships, harbours and seasons are the hex-centre game's
-  choices: [{ key: "deal", label: "Island", normal: "random", only: ["classic"], values: [["random", "Dealt at random"], ["beginner", "Beginner: the same island each game"], ["spiral", "Numbers in a spiral"]] }, { key: "sea", label: "Seafaring", normal: "off", only: ["classic"], values: [["off", "Off: the one island"], ["outer", "The outer isles: a home island and small isles to settle"], ["four", "Four islands: start anywhere"], ["mist", "Into the mist: hidden hexes to uncover"]] }, { key: "cities", label: "Towns and knights", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: wares, knights, walls, three decks and the raiders"]] }, { key: "friendly", label: "Friendly bandit", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: it spares players with 2 points"]] }, { key: "events", label: "Event cards", normal: "off", only: ["classic"], values: [["off", "Off: two dice"], ["on", "On: a deck of 36 cards with events"]] }, { key: "master", label: "Harbourmaster", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: 2 points for the most harbour buildings"]] }, { key: "duo", label: "For two", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, at two seats without cities: neutral builders, two rolls, tokens"]] }, { key: "fish", label: "Fishermen", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without seafaring or cities: a lake, fishing grounds, fish tokens"]] }, { key: "rivers", label: "Rivers", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, seafaring or cities: rivers, bridges, coins"]] }, { key: "caravans", label: "Caravans", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, rivers, seafaring or cities: an oasis, camels placed by a vote"]] }, { key: "barbarians", label: "Raids", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, rivers, caravans, seafaring or cities: raiders on the coast, knights from a castle"]] }, { key: "explore", label: "Exploring", normal: "off", only: ["classic"], values: [["off", "Off"], ["landfall", "Landfall: an island to start, two hidden areas to sail to (the other add-ons are ignored)"], ["lairs", "Lairs: the same, with crews, a raider ship, lairs to take and a mission track (12 points)"]] }],
+  choices: [{ key: "deal", label: "Island", normal: "random", only: ["classic"], values: [["random", "Dealt at random"], ["beginner", "Beginner: the same island each game"], ["spiral", "Numbers in a spiral"]] }, { key: "sea", label: "Seafaring", normal: "off", only: ["classic"], values: [["off", "Off: the one island"], ["outer", "The outer isles: a home island and small isles to settle"], ["four", "Four islands: start anywhere"], ["mist", "Into the mist: hidden hexes to uncover"]] }, { key: "cities", label: "Towns and knights", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: wares, knights, walls, three decks and the raiders"]] }, { key: "friendly", label: "Friendly bandit", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: it spares players with 2 points"]] }, { key: "events", label: "Event cards", normal: "off", only: ["classic"], values: [["off", "Off: two dice"], ["on", "On: a deck of 36 cards with events"]] }, { key: "master", label: "Harbourmaster", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On: 2 points for the most harbour buildings"]] }, { key: "duo", label: "For two", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, at two seats without cities: neutral builders, two rolls, tokens"]] }, { key: "fish", label: "Fishermen", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without seafaring or cities: a lake, fishing grounds, fish tokens"]] }, { key: "rivers", label: "Rivers", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, seafaring or cities: rivers, bridges, coins"]] }, { key: "caravans", label: "Caravans", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, rivers, seafaring or cities: an oasis, camels placed by a vote"]] }, { key: "barbarians", label: "Raids", normal: "off", only: ["classic"], values: [["off", "Off"], ["on", "On, without the fishermen, rivers, caravans, seafaring or cities: raiders on the coast, knights from a castle"]] }, { key: "explore", label: "Exploring", normal: "off", only: ["classic"], values: [["off", "Off"], ["landfall", "Landfall: an island to start, two hidden areas to sail to (the other add-ons are ignored)"], ["lairs", "Lairs: the same, with crews, a raider ship, lairs to take and a mission track (12 points)"], ["fish", "Fishing grounds: lairs, and a station to bring catches to, with a second mission track (15 points)"], ["spices", "Spice routes: fishing and spice fields, with their tracks (15 points; no lairs)"], ["all", "The whole voyage: lairs, fishing and spice fields together (17 points)"]] }],
   expansions: EXPANSIONS.map((key) => ({ key, label: { ships: "Ships", harbours: "Harbours", seasons: "Seasons" }[key], note: { ships: "Routes may cross the sea beside the coast, for 2 Stone and 2 Timber.", harbours: "Build a harbour on a coastal depot: swap 2 of anything for 1.", seasons: "Each round may bring plenty of one good (one each), a drought (each loses one of it), or fair trade (better rates and prices)." }[key] })),
   stats: (p, s) => (p.corner ? C.stats(p, s) : [["Goods", p.hands[s].reduce((n, v) => n + v, 0)], p.rule.market === "falling" ? ["Coin", p.coin[s]] : ["Plans", p.held[s].length], ...(p.rule.awards ? [["Awards", Object.keys(AWARDS).filter((k) => p[k] === s).map((k) => AWARDS[k]).join(", ") || "None"]] : []), ...(p.over ? [["Gathered", total(p.gained[s])]] : [])]),
   line(e, p) {

@@ -281,7 +281,7 @@ export const glass = {
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
     friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, caravans: { values: ["off", "on"], normal: "off" }, barbarians: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
-    explore: { values: ["off", "landfall", "lairs"], normal: "off" }, // the exploring add-on (explore.js): off, or a scenario; with it on, sea, cities and the traders' scenarios are ignored
+    explore: { values: ["off", "landfall", "lairs", "fish", "spices", "all"], normal: "off" }, // the exploring add-on (explore.js): off, or a scenario; with it on, sea, cities and the traders' scenarios are ignored
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {

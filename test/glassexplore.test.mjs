@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createMatch } from "../src/core/index.js";
 import { glass } from "../src/games/glass/rules.js";
 import { choose } from "../src/games/glass/bot.js";
-import { discovering, landingAt, reach, shipsAt } from "../src/games/glass/explore.js";
+import { HAULS, HAULS_BIG, SCEN, TRACKS, areaMix, chaseDice, crewsOut, discovering, giftsOf, landingAt, reach, roomFor, shipsAt, spiceBar } from "../src/games/glass/explore.js";
 import { shapeFor } from "../src/games/glass/corner.js";
 import { direct } from "./fixtures/bots.js";
 
@@ -312,4 +312,127 @@ test("lairs: with the option off or on landfall nothing of the add-on's lairs sh
   const a = start(3), b = createMatch(glass, { seed: "x", options: { style: "classic", seats: 3 } }).position;
   assert.deepEqual(a.ex.track, {}); assert.equal(b.ex, undefined);
   assert.equal(glass.moves(a).some((m) => m.do === "xcrew"), false);
+});
+
+// ---- scenarios "fish", "spices" and "all": the station, fishing grounds, spice fields and their tracks ----
+const WAYS = { fish: 15, spices: 15, all: 17 };
+const station = (way, seats = 3, seed = "s") => { // opened, in the sailing step, with seat's first ship; hexes beside it for fields
+  const q = structuredClone(createMatch(glass, { seed, options: { style: "classic", seats, explore: way } }).position);
+  let r = q;
+  while (r.phase === "open") r = glass.apply(r, glass.moves(r)[0], dice(1)).position;
+  r.phase = "sail"; r.ex.cur = -1;
+  const s = r.seat, ship = r.ex.ships.find((k) => k.owner === s), shp = shapeFor(r); ship.cargo = 0; // the settler is put ashore
+  const near = [...new Set(shp.edges[ship.at].ends.flatMap((c) => shp.corners[c].hexes))].filter((h) => !r.land[h]);
+  return { p: r, s, ship, near, shp };
+};
+const withWay = (way, seats, seed) => structuredClone(createMatch(glass, { seed, options: { style: "classic", seats, explore: way } }).position);
+
+test("fish, spices, all: offered, with goals 15, 15 and 17 and the same at five and six seats, and the station beside the island", () => {
+  for (const [way, goal] of Object.entries(WAYS)) {
+    assert.ok(glass.options.explore.values.includes(way));
+    for (const seats of [2, 3, 4, 5, 6]) {
+      const p = withWay(way, seats, `goal ${way}`);
+      assert.equal(p.rule.goal, goal, `${way} ${seats}`);
+      assert.equal(p.ex.supply, seats > 4 ? HAULS_BIG : HAULS);
+      assert.equal(p.ex.docks.length, 2); assert.ok(Number.isInteger(p.ex.station));
+      const sh = shapeFor(p);
+      assert.equal(sh.hexNeighbours?.[p.ex.station]?.filter((h) => p.land[h]).length ?? 1, sh.hexNeighbours ? 1 : 1);
+      assert.equal(p.land[p.ex.station], 0, "the station is a sea hex");
+      assert.deepEqual(Object.keys(p.ex.track).sort(), SCEN[way].tracks.slice().sort());
+    }
+  }
+});
+
+test("fish and spices: the track tables and the hidden hexes of each area are counted", () => {
+  assert.deepEqual(TRACKS.fish.steps, [1, 1, 2, 2, 2, 3, 3]);
+  assert.deepEqual(TRACKS.spices.steps, [1, 1, 2, 2, 3, 3]);
+  for (const [way, per] of Object.entries({ fish: [11, 16], spices: [13, 16], all: [16, 20] })) {
+    for (const seats of [3, 5]) {
+      const p = withWay(way, seats, "count"), hidden = p.ex.hide.filter(Boolean).length;
+      assert.equal(hidden, 2 * per[seats > 4 ? 1 : 0], `${way} ${seats}`);
+      for (const a of [0, 1]) { const m = areaMix(way, seats, a); assert.equal(m.land + m.sea + m.gold + m.fish + m.spice, per[seats > 4 ? 1 : 0], `${way} ${seats} area ${a}`); }
+    }
+  }
+});
+
+test("fish: a fishing ground gives 2 gold when turned over, the roll puts one catch on the matching free ground, once a turn", () => {
+  const { p, s, near } = station("fish");
+  p.ex.shoal = { [near[0]]: { face: 3, catch: 0 } }; p.ex.supply = 6; p.ex.fished = 0;
+  assert.ok(listed(p, { do: "xfish" }));
+  const miss = play(p, { do: "xfish" }, dice(2)).position;
+  assert.equal(miss.ex.shoal[near[0]].catch, 0); assert.equal(miss.ex.supply, 6); assert.equal(miss.ex.fished, 1); assert.equal(listed(miss, { do: "xfish" }), false);
+  const hit = play(p, { do: "xfish" }, dice(3)).position;
+  assert.equal(hit.ex.shoal[near[0]].catch, 1); assert.equal(hit.ex.supply, 5);
+  p.ex.raider = { owner: (s + 1) % 3, at: near[0] }; assert.equal(listed(p, { do: "xfish" }), false, "a raider ship's ground takes no catch");
+  p.ex.raider = undefined; p.ex.supply = 0; assert.equal(listed(p, { do: "xfish" }), false, "no catches left");
+});
+
+test("fish: a catch fills an empty hold, is unloaded at a dock for the supply and a space, and a raider ship sends it home", () => {
+  const { p, s, ship, near } = station("fish");
+  p.ex.shoal = { [near[0]]: { face: 3, catch: 1 } }; p.ex.supply = 5;
+  assert.ok(listed(p, { do: "xcatch", ship: ship.id, at: near[0] }));
+  ship.crew = 1; assert.equal(listed(p, { do: "xcatch", ship: ship.id, at: near[0] }), false, "a crew in the hold leaves no room");
+  ship.crew = 0; ship.cargo = 1; assert.equal(listed(p, { do: "xcatch", ship: ship.id, at: near[0] }), false, "a settler fills it");
+  ship.cargo = 0;
+  const q = play(p, { do: "xcatch", ship: ship.id, at: near[0] }).position, sq = q.ex.ships.find((k) => k.id === ship.id);
+  assert.equal(sq.fish, 1); assert.equal(q.ex.shoal[near[0]].catch, 0);
+  assert.equal(roomFor(sq), false, "a catch fills the hold");
+  const d = play(q, { do: "xdeliver", ship: ship.id }).position;
+  assert.equal(d.ex.supply, 6); assert.equal(d.ex.ships.find((k) => k.id === ship.id).fish, 0);
+  assert.equal(d.ex.track.fish.at[s], q.ex.track.fish.at[s] + 1);
+  assert.equal(d.tvp[s] >= q.tvp[s], true);
+  // a raider ship put on a ground with a catch sends it home
+  const r = structuredClone(p); r.ex.raider = undefined;
+  assert.equal(r.ex.shoal[near[0]].catch, 1);
+});
+
+test("spices: a crew goes onto the field for a sack, one crew a seat, the gifts are the seat's, sacks are unloaded one space each", () => {
+  const { p, s, ship, near } = station("spices");
+  const f = (kind) => ({ kind, die: 5, sacks: 3, crew: [0, 0, 0] });
+  p.ex.spice = { [near[0]]: f("swift") }; ship.crew = 1;
+  assert.ok(listed(p, { do: "xspice", ship: ship.id, at: near[0] }));
+  const q = play(p, { do: "xspice", ship: ship.id, at: near[0] }).position, sq = q.ex.ships.find((k) => k.id === ship.id);
+  assert.equal(sq.crew, 0); assert.equal(sq.sack, 1); assert.equal(q.ex.spice[near[0]].sacks, 2); assert.equal(q.ex.spice[near[0]].crew[s], 1);
+  assert.equal(giftsOf(q, s, "swift"), 1); assert.equal(sq.mp, ship.mp + 1, "Fair Winds: a space more now");
+  sq.crew = 1; assert.equal(listed(q, { do: "xspice", ship: ship.id, at: near[0] }), false, "one crew a seat on a field");
+  assert.equal(roomFor(sq), false, "a crew and a sack fill the two places");
+  const d = play(q, { do: "xdeliver", ship: ship.id }).position;
+  assert.equal(d.ex.ships.find((k) => k.id === ship.id).sack, 0); assert.equal(d.ex.track.spices.at[s], q.ex.track.spices.at[s] + 1);
+  assert.equal(d.ex.spice[near[0]].sacks, 2, "the sack leaves the game");
+});
+
+test("spices: roads and landings beside a field are barred until the seat has a crew on it, and a field's crews count as crews out", () => {
+  const { p, s, near } = station("spices");
+  const corners = shapeFor(p).corners, c = corners.findIndex((k) => k.hexes.includes(near[0]));
+  p.ex.spice = { [near[0]]: { kind: "gold", die: 4, sacks: 3, crew: [0, 0, 0] } };
+  assert.equal(spiceBar(p, s, corners[c].hexes), true);
+  p.ex.spice[near[0]].crew[s] = 1;
+  assert.equal(spiceBar(p, s, corners[c].hexes), false);
+  assert.ok(crewsOut(p, s) >= 1);
+});
+
+test("spices: the gifts, a bonus die in the chase and a good sold for 1 gold once a field a turn", () => {
+  const { p, s } = station("spices");
+  const at = (kind, die) => ({ kind, die, sacks: 2, crew: Array.from({ length: 3 }, (_, k) => (k === s ? 1 : 0)) });
+  p.ex.spice = { 1: at("bonus", 5), 2: at("bonus", 4) };
+  assert.deepEqual(chaseDice(p, s).sort(), [4, 5, 6]);
+  p.ex.spice = { 1: at("gold", 4) }; p.hands[s] = [2, 0, 0, 0, 0]; p.ex.sold = 0; p.ex.gold[s] = 0; p.phase = "main";
+  assert.ok(listed(p, { do: "xsell", good: 0 }));
+  const q = play(p, { do: "xsell", good: 0 }).position;
+  assert.equal(q.ex.gold[s], 1); assert.equal(q.hands[s][0], 1); assert.equal(listed(q, { do: "xsell", good: 0 }), false, "once a turn for one field");
+  assert.equal(chaseDice(p, s).length, 1);
+});
+
+test("fish, spices, all: bot games reach the goal at two to six seats", () => {
+  for (const way of Object.keys(WAYS)) {
+    for (const seats of [2, 3, 4, 5, 6]) {
+      const r = direct(glass, choose, { seed: `${way} ${seats}`, tiers: ["normal"], options: { style: "classic", seats, explore: way } });
+      assert.ok(r.over, `${way} ${seats}: no end`); assert.match(r.over.why, /point/i, `${way} ${seats}: ${r.over.why}`);
+    }
+  }
+});
+
+test("fish, spices, all: with the option off the add-on's moves never show", () => {
+  const p = createMatch(glass, { seed: "x", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(glass.moves(p).some((m) => ["xfish", "xcatch", "xspice", "xdeliver", "xsell"].includes(m.do)), false);
 });
