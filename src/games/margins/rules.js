@@ -16,14 +16,14 @@
 //   support a seat            { kind: "support", to, seat } its move into `to`, or its hold of `to` if it holds it
 //   transport (ports only)    { kind: "transport", a, b }  carries a move between two ports, a < b
 // Traditional, from rules 4 (ruling 177), is the land game of the classic shape, played on the same ring (units.js):
-// one unit a province, every unit equal, strength only from support. Each march has four supply centres: its three
-// ports and its home; the home, the middle port and the port before it are home centres, where its three units
+// one unit a province, every unit equal, strength only from support. Each march has four supply cities: its three
+// ports and its home; the home, the middle port and the port before it are home cities, where its three units
 // start, and the port after it is neutral. Orders: hold, move, support (no transports: the sea waits for fleets).
 // Moves that stand off stay; a dislodged unit retreats or disbands in its own step, the retreats:
 //   retreat  { do: "order", at, kind: "retreat", to }   to an empty neighbour, not whence the attack came, nor a stand-off
 //   disband  { do: "order", at, kind: "disband" }       (and any unit with no retreat ordered, or two retreating to one place)
-// Supply centres change hands only after autumn (and its retreats): each goes to whoever has a unit in it. Then winter,
-// the adjustments: each power builds (in its own free home centres) or disbands until its units match its centres:
+// Supply cities change hands only after autumn (and its retreats): each goes to whoever has a unit in it. Then winter,
+// the adjustments: each nation builds (in its own free home cities) or disbands until its units match its centres:
 //   build    { do: "order", at, kind: "build" }    disband { do: "order", at, kind: "disband" }
 // Builds may be left unused; disbands not ordered are made for you, the units farthest from home first.
 // To win (rules 5, ruling 194): hold more than half the supply cities after a winter's count; the first to do so wins
@@ -54,23 +54,23 @@ export const boardOf = (p) => mapOf(p.seats);
 export const nameOf = (p, i) => boardOf(p).names[i];
 /** The provinces a seat holds: with the land game, where its units stand. */
 export const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
-/** Ports held; with the land game, supply centres held. */
+/** Ports held; with the land game, supply cities held. */
 export const portsOf = (p, s) => (p.units ? p.centre.reduce((n, o) => n + (o === s ? 1 : 0), 0) : p.owner.reduce((n, o, i) => n + (o === s && boardOf(p).port[i] ? 1 : 0), 0));
 export const strengthOf = (p, s) => p.owner.reduce((n, o, i) => n + (o === s ? p.str[i] : 0), 0);
-/** Still in: holds land; with the land game, has a unit or a supply centre. */
+/** Still in: holds land; with the land game, has a unit or a supply city. */
 export const alive = (p, s) => p.owner.includes(s) || (!!p.units && p.centre.includes(s));
 /** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port; with the land game, one unit a centre. */
 export const supplyOf = (p, s) => (p.units ? portsOf(p, s) : mineOf(p, s).length + 2 * portsOf(p, s));
-/** What is counted to win: ports, or with the land game supply centres; and how many there are. */
+/** What is counted to win: ports, or with the land game supply cities; and how many there are. */
 export const centresIn = (p) => (p.units ? CENTRES * p.seats : boardOf(p).ports);
 export const toWin = (p) => Math.floor(centresIn(p) / 2) + 1;
 // the land game's centres, by place in each march of 8 (map.js PLAN): ports 0, 1, 2 and the home, 4
 export const CENTRES = 4, HOMES = [4, 1, 0], NEUTRAL = 2;
-/** Is a province a supply centre in the land game? */
+/** Is a province a supply city in the land game? */
 export const isCentre = (b, i) => b.port[i] || i % 8 === 4;
-/** Whose home centre a province is, or -1. */
+/** Whose home city a province is, or -1. */
 export const homeOf = (i) => (HOMES.includes(i % 8) ? Math.floor(i / 8) : NONE);
-/** A seat's home centres it still owns and that stand empty: where it may build. */
+/** A seat's home cities it still owns and that stand empty: where it may build. */
 export const freeHomes = (p, s) => p.centre.flatMap((o, i) => (o === s && homeOf(i) === s && p.owner[i] < 0 ? [i] : []));
 /** The units a seat lost this season that may retreat, and where each may go. */
 export const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
@@ -120,7 +120,7 @@ export function orderOk(p, o) {
   return false;
 }
 
-/** The land game's orders, in every stage that has them: the season's, the retreats and the adjustments. */
+/** The land game's orders, in every stage that has them: the season's, the retreats and the builds. */
 function unitOk(p, o) {
   const b = boardOf(p), s = p.seat, keys = Object.keys(o || {}).sort().join();
   if (!o || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.orders[s].some((x) => x.at === o.at)) return false;
@@ -230,7 +230,7 @@ function settle(p, events) {
   toWrite(p, events);
 }
 
-/** The orders: every seat still in writes, but a power with no units has nothing to write. */
+/** The orders: every seat still in writes, but a nation with no units has nothing to write. */
 function toWrite(p, events) {
   p.stage = "write";
   p.done = Array.from({ length: p.seats }, (_, s) => !alive(p, s)); // a nation with centres but no units still writes: it may agree a draw
@@ -296,7 +296,7 @@ const most = (p, f) => { const v = Array.from({ length: p.seats }, (_, s) => (al
 
 function ending(p, winterNow) {
   const left = Array.from({ length: p.seats }, (_, s) => s).filter((s) => alive(p, s));
-  if (left.length === 1) return { winners: left, why: p.units ? "is the last power standing" : "is the last one holding land" };
+  if (left.length === 1) return { winners: left, why: p.units ? "is the last nation standing" : "is the last one holding land" };
   if (!winterNow) return null;
   if (p.style === "classic") { // a majority of the supply cities, the only way to win; or a house limit of years, if one was set
     const big = left.find((s) => portsOf(p, s) >= toWin(p));
@@ -338,7 +338,7 @@ function season(p, events) {
   openSeason(p, events);
 }
 
-// ---- the land game: the reveal, the retreats, the centres after autumn, the adjustments ----
+// ---- the land game: the reveal, the retreats, the supply cities after autumn, the builds ----
 const finish = (p) => Object.assign(p, { seat: NONE, orders: p.orders.map(() => []), talk: p.talk.map(() => []), replies: [], pledges: [], dislodged: [], standoff: [], need: null });
 
 function unitSeason(p, events) {
@@ -393,7 +393,7 @@ function retreated(p, events) {
   afterMoves(p, events);
 }
 
-/** After the moves (and any retreats): after autumn, the centres change hands and winter's adjustments follow. */
+/** After the moves (and any retreats): after autumn, the supply cities change hands and winter's builds follow. */
 function afterMoves(p, events) {
   const b = boardOf(p), winterNow = p.half === 1;
   if (winterNow) {
@@ -414,14 +414,14 @@ function afterMoves(p, events) {
   if (p.seat === NONE) adjusted(p, events);
 }
 
-/** How far a province is from a seat's nearest home centre, in steps over land. */
+/** How far a province is from a seat's nearest home city, in steps over land. */
 function fromHome(b, s, i) {
   const d = Array(b.n).fill(-1), list = HOMES.map((k) => 8 * s + k);
   for (const h of list) d[h] = 0;
   for (let k = 0; k < list.length; k++) for (const j of b.near[list[k]]) if (d[j] < 0) { d[j] = d[list[k]] + 1; list.push(j); }
   return d[i];
 }
-/** The unit a power disbands when it does not choose: the farthest from its home centres (of equal ones, the first counting from its own march). */
+/** The unit a nation disbands when it does not choose: the farthest from its home cities (of equal ones, the first counting from its own march). */
 export function farthest(p, s) {
   const b = boardOf(p);
   let best = NONE;
@@ -429,7 +429,7 @@ export function farthest(p, s) {
   return best;
 }
 
-/** The adjustments are written: builds and disbands made, any disbands still owed made for the power; then spring. */
+/** The adjustments are written: builds and disbands made, any disbands still owed made for the nation; then spring. */
 function adjusted(p, events) {
   for (let s = 0; s < p.seats; s++) {
     for (const o of p.orders[s]) {
@@ -452,7 +452,7 @@ export const margins = {
     const b = mapOf(o.seats), p = { key: dice.below(0x40000000), cast: dice.shuffle(CAST.map((_, i) => i)).slice(0, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     p.press = o.press;
     if (o.style === "classic") {
-      // the land game: a unit on each home centre; every port and every home a supply centre, the homes' owned from the start
+      // the land game: a unit on each home city; every port and every home a supply city, the homes' owned from the start
       Object.assign(p, { units: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [], vote: Array(o.seats).fill(false), still: 0 });
       for (let i = 0; i < b.n; i++) if (homeOf(i) >= 0) { p.centre[i] = homeOf(i); p.owner[i] = homeOf(i); p.str[i] = 1; }
     } else b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
@@ -532,7 +532,7 @@ export function reason(r, name, who) {
   }
 }
 
-/** One plain sentence for a land-game order's outcome (units.js codes). name(i): a place's name; who(s): a power's name. */
+/** One plain sentence for a land-game order's outcome (units.js codes). name(i): a place's name; who(s): a nation's name. */
 export function unitReason(r, name, who) {
   const at = name(r.at), to = r.to !== undefined ? name(r.to) : "";
   const lost = r.lost && r.kind !== "hold" ? ` Then the unit in ${at} was dislodged by ${who(r.with)} from ${name(r.by)}.` : "";
@@ -545,7 +545,7 @@ export function unitReason(r, name, who) {
     case "move/held-off": return `The unit in ${at} failed to move to ${to}: ${r.power} against a hold of ${r.against}${r.rival >= 0 ? ` by ${who(r.rival)}` : ""}.${lost}`;
     case "move/stood-off": return r.against > r.power ? `The unit in ${at} failed to move to ${to}: ${who(r.rival)} came stronger, ${r.against} against ${r.power}.${lost}` : `The unit in ${at} stands off with ${who(r.rival)} in ${to}, ${r.power} against ${r.against}; neither moves.${lost}`;
     case "move/head-on": return `The unit in ${at} met ${who(r.rival)} head on from ${to} and stayed: ${r.power} against ${r.against}.${lost}`;
-    case "move/own": return `The unit in ${at} could not move to ${to}: a unit of its own power stayed there.${lost}`;
+    case "move/own": return `The unit in ${at} could not move to ${to}: a unit of its own nation stayed there.${lost}`;
     case "support/given": return `${at} supported ${who(r.seat)}'s ${r.from === r.to ? `hold of ${to}` : `move from ${name(r.from)} to ${to}`}.${lost}`;
     case "support/cut": return `${at}'s support was cut by an attack from ${name(r.cutBy)}.${lost}`;
     case "support/void": return `${at}'s support went unused: ${r.seat >= 0 ? `${who(r.seat)} did not ${r.from === r.to ? `hold ${to}` : `move from ${name(r.from)} to ${to}`}` : `no unit stood in ${name(r.from)}`}.${lost}`;

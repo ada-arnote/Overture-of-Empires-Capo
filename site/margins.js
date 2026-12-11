@@ -3,7 +3,7 @@
 // orders in secret and seal them, then step through the reveal, where every order says what happened to it and why,
 // and the ledger marks every promise kept, broken or void. A flat board of three rings round an inner sea, drawn here in SVG.
 // Traditional from rules 4 is the land game (src/games/margins/units.js): a square token for each unit, a mark on each
-// supply centre, two clicks for a move and three for a support, then the retreats and winter's adjustments.
+// supply city, two clicks for a move and three for a support, then the retreats and winter's adjustments.
 import { HALVES, NONE, WORDS, YEARS, alive, boardOf, centresIn, formsOf, freeHomes, homeOf, isCentre, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, retreatsFor, seasonText, strengthOf, toWin, unitReason } from "../src/games/margins/rules.js";
 import { characterOf, choose, thinking, threats } from "../src/games/margins/bot.js";
 import { formText } from "../src/games/margins/forms.js";
@@ -93,12 +93,12 @@ function ringBoard(T, stage) {
     parts.push(sea, label);
     const units = !!p.units;
     for (let i = 0; i < b.n; i++) {
-      // the land game tints a supply centre by its owner, and other land faintly by the unit standing there
+      // the land game tints a supply city by its owner, and other land faintly by the unit standing there
       const o = v.owner[i], c = units && isCentre(b, i) ? v.centre[i] : NONE, ground = L.land?.[b.land[i] % L.land.length], bare = ground || mix([206, 190, 150], 0.35 + 0.1 * (b.land[i] % 2));
       const fill = units ? (c >= 0 ? mix(RGB[c], L.tint, ground) : o >= 0 ? mix(RGB[o], L.tint * 0.35, ground || bare) : bare) : o === NONE ? bare : mix(RGB[o], L.tint, ground), path = make("path", { d: wedge(g, i), fill: `rgb(${fill})`, class: `prov${hi.cells.includes(i) ? " can" : ""}${hi.ring === i ? " chosen" : ""}` });
       path.addEventListener("click", () => tap(T, i));
       const title = make("title");
-      title.textContent = skinned(units ? `${nameOf(p, i)}${isCentre(b, i) ? `, a supply centre (${c >= 0 ? NAMES[c] : "neutral"}${homeOf(i) >= 0 ? `, ${NAMES[homeOf(i)]}'s home` : ""})` : ""}: ${o === NONE ? "no unit" : `${NAMES[o]}'s unit`}` : `${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
+      title.textContent = skinned(units ? `${nameOf(p, i)}${isCentre(b, i) ? `, a supply city (${c >= 0 ? NAMES[c] : "neutral"}${homeOf(i) >= 0 ? `, ${NAMES[homeOf(i)]}'s home` : ""})` : ""}: ${o === NONE ? "no unit" : `${NAMES[o]}'s unit`}` : `${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
       path.append(title);
       parts.push(path);
       const [x, y] = g.mid(i);
@@ -132,7 +132,7 @@ function ringBoard(T, stage) {
       parts.push(path);
     }
     svg.classList.toggle("tight", Math.min(svg.clientWidth, svg.clientHeight) < 520);
-    svg.setAttribute("aria-label", `The board: ${b.n} provinces in three rings round ${SEA}. ${Array.from({ length: p.seats }, (_, s) => (units ? `${NAMES[s]} has ${v.owner.filter((o) => o === s).length} units and ${v.centre.filter((o) => o === s).length} supply centres` : `${NAMES[s]} holds ${v.owner.filter((o) => o === s).length}, ${v.owner.filter((o, i) => o === s && b.port[i]).length} ports`)).join("; ")}.`);
+    svg.setAttribute("aria-label", `The board: ${b.n} provinces in three rings round ${SEA}. ${Array.from({ length: p.seats }, (_, s) => (units ? `${NAMES[s]} has ${v.owner.filter((o) => o === s).length} units and ${v.centre.filter((o) => o === s).length} supply cities` : `${NAMES[s]} holds ${v.owner.filter((o) => o === s).length}, ${v.owner.filter((o, i) => o === s && b.port[i]).length} ports`)).join("; ")}.`);
     svg.replaceChildren(...parts, ...tops);
   }
   const fit = () => Object.assign(svg.style, { left: `${room.left || 0}px`, top: `${room.top || 0}px`, width: `calc(100% - ${(room.left || 0) + (room.right || 0)}px)`, height: `calc(100% - ${(room.top || 0) + (room.bottom || 0)}px)` });
@@ -174,7 +174,7 @@ function unitOffers(p, at) {
   const all = ordersAt(p, at), b = boardOf(p), whose = (i) => (p.owner[i] === NONE ? "empty" : p.owner[i] === p.seat ? "your unit" : `${NAMES[p.owner[i]]}'s unit`);
   return {
     hold: [{ value: "hold", label: "Hold", o: { kind: "hold" } }],
-    move: all.filter((o) => o.kind === "move").map((o) => ({ value: o.to, label: nameOf(p, o.to), note: `${whose(o.to)}${isCentre(b, o.to) ? `; a supply centre${p.centre[o.to] >= 0 ? `, ${NAMES[p.centre[o.to]]}'s` : ", neutral"}` : ""}`, rgb: p.owner[o.to] === NONE ? null : RGB[p.owner[o.to]], o: { kind: "move", to: o.to } })),
+    move: all.filter((o) => o.kind === "move").map((o) => ({ value: o.to, label: nameOf(p, o.to), note: `${whose(o.to)}${isCentre(b, o.to) ? `; a supply city${p.centre[o.to] >= 0 ? `, ${NAMES[p.centre[o.to]]}'s` : ", neutral"}` : ""}`, rgb: p.owner[o.to] === NONE ? null : RGB[p.owner[o.to]], o: { kind: "move", to: o.to } })),
     support: all.filter((o) => o.kind === "support").map((o) => ({ value: `${o.from}:${o.to}`, label: o.from === o.to ? `${NAMES[p.owner[o.from]]} holds ${nameOf(p, o.to)}` : `${NAMES[p.owner[o.from]]}: ${nameOf(p, o.from)} to ${nameOf(p, o.to)}`, rgb: RGB[p.owner[o.from]], o: { kind: "support", from: o.from, to: o.to } })).sort((x, y) => (p.owner[y.o.from] === p.seat) - (p.owner[x.o.from] === p.seat) || x.o.to - y.o.to || x.o.from - y.o.from),
   };
 }
@@ -194,7 +194,7 @@ function unitTap(T, i) {
     const need = p.need[p.seat];
     if (need > 0 && freeHomes(p, p.seat).includes(i)) { if (draft.has(i)) draft.delete(i); else if (draft.size < need) draft.set(i, { kind: "build" }); else return toast(`You may build ${need} this winter.`); return T.refresh(); }
     if (need < 0 && p.owner[i] === p.seat) { if (draft.has(i)) draft.delete(i); else if (draft.size < -need) draft.set(i, { kind: "disband" }); else return toast(`You must disband ${-need} this winter.`); return T.refresh(); }
-    return toast(need > 0 ? "Build only in a free home centre of your own." : "Choose one of your units to disband.");
+    return toast(need > 0 ? "Build only in a free home city of your own." : "Choose one of your units to disband.");
   }
   if (chosen === null || (p.owner[i] === p.seat && kind !== "support" && i !== chosen)) {
     if (p.owner[i] !== p.seat) return toast("Choose one of your units first.");
@@ -240,7 +240,7 @@ function seal(T) {
   T.play({ do: "done" });
 }
 
-/** The land game's panel: the season's orders, the retreats, or winter's adjustments. */
+/** The land game's panel: the season's orders, the retreats, or winter's builds. */
 function unitPanel(T) {
   const p = T.match.position, s = p.seat, b = boardOf(p), pn = plainName(p), mine = mineOf(p, s);
   $("counts").hidden = true;
@@ -258,7 +258,7 @@ function unitPanel(T) {
     $("info").textContent = skinned(`${seasonText(p)}: retreats. A dislodged unit retreats to an empty neighbour, never where its attacker came from nor where moves stood off; two retreating to one place both disband. A unit given no retreat disbands.${chosen === null ? " Choose a dislodged unit, then where it goes." : ` The unit from ${nameOf(p, chosen)}: ${draft.has(chosen) ? orderText(draft.get(chosen), named(p), who) : "disbands unless you send it somewhere"}.`}`);
     radio($("sources"), list.map((d) => ({ value: d.at, label: nameOf(p, d.at), note: draft.has(d.at) ? `${orderText(draft.get(d.at), named(p), who)} (${notation({ at: d.at, ...draft.get(d.at) }, pn)})` : "disbands", rgb: RGB[s] })), chosen, (v) => { chosen = v; T.refresh(); });
     $("kinds").hidden = true;
-    const d = list.find((x) => x.at === chosen), opts = d ? [{ value: -1, label: "Disband", o: { kind: "disband" } }, ...d.to.map((to) => ({ value: to, label: nameOf(p, to), note: isCentre(b, to) ? "a supply centre" : "", o: { kind: "retreat", to } }))] : [];
+    const d = list.find((x) => x.at === chosen), opts = d ? [{ value: -1, label: "Disband", o: { kind: "disband" } }, ...d.to.map((to) => ({ value: to, label: nameOf(p, to), note: isCentre(b, to) ? "a supply city" : "", o: { kind: "retreat", to } }))] : [];
     $("targets").hidden = !opts.length;
     $("targets").setAttribute("aria-label", "Where to retreat");
     radio($("targets"), opts, d ? (draft.get(d.at)?.kind === "retreat" ? draft.get(d.at).to : -1) : null, (v) => { const pick = opts.find((x) => x.value === v); if (pick.o.kind === "disband") draft.delete(chosen); else draft.set(chosen, pick.o); T.refresh(); });
@@ -270,10 +270,10 @@ function unitPanel(T) {
     const need = p.need[s], free = freeHomes(p, s);
     $("status").textContent = skinned(headline(T, s, need > 0 ? "build" : "disband"));
     $("info").textContent = skinned(need > 0
-      ? `Winter, year ${p.year}: adjustments. You hold ${portsOf(p, s)} supply centres and ${mine.length} units, so you may build ${need}, only in your own home centres that stand empty${free.length < need ? ` (${free.length} free now)` : ""}. Builds you leave unused are lost.`
-      : `Winter, year ${p.year}: adjustments. You hold ${portsOf(p, s)} supply centres and ${mine.length} units, so you must disband ${-need}. Those you do not choose are disbanded for you, the farthest from home first.`);
+      ? `Winter, year ${p.year}: builds. You hold ${portsOf(p, s)} supply cities and ${mine.length} units, so you may build ${need}, only in your own home cities that stand empty${free.length < need ? ` (${free.length} free now)` : ""}. Builds you leave unused are lost.`
+      : `Winter, year ${p.year}: builds. You hold ${portsOf(p, s)} supply cities and ${mine.length} units, so you must disband ${-need}. Those you do not choose are disbanded for you, the farthest from home first.`);
     const list = need > 0 ? free : mine;
-    radio($("sources"), list.map((i) => ({ value: i, label: nameOf(p, i), note: draft.has(i) ? `${need > 0 ? "build" : "disband"} (${notation({ at: i, kind: need > 0 ? "build" : "disband" }, pn)})` : need > 0 ? "free home centre" : "keep", rgb: RGB[s] })), null, (v) => unitTap(T, v));
+    radio($("sources"), list.map((i) => ({ value: i, label: nameOf(p, i), note: draft.has(i) ? `${need > 0 ? "build" : "disband"} (${notation({ at: i, kind: need > 0 ? "build" : "disband" }, pn)})` : need > 0 ? "free home city" : "keep", rgb: RGB[s] })), null, (v) => unitTap(T, v));
     $("kinds").hidden = true;
     $("targets").hidden = true;
     $("do").textContent = skinned(draft.size ? `Seal: ${need > 0 ? "build" : "disband"} ${draft.size}` : need > 0 ? "Seal: build nothing" : "Seal: let the rule choose");
@@ -287,7 +287,7 @@ function unitPanel(T) {
   if (chosen !== null && !kinds.includes(kind)) kind = now.kind;
   $("info").textContent = skinned(chosen === null
     ? `${seasonText(p)}: orders. ${draft.size ? `${draft.size} of ${mine.length} units have orders; every other unit holds.` : "A unit you give no order holds."} Click a unit of yours, then a neighbour to move there. To support, choose Support, then the unit to back, then where it goes (the same unit again backs its hold). Then seal your sheet.`
-    : `${nameOf(p, chosen)}: your unit${isCentre(b, chosen) ? ", on a supply centre" : ""}. Order: ${orderText(now, named(p), who)} (${notation({ at: chosen, ...now }, pn)}).${kind === "support" ? (backing === null ? " Now the unit to support." : ` Supporting ${nameOf(p, backing)}: now where it goes, or ${nameOf(p, backing)} again for its hold.`) : ""}`);
+    : `${nameOf(p, chosen)}: your unit${isCentre(b, chosen) ? ", on a supply city" : ""}. Order: ${orderText(now, named(p), who)} (${notation({ at: chosen, ...now }, pn)}).${kind === "support" ? (backing === null ? " Now the unit to support." : ` Supporting ${nameOf(p, backing)}: now where it goes, or ${nameOf(p, backing)} again for its hold.`) : ""}`);
   radio($("sources"), [...mine].sort((x, y) => x - y).map((i) => ({ value: i, label: nameOf(p, i), note: draft.has(i) ? notation({ at: i, ...draft.get(i) }, pn) : `${notation({ at: i, kind: "hold" }, pn)}, holds`, rgb: RGB[s] })), chosen, (v) => { chosen = v; backing = null; kind = draft.get(v)?.kind === "support" ? "support" : "move"; T.refresh(); });
   $("kinds").hidden = chosen === null;
   radio($("kinds"), kinds.map((k) => ({ value: k, label: { hold: "Hold", move: "Move", support: "Support" }[k] })), kind, (v) => { kind = v; backing = null; if (v === "hold") draft.delete(chosen); T.refresh(); });
@@ -405,7 +405,7 @@ function stepsOf(T, p, events, before) {
   if (winter.length) steps.push({ title: "Winter", say: "Each port grows 1; strength past supply is lost.", board: { owner: [...p.owner], str: [...p.str] }, arrows: [], lines: winter.map((e) => line(e, p)) });
   return steps;
 }
-/** The land game's adjudication as steps: the orders, the supports, the moves meeting, the board after, the ledger, then the centres. */
+/** The land game's adjudication as steps: the orders, the supports, the moves meeting, the board after, the ledger, then the supply cities. */
 function unitSteps(T, p, events, before) {
   const name = named(p), b = boardOf(p), orders = events.filter((e) => e.kind === "order").map((e) => e.r), r = adjudicate(b, before.owner, before.orders);
   const shown = orders.filter((o) => o.kind !== "hold"), me = viewer(T), sentence = (o) => `${NAMES[o.of]}: ${sayOrder(p, o)}`;
@@ -420,7 +420,7 @@ function unitSteps(T, p, events, before) {
   const hidden = events.filter((e) => e.kind === "promise").length - marks.length;
   if (marks.length || hidden) steps.push({ title: "The ledger", say: "Every promise in force is marked from the orders: kept, broken, or void when it could not apply.", board: board1, lost: r.dislodged, arrows: [], lines: [...marks.map((e) => pledgeText(p, e, me)), ...(hidden ? [`${hidden} private promise${hidden === 1 ? " was" : "s were"} marked too: only the two seats of each see how.`] : [])], marks: marks.map((e) => e.mark) });
   const winter = events.filter((e) => ["centre", "winter", "out"].includes(e.kind));
-  if (winter.length) steps.push({ title: "Supply centres", say: "After autumn, each supply centre goes to the power with a unit in it. Winter's adjustments follow: builds and disbands until units match centres.", board: { owner: [...p.owner], str: [...p.str], centre: [...p.centre] }, arrows: [], lines: winter.map((e) => line(e, p)) });
+  if (winter.length) steps.push({ title: "Supply cities", say: "After autumn, each supply city goes to the nation with a unit in it. Winter's builds follow: builds and disbands until units match supply cities.", board: { owner: [...p.owner], str: [...p.str], centre: [...p.centre] }, arrows: [], lines: winter.map((e) => line(e, p)) });
   return steps;
 }
 function replayPanel(T) {
@@ -502,12 +502,12 @@ function line(e, p) {
   if (e.kind === "disband") return `${NAMES[e.seat]}'s unit in ${name(e.at)} disbands${{ clash: ": two units retreated to one place", nowhere: ": it had nowhere to retreat", unordered: ": no retreat was ordered", owed: ", the farthest from home, as owed", ordered: "" }[e.why] ?? ""}.`;
   if (e.kind === "draw-votes") return `${e.n} nation${e.n === 1 ? " asked" : "s asked"} for a draw; not everyone did, so the game goes on.`;
   if (e.kind === "draw") return `Every nation still in asked for a draw: the game ends, shared by ${e.seats.map((s) => NAMES[s]).join(", ")}.`;
-  if (e.kind === "centre") return `${NAMES[e.seat]} takes the supply centre ${name(e.at)}${e.was >= 0 ? ` from ${NAMES[e.was]}` : ""}.`;
+  if (e.kind === "centre") return `${NAMES[e.seat]} takes the supply city ${name(e.at)}${e.was >= 0 ? ` from ${NAMES[e.was]}` : ""}.`;
   if (e.kind === "build") return `${NAMES[e.seat]} builds a unit in ${name(e.at)}.`;
-  if (e.kind === "winter" && e.need !== undefined) return `${NAMES[e.seat]} holds ${e.supply} supply centre${e.supply === 1 ? "" : "s"}: ${e.need > 0 ? `${e.need} to build${e.free < e.need ? `, ${e.free} home centre${e.free === 1 ? "" : "s"} free` : ""}` : `${-e.need} to disband`}.`;
+  if (e.kind === "winter" && e.need !== undefined) return `${NAMES[e.seat]} holds ${e.supply} supply city${e.supply === 1 ? "" : "s"}: ${e.need > 0 ? `${e.need} to build${e.free < e.need ? `, ${e.free} home city${e.free === 1 ? "" : "s"} free` : ""}` : `${-e.need} to disband`}.`;
   if (e.kind === "winter") return `${NAMES[e.seat]}: ${e.grew} grew at its ports${e.lost ? `, and ${e.lost} were lost past its supply of ${e.supply}` : ""}.`;
   if (e.kind === "score") return `${NAMES[e.seat]} scores ${e.n}: ${e.all} points.`;
-  if (e.kind === "out") return p.units ? `${NAMES[e.seat]} has no units and no supply centres, and is out.` : `${NAMES[e.seat]} holds no land and is out.`;
+  if (e.kind === "out") return p.units ? `${NAMES[e.seat]} has no units and no supply cities, and is out.` : `${NAMES[e.seat]} holds no land and is out.`;
   return "";
 }
 
@@ -540,7 +540,7 @@ const LESSON = {
     { say: "A bot offers you a bargain. Read what it promises and what it asks, then accept or decline.", at: () => $("answer").querySelector("button.main"), when: (T) => T.match.position.stage === "answer", pass: (T) => T.match.position.stage === "write", done: (T) => T.match.position.stage === "write" },
     { say: "Now the orders, in secret. Each square is a unit, one to a province. Choose your unit at home: on the board, or in the list.", at: (T) => (T.match.position.owner[HOME] === 0 ? HOME : undefined), or: () => $("sources"), when: (T) => T.match.position.stage === "write", done: (T) => chosen === HOME || draft.size > 0 },
     { say: () => say("Tap the lit empty land beside it to move there. A unit you give no order holds."), at: () => BESIDE, or: () => $("targets"), when: (T) => T.match.position.stage === "write", done: () => [...draft.values()].some((o) => o.kind === "move") },
-    { say: "Seal your orders. Nobody sees them until every sheet is sealed; then all are revealed at once. Supply centres, the round marks, change hands only after autumn.", at: () => $("do"), when: (T) => T.match.position.stage === "write", done: () => !!reveal },
+    { say: "Seal your orders. Nobody sees them until every sheet is sealed; then all are revealed at once. Supply cities, the round marks, change hands only after autumn.", at: () => $("do"), when: (T) => T.match.position.stage === "write", done: () => !!reveal },
     { say: () => say("Step through the reveal. Every order says what happened to it and why. Tap an arrow for its sentence."), at: () => $("replay-next"), when: () => !!reveal && !reveal.done, done: () => !!reveal && (reveal.done || reveal.steps[reveal.step].title === "The ledger") },
     { say: "The ledger marks every promise kept, broken or void, beside the orders that decided it. The game never enforces a promise: whom you trust is your call. Play on.", next: true },
   ],
@@ -551,21 +551,21 @@ function unitRules(p, years) {
   const press = p?.press || "full";
   return [
     "This is Traditional: the classic land game. Capo, the other rule set, keeps our own strength rules.",
-    `Three to five powers share a land of three rings round ${SEA}: ports on the shore, midlands, then uplands. Each power's march has four supply centres, marked with a round dot: its three ports and its home in the midlands. Three are its home centres, where its three units start; the fourth, the port on its far side, starts neutral.`,
-    "One unit to a province, and every unit is equal: a square in its power's colour. Strength comes only from support.",
-    `A year has a spring and an autumn, then winter. Each season: ${press === "none" ? "no talk (this table plays without it), " : press === "public" ? "talk, in public only, " : "talk, answers, "}orders, the adjudication, and retreats if any unit was dislodged. Winter is the adjustments.`,
-    ...(press === "none" ? ["No talk: this table plays without promises, as the hobby's no-press games do. The ledger stays empty."] : [
-      press === "public" ? `Talk, public only: each power may pledge up to ${WORDS} things to everyone, in fixed forms: I will not enter a province; I will hold one; I will not move into anyone's province. Nobody bargains in private.` : `Talk: each power in turn may say up to ${WORDS} things, in fixed forms: I will not enter a province; I will support your move into one; I will support your hold of one; I will hold one; I will not move into any province of yours. A promise goes to one power, or to everyone as a public pledge. You may also ask a power for a promise in return; it accepts or declines all you said to it.`,
+    `Three to five nations share a land of three rings round ${SEA}: ports on the shore, midlands, then uplands. Each nation's march has four supply cities, marked with a round dot: its three ports and its home in the midlands. Three are its home cities, where its three units start; the fourth, the port on its far side, starts neutral.`,
+    "One unit to a province, and every unit is equal: a square in its nation's colour. Strength comes only from support.",
+    `A year has a spring and an autumn, then winter. Each season: ${press === "none" ? "no talk (this table plays without it), " : press === "public" ? "talk, in public only, " : "talk, answers, "}orders, the adjudication, and retreats if any unit was dislodged. Winter is for builds.`,
+    ...(press === "none" ? ["No talk: this table plays without promises, as the hobby's games without talks do. The ledger stays empty."] : [
+      press === "public" ? `Talk, public only: each nation may pledge up to ${WORDS} things to everyone, in fixed forms: I will not enter a province; I will hold one; I will not move into anyone's province. Nobody bargains in private.` : `Talk: each nation in turn may say up to ${WORDS} things, in fixed forms: I will not enter a province; I will support your move into one; I will support your hold of one; I will hold one; I will not move into any province of yours. A promise goes to one power, or to everyone as a public pledge. You may also ask a nation for a promise in return; it accepts or declines all you said to it.`,
       "The ledger: after the adjudication every promise in force is marked kept, broken, or void when it could not apply. The game never enforces a promise.",
     ]),
-    "Orders: every power writes one order for each of its units, in secret. A unit with no order holds. When the last sheet is sealed, every order is revealed at once, and each says what happened to it and why, with its written notation: A Amb - Cad for a move, A Amb S A Cad - Elm for a support, H to hold.",
+    "Orders: every nation writes one order for each of its units, in secret. A unit with no order holds. When the last sheet is sealed, every order is revealed at once, and each says what happened to it and why, with its written notation: A Amb - Cad for a move, A Amb S A Cad - Elm for a support, H to hold.",
     `Move: into a neighbouring province. ${wording().Tap} your unit, then where it goes.`,
-    `Support: a unit adds 1 to another unit's hold of a neighbouring province, or to its move into one; any power's unit, yours or not. ${wording().Tap} your unit, choose Support, ${wording().tap} the unit to back, then where it is going (or that unit again, to back its hold).`,
+    `Support: a unit adds 1 to another unit's hold of a neighbouring province, or to its move into one; any nation's unit, yours or not. ${wording().Tap} your unit, choose Support, ${wording().tap} the unit to back, then where it is going (or that unit again, to back its hold).`,
     "Who moves: a move succeeds if its strength (1, plus its supports) beats the strength holding the province (1 and its supports, or nothing if it is empty or its unit moves away), and beats every other move into the same province. Equal strengths stand off, and nobody moves in. Two units moving into each other's provinces meet head on: the stronger goes through, and equal ones both stay.",
-    "Support is cut when the supporting unit is attacked from anywhere but the province its support is aimed into; from there, only if the attack dislodges it. A power never dislodges its own unit, and its support never helps dislodge one of its own.",
-    "A unit beaten where it stands is dislodged. In the retreats, its power sends it to an empty neighbour (not the province the attack came from, nor one where moves stood off) or disbands it. Two retreating to one province both disband; a unit given no retreat disbands.",
-    "Supply centres change hands only after autumn: each goes to the power with a unit standing in it, and stays that power's while it is empty.",
-    "Winter, the adjustments: each power's units are made equal to its supply centres. Short of units, it builds in its own home centres that it still owns and that stand empty; with too many, it disbands, and any disband not chosen is made for it, the unit farthest from home first.",
+    "Support is cut when the supporting unit is attacked from anywhere but the province its support is aimed into; from there, only if the attack dislodges it. A nation never dislodges its own unit, and its support never helps dislodge one of its own.",
+    "A unit beaten where it stands is dislodged. In the retreats, its nation sends it to an empty neighbour (not the province the attack came from, nor one where moves stood off) or disbands it. Two retreating to one province both disband; a unit given no retreat disbands.",
+    "Supply cities change hands only after autumn: each goes to the nation with a unit standing in it, and stays that nation's while it is empty.",
+    "Winter, the builds: each nation's units are made equal to its supply cities. Short of units, it builds in its own home cities that it still owns and that stand empty; with too many, it disbands, and any disband not chosen is made for it, the unit farthest from home first.",
     `To win: hold more than half the supply cities at a winter. That is the only win. ${years ? `This table also stops after ${years} years: then the most supply cities wins, ties shared.` : "There is no limit of years."} A nation with no units and no supply cities is out.`,
     "A draw: on your sheet you may ask for a draw, in secret. If every nation still in asks in the same season, the game ends there, shared by all of them; if not, everyone is told only how many asked. Bots ask when no supply city has changed hands for two winters, unless they are one city from winning.",
     "Away from the table? On the screen that asks to pass the device, a bot can stand in for a person this season or for the rest of the game. A talk clock can be set before the game.",
@@ -576,23 +576,23 @@ function unitRules(p, years) {
 
 const table = createTable({
   game: margins, key: "margins", title: "Envoy Ensemble", seats: [3, 4, 5], normal: 4, lengths: [], hard: true, nameOf,
-  get won() { return shell?.match?.position.units ? "The supply centres are yours." : "The ports are yours."; },
-  get unit() { return shell?.match?.position.units ? "Centres" : "Ports"; }, // the land game counts supply centres
+  get won() { return shell?.match?.position.units ? "The supply cities are yours." : "The ports are yours."; },
+  get unit() { return shell?.match?.position.units ? "Cities" : "Ports"; }, // the land game counts supply cities
   links: false, // play by link waits for sealed sheets (the plan's stage 2): until then no friend by link here
-  family: "Inspired by the family of negotiation games where everyone writes orders in secret and all are revealed at once. Not affiliated with or endorsed by the makers of any of them: the rules, names, map and art are our own.",
+  family: "Inspired by the family of games of talks and secret orders, where everyone writes orders in secret and all are revealed at once. Not affiliated with or endorsed by the makers of any of them: the rules, names, map and art are our own.",
   quick: { style: "classic", seats: 3, years: 4 }, // a first game at three seats (player-voice lessons: three or four seats to begin)
   lesson: LESSON,
   outOf: (p, s) => !alive(p, s),
   cellsOf: portsOf, landOf: centresIn, goalOf: toWin,
   placeOf: (p, s) => (p.points ? 1000 * p.points[s] : 0) + 100 * portsOf(p, s) + mineOf(p, s).length,
   // phase names: the season and its step; in the land game winter's step is the adjustments
-  roundText: (p) => (p.units && p.stage === "adjust" && !p.over ? `Winter, year ${p.year}${p.years ? ` of ${p.years}` : ""}: adjustments` : `${seasonText(p)}${p.over ? "" : `: ${{ talk: "talk", answer: "answers", write: "orders", retreat: "retreats" }[p.stage]}`}`),
+  roundText: (p) => (p.units && p.stage === "adjust" && !p.over ? `Winter, year ${p.year}${p.years ? ` of ${p.years}` : ""}: builds` : `${seasonText(p)}${p.over ? "" : `: ${{ talk: "talk", answer: "answers", write: "orders", retreat: "retreats" }[p.stage]}`}`),
   pace: (p) => (p.stage === "talk" || p.stage === "answer" ? 25 : 40), // a bot talks and writes quickly; the reveal is what is read
   choose, thinking,
   summary: (T) => { const r = T.match.result; return `${r.winners.map((s) => NAMES[s]).join(" and ")} ${r.why}.`; },
   report(T) { const box = el("div", undefined, "paper-note"); box.append(el("h3", "The ledger"), ledgerBody(T, true, false), el("h3", "At this table"), castBody(T)); return box; },
   about: {
-    classic: `Traditional: the classic land game.\nThree to five powers round an inner sea, one unit to a province, every unit equal: strength comes only from support. Before each season everyone may make promises in fixed forms, and bargain; then every power writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply centres change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in.\nOurs: the map, names, promise forms and ledger. Fleets, the sea and a seven-power map come later.`,
+    classic: `Traditional: the classic land game.\nThree to five nations round an inner sea, one unit to a province, every unit equal: strength comes only from support. Before each season everyone may make promises in fixed forms, and bargain; then every nation writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply cities change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in.\nOurs: the map, names, promise forms and ledger. Fleets, the sea and a seven-nation map come later.`,
     ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then fewer promises broken, then more provinces and strength, break a tie.\nEarly: coin, depots and standing come later.",
   },
   choices: [
@@ -669,7 +669,7 @@ const table = createTable({
     T.board.light(reach, { ring: chosen ?? -1 });
   },
   changed(T) { handBack(T); },
-  listing: (T) => { const p = T.match.position, b = boardOf(p); if (p.units) return { head: ["Province", "Unit", "Supply centre", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "" : NAMES[o], isCentre(b, i) ? (p.centre[i] === NONE ? "Neutral" : `${NAMES[p.centre[i]]}${homeOf(i) === p.centre[i] ? ", home" : ""}`) : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; return { head: ["Province", "Whose", "Strong", "Port", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "Nobody's" : NAMES[o], p.str[i], b.port[i] ? "Port" : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
+  listing: (T) => { const p = T.match.position, b = boardOf(p); if (p.units) return { head: ["Province", "Unit", "Supply city", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "" : NAMES[o], isCentre(b, i) ? (p.centre[i] === NONE ? "Neutral" : `${NAMES[p.centre[i]]}${homeOf(i) === p.centre[i] ? ", home" : ""}`) : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; return { head: ["Province", "Whose", "Strong", "Port", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "Nobody's" : NAMES[o], p.str[i], b.port[i] ? "Port" : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
   keys(T, k) {
     if (replaying(T)) { if (k === "n" || k === "arrowright") $("replay-next").click(); else if (k === "arrowleft" && reveal.step) $("replay-back").click(); return; }
     if (k === "escape") { chosen = null; backing = null; T.refresh(); } else if (k === "e") { if (T.match.position.stage === "talk") finishTalk(T); else seal(T); }

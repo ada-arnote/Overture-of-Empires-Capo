@@ -12,7 +12,7 @@
 // trusted not to strike is not guarded against, and a support promised to a bot's attack is counted.
 // The land game (Traditional from rules 4) has its own planner, planUnits: hold the centres that are threatened, take
 // the centres within reach with enough support to beat what could hold them, back the holds and walk the rest to the
-// front; retreat towards centres; build in every free home centre, and leave disbands to the rule (farthest first).
+// front; retreat towards centres; build in every free home city, and leave disbands to the rule (farthest first).
 // A draw (rules 5): a land-game bot writes one when no supply city has changed hands for STILL winters and it is not
 // within one city of a majority, or in any case from year TIRED, so a game of bots always ends.
 import { chance, seedState } from "../../core/index.js";
@@ -200,7 +200,7 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
   const guard = (t) => { const d = p.owner[t]; if (d < 0 || easy) return 0; const k = b.near[t].filter((j) => p.owner[j] === d).length; return tier === "hard" ? k : Math.min(1, k); };
   const rivals = (t) => (!easy && p.owner[t] < 0 && b.near[t].some((j) => foe(j, t)) ? 1 : 0); // someone else may walk in too: bring a support
   const targets = [...new Set(mine.flatMap((i) => b.near[i]))].filter((t) => p.owner[t] !== seat && !avoid.has(t)).sort(tie);
-  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two powers do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
+  const ranked = targets.map((t) => ({ t, v: worth(t), need: (p.owner[t] >= 0 ? 1 + (tier === "hard" ? guard(t) : 0) : 0) + 1 + rivals(t) })).filter((x) => (x.v > 8 || easy) && (easy || !rivals(x.t) || dice.below(2) === 0)) // an empty centre a rival can reach too: one time in two, so two nations do not stand off there season after season.sort((x, y) => y.v * x.need - x.v * y.need || tie(x.t, y.t));
   const taken = new Set();
   for (const { t, need } of ranked) {
     if (taken.has(t)) continue;
@@ -326,7 +326,7 @@ export function choose(p, dice, tier = "normal") {
   if (p.stage === "answer") { const from = pending(p, seat)[0]; return { do: "answer", from, yes: accepts(p, seat, from, tier) }; }
   const done = new Set(p.orders[seat].map((o) => o.at));
   if (p.stage === "retreat") { const d = retreatsFor(p, seat).find((x) => !done.has(x.at)); return d ? retreatOf(p, seat, d) : { do: "done" }; }
-  if (p.stage === "adjust") { // build in every free home centre while owed; disbands are left to the rule, farthest from home first
+  if (p.stage === "adjust") { // build in every free home city while owed; disbands are left to the rule, farthest from home first
     const at = p.need[seat] > p.orders[seat].length ? freeHomes(p, seat).find((i) => !done.has(i)) : undefined;
     return at !== undefined ? { do: "order", at, kind: "build" } : { do: "done" };
   }

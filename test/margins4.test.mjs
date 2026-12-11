@@ -79,7 +79,7 @@ test("adjudication: equal moves into one province stand off, and nobody moves in
   assert.match(words(res(r, 4)), /stands off with Seat1 in P5, 1 against 1; neither moves/);
   const f = run([[4, 0], [8, 1], [3, 0]], [[mv(4, 5), mv(3, 4)], [mv(8, 5)]]);
   assert.equal(res(f, 3).code, "own", "its own unit stayed in 4");
-  assert.match(words(res(f, 3)), /a unit of its own power stayed there/);
+  assert.match(words(res(f, 3)), /a unit of its own nation stayed there/);
   const strong = run([[4, 0], [2, 0], [8, 1]], [[mv(4, 5), sup(2, 4, 5)], [mv(8, 5)]]);
   assert.deepEqual([res(strong, 4).code, res(strong, 8).code], ["moved", "stood-off"]);
   assert.match(words(res(strong, 8)), /Seat0 came stronger, 2 against 1/);
