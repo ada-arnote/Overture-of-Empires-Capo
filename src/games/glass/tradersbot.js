@@ -7,6 +7,8 @@
 // on sending the bandit away from its own hexes, and on a road or a good when it holds plenty.
 // With the rivers it builds a bridge when it can, and buys the good it has least of while it keeps 4 coins or more.
 // With the caravans it bids 1 Wool when it holds 3 or more, and puts a camel where it brings its own buildings a point.
+// With the wagons it upgrades and buys goods with spare gold when it would otherwise end its turn, hauls the token it carries
+// by the cheapest path (driving off a barbarian in the way) and puts barbarians by its rivals' wagons and roads.
 // With the raids it buys the scenario's cards when it would otherwise end its turn, puts knights by the most raiders, takes
 // prisoners from the fullest hex, moves raiders away from its own buildings, and marches toward hexes it can win.
 import { citiesThinking } from "./citiesbot.js";
@@ -14,6 +16,7 @@ import { WAYS, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { fishTotal } from "./fish.js";
 import { cornerThinking } from "./cornerbot.js";
 import { tradersMoves } from "./traders.js";
+import { wagonPick } from "./wagons.js";
 
 const sameMove = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
 const best = (list, score) => list.reduce((a, m) => (a === undefined || score(m) > score(a) ? m : a), undefined);
@@ -42,6 +45,7 @@ export function* tradersThinking(p, dice, tier = "normal") {
     }
   }
   if (p.ba && p.phase === "march") { yield; return marchPick(p, all); }
+  if (p.wg && (p.phase === "wagon" || p.phase === "robber")) { yield; return wagonPick(p, all, null); }
   if ((p.phase === "main" || p.phase === "build") && all.some((m) => m.do === "repair")) { yield; return all.find((m) => m.do === "repair"); }
   if (p.duo && p.phase === "main") {
     const sh = shapeFor(p), mine = (i) => sh.hexCorners[i].some((c) => p.built[c] === s);
@@ -68,6 +72,7 @@ export function* tradersThinking(p, dice, tier = "normal") {
   const theirs = p.cities ? yield* citiesThinking(p, dice, tier) : yield* cornerThinking(p, dice, tier);
   const legal = all.find((m) => sameMove(m, theirs));
   if (p.ba && (!legal || legal.do === "end") && all.some((m) => m.do === "muster")) return all.find((m) => m.do === "muster");
+  if (p.wg && (p.phase === "main" || p.phase === "build")) { const go = wagonPick(p, all, legal ?? null); if (go) return go; }
   if (legal) return legal;
   // the bot below chose a move the add-on takes away (a bandit's hex near a seat with two points, a road while one is broken)
   if (p.phase === "robber") return best(all, (m) => (m.from === undefined ? 0 : 1 + handOf(p.hands[m.from])));

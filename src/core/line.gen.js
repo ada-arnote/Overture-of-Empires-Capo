@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-export const LINE = "c1ef865a74d6ef92d9a1864ad2655210261b76718430ca648aadadf88f2e475b";
+export const LINE = "8ec4faba0a988083a70ffaeab05aa156e952350d5e5f2fb0c9e91fd1ddbab760";
 export const RULES = {
   banners: { version: "14", hash: "6b72eef41e793dab0d774adef5b5c75669f4129ce4847b38c8e6e7323aed8cc1" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
   garden: { version: "4", hash: "44c0bcfcb4d0b130be273beed4f50196de1db85fc5c83b7e03081c21a5ecacea" },
-  glass: { version: "15", hash: "07070bf7665ecadc6538768507bcdc638c9a48df773cd1eef9ac303efeb43813" },
+  glass: { version: "15", hash: "9896296604434b555dffd14a50f1e8a4bf426b208a4777b41d1fbb1671248ebf" },
   inch: { version: "15", hash: "f3c3bf4ca746259b43ffed4e7231ae54e44fea14a0964ee7a6d9fd833c887a69" },
   margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "7", hash: "d691ba9beaeb312f65697ccdd1082fb7c20e9f8cfb5323d9e036b9451797f71f" },

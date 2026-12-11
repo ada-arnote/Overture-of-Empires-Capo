@@ -21,8 +21,8 @@ import { hexPicture } from "../src/map/hexes.js";
 import { diceShore, rollDice } from "./glassview.js";
 
 /** Our names for the Progress cards. */
-export const CARD = { knight: "Knight", roads: "Free roads", plenty: "Harvest", monopoly: "Market", point: "Point card" };
-const CARD_SAYS = { knight: "move the bandit and take a good; counts toward Largest Army", roads: "two free roads", plenty: "any two goods from the bank", monopoly: "name a good: every other player gives you all of theirs", point: "1 point, kept hidden until it wins" };
+export const CARD = { knight: "Knight", roads: "Free roads", plenty: "Harvest", monopoly: "Market", point: "Point card", second: "Second haul" };
+const CARD_SAYS = { knight: "move the bandit and take a good; counts toward Largest Army", roads: "two free roads", plenty: "any two goods from the bank", monopoly: "name a good: every other player gives you all of theirs", point: "1 point, kept hidden until it wins", second: "the wagon moves again, a full move (the wagons scenario)" };
 const KINDS = { roll: "Roll", road: "Road", settlement: "Village", city: "Town", card: "Progress card", use: "Play a card", trade: "Trade", answer: "Answer the offer", discard: "Lose half", ship: "Ship", sail: "Move a ship", gold: "Gold field", pirate: "Pirate", robber: "Bandit" };
 const BUILDS_BASE = { road: ["Road", "on an edge"], settlement: ["Village", "1 point, on a corner"], city: ["Town", "2 points, on a village"], card: ["Progress card", "drawn from the deck"], ship: ["Ship", "on an edge by the sea (seafaring)"] };
 const BUILDS = { ...BUILDS_BASE, ...EX_BUILDS };
@@ -175,6 +175,14 @@ export function cornerTable(ctx) {
       q.ba.knight.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = 0.3;
         out.push({ kind: "edge", at: i, a: [m[0] + (a[0] - m[0]) * k, m[1] + (a[1] - m[1]) * k], b: [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k], rgb: RGB[s], seat: s }); });
     }
+    if (q.wg) { // the wagons: each trade hex's wall and the spoke to its plaza, a bar for each barbarian, a bar at the corner for each wagon
+      q.wg.hex.forEach((h, k) => {
+        for (let j = 0; j < 6; j++) { const a = at(j), b = at(j + 1); out.push({ kind: "edge", at: h, a: [a[0] * 0.7, a[1] * 0.7], b: [b[0] * 0.7, b[1] * 0.7], rgb: WALL, seat: NONE }); }
+        const j = sh.hexCorners[h].indexOf(q.wg.plaza[k]); if (j >= 0) out.push({ kind: "edge", at: h, a: [0, 0], b: at(j), rgb: CAMEL, seat: NONE });
+      });
+      q.wg.bar.forEach((e) => { const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = 0.3; out.push({ kind: "edge", at: i, a: [m[0] + (a[0] - m[0]) * k, m[1] + (a[1] - m[1]) * k], b: [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k], rgb: RAIDER, seat: NONE }); });
+      q.wg.at.forEach((c, s) => { if (c === NONE) return; const [i, k] = sh.corners[c].at, a = at(k); out.push({ kind: "edge", at: i, a, b: [a[0] * (0.55 - 0.05 * s), a[1] * (0.55 - 0.05 * s)], rgb: RGB[s], seat: s }); });
+    }
     if (q.ex) out.push(...explorePieces(q, sh, at, RGB)); // exploring: hidden hexes, ships, settlers
     if (q.sea) q.ship.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", ship: true, at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); }); // seafaring
     if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });
@@ -246,13 +254,13 @@ export function cornerTable(ctx) {
     const roll = p.roll ? ` Rolled ${p.roll[0]} and ${p.roll[1]}, so ${p.roll[0] + p.roll[1]}: ${p.roll[0] + p.roll[1] === 7 ? "the raid roll" : p.lit.length ? `${p.lit.length} ${p.lit.length === 1 ? "hex yields" : "hexes yield"}, ringed on the board` : "nothing yields"}.` : "";
     const a = p.ask, who = T.solo() ? "Your turn" : `${NAMES[s]}'s turn`;
     const phase = { open: `Place your ${p.opened % 2 ? `road, on an edge of the ${townFirst(p) ? "town" : "village"} you just placed` : townFirst(p) ? "town, on a corner (the cities add-on: your second piece is a town)" : "village, on a corner"}`, roll: `${who}: roll the dice${p.held[s].length && !p.played ? ", or play a Progress card first" : ""}.`,
-      robber: p.ba ? `A 7: take a good, drawn blind, from a player of your choice.${roll}` : `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, march: `${NAMES[s]}: march your knights (up to 3 edges each, 5 for 1 Grain), then stop.`, roads: `Lay your free roads (${p.free} left).`,
+      robber: p.wg ? `Move a barbarian to any empty path, from the list: on a road it takes a good, drawn blind, from the road's owner.${roll}` : p.ba ? `A 7: take a good, drawn blind, from a player of your choice.${roll}` : `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, wagon: p.wg ? `${NAMES[s]}: move your wagon (${p.wg.mp} move points left). Choose a step from the list, or finish the move.` : "", march: `${NAMES[s]}: march your knights (up to 3 edges each, 5 for 1 Grain), then stop.`, roads: `Lay your free roads (${p.free} left).`,
       discard: `A 7. ${NAMES[s]} holds more than ${p.rule.hand} goods and loses ${p.need[s]} more.`,
       build: `${NAMES[s]}: the building step. Build or draw a Progress card, then pass.`,
       todo: p.cities ? todoText(p) : "", event: p.traders ? eventText(p) : "",
       answer: a && (a.countered ? `${NAMES[s === a.from ? a.to : a.from]} sends other terms: ${NAMES[s]} gives ${costText(mineOf(a, s)[0])} and gets ${costText(mineOf(a, s)[1])}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
     $("status").textContent = skinned((p.ex && exploreStatus(p, who)) || phase || `${who}.${roll}`);
-    const mine = T.human(), cards = p.held[s].length + p.fresh[s].length, aw = Object.entries(AWARDS).filter(([k]) => !p.ex && !(p.cities && k === "army")).map(([k, name]) => {
+    const mine = T.human(), cards = p.held[s].length + p.fresh[s].length, aw = Object.entries(AWARDS).filter(([k]) => !p.ex && !(p.cities && k === "army") && !(p.wg && k === "road")).map(([k, name]) => {
       const holder = p[k === "road" ? "longest" : "army"], count = (o) => (k === "road" ? longestOf(p, o) : p.knights[o]), need = k === "road" ? LIMITS.road : LIMITS.army;
       return holder === NONE ? `${name} ${count(s)}/${need}` : holder === s ? `${name}: yours with ${count(s)}` : `${name}: ${NAMES[holder]} ${count(holder)}, you ${count(s)}`;
     });
@@ -263,7 +271,7 @@ export function cornerTable(ctx) {
     const left = piecesLeft(p, s), why = (k) => (k === "card" && !p.deck.length ? "none left" : BUILDS[k] && left[k] === 0 ? "no pieces left" : BUILDS[k] && missing(h, k) ? `missing ${missing(h, k)}` : EX_WHY[k] ?? { road: "nowhere to lay one", settlement: "no free corner your roads reach", city: "no village to raise" }[k]);
     $("sources").hidden = !["main", "roll", "build", ...(p.ex ? ["sail"] : [])].includes(p.phase) || kinds.length < (p.phase === "roll" ? 2 : 1); // the dice alone need no row
     radio($("sources"), [...new Set(shown)].map((k) => ({ value: k, label: KINDS[k] ?? CITY_KINDS[k] ?? TRADE_KINDS[k] ?? EX_KINDS[k] ?? k, off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : BUILDS[k] ? costText(priceOf(k)) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
-    let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.phase === "robber" || p.phase === "raid" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
+    let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.wg && (p.phase === "robber" || p.phase === "wagon") ? "Choose from the list" : p.phase === "robber" || p.phase === "raid" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, tileOf = (k) => (k < 5 ? tiles()[k] : WARE_RGB[k - 5]), goods = (skip, note, off) => waresOf(p).flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tileOf(i), note: note?.(i), off: off?.(i) }]));
     const zero = () => waresOf(p).map(() => 0), empty = (v) => v.every((x) => !x), nine = p.rule.offers !== undefined; // nine: a version 9 game, with its limits

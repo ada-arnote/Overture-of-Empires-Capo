@@ -453,6 +453,7 @@ export function cornerMoves(p) {
 }
 
 function award(p, events) { // the traders' game for two: a neutral may hold it too
+  if (p.wg) return; // the wagons: no Longest Road
   const len = Array.from({ length: p.seats + (p.duo ? 2 : 0) }, (_, s) => longestOf(p, s)), was = p.longest, top = Math.max(...len), at = len.flatMap((v, s) => (v === top ? [s] : []));
   // the holder keeps it while still among the longest; otherwise one seat alone at the top with 5 or more takes it, and a tie sets it aside
   const now = was !== NONE && len[was] === top && top >= LIMITS.road ? was : top >= LIMITS.road && at.length === 1 ? at[0] : NONE;

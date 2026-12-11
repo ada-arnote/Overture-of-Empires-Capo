@@ -27,6 +27,7 @@ import { citiesApply, citiesMoves } from "./cities.js";
 import { fishAfter, fishApply, fishMoves, fishOn, setupFish } from "./fish.js";
 import { bidMoves, camelMoves, caravanPoints, caravansAfter, caravansApply, caravansOn, setupCaravans } from "./caravans.js";
 import { RAID_MOVES, barbarianPoints, barbariansAfter, barbariansApply, barbariansMoves, barbariansOn, marchMoves, raidAsks, raidEnd, setupBarbarians } from "./barbarians.js";
+import { WAGON_MOVES, setupWagons, wagonPoints, wagonsAfter, wagonsAgain, wagonsApply, wagonsBegin, wagonsMoves, wagonsOn, wagonsRefill } from "./wagons.js";
 import { riverPoints, riversAfter, riversApply, riversMoves, riversOn, setupRivers } from "./rivers.js";
 
 const { canPay, settle, give } = inner;
@@ -54,8 +55,8 @@ const stack = (dice) => { const d = dice.shuffle(CARDS.map((_, k) => k)); return
 /** The game for two: the tokens each starts with, the supply, and what a village by the desert or the coast brings. */
 export const TOKENS = 5, TOKEN_SUPPLY = 20, BY_DESERT = 2, BY_COAST = 1, RETIRE = 2;
 export const NEUTRALS = [2, 3];
-const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on" && !barbariansOn(o); // unsure rule: the raids' own game for two is not played
-export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o) || riversOn(o) || caravansOn(o) || barbariansOn(o);
+const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on" && !barbariansOn(o) && !wagonsOn(o); // unsure rule: the raids' own game for two is not played
+export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o) || riversOn(o) || caravansOn(o) || barbariansOn(o) || wagonsOn(o);
 /** Our own spots for the neutral villages: the corners among three land hexes furthest west and furthest east. */
 export function neutralSpots(sh) {
   const xy = (c) => { const [i, k] = sh.corners[c].at, [q, r] = sh.cells[i]; return [2 * q + r + [0, 1, 1, 0, -1, -1][k], 3 * r + [-2, -1, 1, 2, 1, -1][k]]; };
@@ -73,7 +74,7 @@ export function setupTraders(p, o, dice) {
     t.built = [...p.built];
     for (const [k, c] of neutralSpots(shapeFor(p)).entries()) t.built[c] = NEUTRALS[k];
   }
-  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : riversOn(o) ? setupRivers({ ...p, ...t }, o, dice) : caravansOn(o) ? setupCaravans({ ...p, ...t }, o, dice) : barbariansOn(o) ? setupBarbarians({ ...p, ...t }, o, dice) : { ...p, ...t };
+  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : riversOn(o) ? setupRivers({ ...p, ...t }, o, dice) : caravansOn(o) ? setupCaravans({ ...p, ...t }, o, dice) : barbariansOn(o) ? setupBarbarians({ ...p, ...t }, o, dice) : wagonsOn(o) ? setupWagons({ ...p, ...t }, o, dice) : { ...p, ...t };
 }
 
 // unsure rule: "only two points" counts the points everyone can see, and protects the bandit's own player too
@@ -135,8 +136,10 @@ export function tradersMoves(p) {
   const s = p.seat;
   if (p.phase === "event") return queueMoves(p, p.tq[0]);
   if (p.ba && p.phase === "march") return marchMoves(p);
+  if (p.wg && p.phase === "wagon") return wagonsMoves(p, []);
   let out = baseMoves(p);
   if (p.ba) out = barbariansMoves(p, out); // the raids: no bandit, so no friendly bandit either
+  else if (p.wg) out = wagonsMoves(p, out); // the wagons: barbarians instead of the bandit
   else if (p.friendly && p.phase === "robber") out = friendly(p, s, out);
   if (p.edeck && p.quake[s] !== NONE && (p.phase === "main" || p.phase === "build")) {
     // unsure rule: a broken road stops roads bought (the free roads of a card still come) and villages at its two ends
@@ -190,7 +193,7 @@ function happen(p, event, events) {
     }
     case "neighbours": for (const o of fromActive(p)) p.tq.push({ seat: o, kind: "give", to: (o + 1) % p.seats }); break; // unsure rule: given in turn from the roller, not at once
     case "quake": ask(each(p).filter((o) => p.quake[o] === NONE), "quake"); break;
-    case "flee": if (p.fish || p.cv || p.ba) { p.robber = NONE; events.push({ kind: "flee", at: NONE }); } // the fishermen: the bandit leaves the island
+    case "flee": if (p.fish || p.cv || p.ba || p.wg) { p.robber = NONE; events.push({ kind: "flee", at: NONE }); } // the fishermen: the bandit leaves the island
       else if (deserts(p).length) { p.robber = deserts(p)[0]; events.push({ kind: "flee", at: p.robber }); } break; // unsure rule: with no waste, the bandit stays
     default: break; // the plague is settled in the harvest; the rest carry nothing
   }
@@ -316,14 +319,32 @@ function after(r, before, m, dice) {
   if (p.rv) riversAfter(p, r.events);
   if (p.cv) askThen(p, caravansAfter(p, before, r.events));
   if (p.ba) barbariansAfter(p, before, m, r.events, dice);
+  if (p.wg) wagonsAfter(p, before, m, r.events);
   if (p.master !== undefined) harbourmaster(p, r.events);
-  if (p.master !== undefined || p.rv || p.cv || p.ba) p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0) + (p.rv ? riverPoints(p, o) : 0) + (p.cv ? caravanPoints(p, o) : 0) + (p.ba ? barbarianPoints(p, o) : 0));
+  if (p.master !== undefined || p.rv || p.cv || p.ba || p.wg) p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0) + (p.rv ? riverPoints(p, o) : 0) + (p.cv ? caravanPoints(p, o) : 0) + (p.ba ? barbarianPoints(p, o) : 0) + (p.wg ? wagonPoints(p, o) : 0));
   if (p.phase !== "open") settle(p, r.events);
   return r;
 }
 
 export function tradersApply(before, m, dice) {
   if (m.do === "roll" && before.edeck) return after(draw(before, dice), before, m, dice);
+  if (before.wg) {
+    if (m.do === "roll") { // 2 and 12 are rolled again
+      let a, b;
+      do { a = dice.die(); b = dice.die(); } while (a + b === 2 || a + b === 12);
+      const pre = [a, b];
+      return after(baseApply(before, m, { below: dice.below, pick: dice.pick, shuffle: dice.shuffle, die: (n) => (pre.length ? pre.shift() : dice.die(n)) }), before, m, dice);
+    }
+    if (m.do === "end" && before.phase === "main") { const p = structuredClone(before), events = []; wagonsBegin(p, events); return after({ position: p, events }, before, m, dice); }
+    if (m.do === "use" && m.card === "second") { const p = structuredClone(before), events = []; wagonsAgain(p, events); return after({ position: p, events }, before, m, dice); }
+    if (m.do === "wdone") {
+      const p = structuredClone(before), events = [];
+      if (p.wg.extra) { wagonsRefill(p, events); return after({ position: p, events }, before, m, dice); }
+      p.phase = "main";
+      return after(baseApply(p, { do: "end" }, dice), before, m, dice);
+    }
+    if (WAGON_MOVES.includes(m.do)) { const p = structuredClone(before), events = []; wagonsApply(p, m, events, dice); return after({ position: p, events }, before, m, dice); }
+  }
   if (["tpick", "tgive", "trob", "quake", "nbuild"].includes(m.do)) return after(answer(before, m, dice), before, m, dice);
   if (m.do === "repair") {
     const p = structuredClone(before), s = p.seat;
