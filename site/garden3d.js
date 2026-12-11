@@ -7,7 +7,7 @@
 import { LOOKS, canDraw, createBoard } from "../src/map/board.js";
 import { STYLES, STYLE_KEY, groundOf } from "../src/map/style.js";
 import { gardenModels } from "../src/map/garden.js";
-import { NONE, boardOf, linksOf, meterOf } from "../src/games/garden/rules.js";
+import { NONE, STONE, boardOf, entryOf, linksOf, meterOf } from "../src/games/garden/rules.js";
 import { ICONS, RGB } from "./table.js";
 import { gardenBoard } from "./gardenboard.js";
 
@@ -18,7 +18,11 @@ const SLOW = "capo-3d-slow", get = (k) => { try { return localStorage.getItem(k)
 function pieces(T) {
   const p = T.match.position, g = boardOf(p), out = [];
   const ring = p.over ? (T.match.events.find((e) => e.kind === "ring")?.cells || []) : [], inRing = new Set(ring.map((c, k) => `${c}.${ring[(k + 1) % ring.length]}`));
-  p.owner.forEach((s, i) => { if (s !== NONE) out.push({ kind: "model", name: `garden-${s}-${p.kind[i]}`, at: i, rgb: RGB[s], size: 1.45, turn: (i * 2.39) % 6.28 }); });
+  p.owner.forEach((s, i) => {
+    if (s === STONE) out.push({ kind: "model", name: "garden-rock", at: i, rgb: [150, 150, 142], size: 1.45, turn: (i * 2.39) % 6.28 });
+    else if (s !== NONE) out.push({ kind: "model", name: `garden-${s}-${p.kind[i]}`, at: i, rgb: RGB[s], size: 1.45, turn: (i * 2.39) % 6.28 });
+  });
+  p.stake.forEach((c, s) => { if (c !== NONE) out.push({ kind: "model", name: "garden-stake", at: c, rgb: RGB[s], size: 1.45, turn: 0 }); });
   for (const s of [0, 1]) for (const [a, b] of linksOf(p, s)) {
     const gold = inRing.has(`${a}.${b}`) || inRing.has(`${b}.${a}`);
     out.push({ kind: "route", at: a, seats: [], joins: [{ to: b, lane: s, of: 2, rgb: gold ? GOLD : RGB[s] }] });
@@ -67,7 +71,7 @@ export function gardenTable(T, stage, o) {
     if (T.match) { b.show(T.match.position.owner.map(() => -1), { pieces: pieces(T), quick: true }); if (lit[0].length) b.preview(...lit); }
   }
   const bedOf = (p) => (p ? boardOf(p) : null);
-  const bedCell = (p, g, i) => (p.rule.sowing === "rim" ? g.rim[i] : g.home[0][i] || g.home[1][i]);
+  const bedCell = (p, g, i) => entryOf(p, 0)[i] || entryOf(p, 1)[i];
   const start = () => { if (T.match && canDraw() && !weak && kept !== "flat") to3d(LOOKS[kept] ? kept : "relief"); else toFlat(); };
   let bed = "";
   const sameBed = () => { const p = T.match?.position, k = p ? `${p.rule.size}/${p.rule.sowing}` : ""; const same = k === bed; bed = k; return same; };

@@ -6,7 +6,7 @@
 // The gentle bot is the lesson's: it plays as easy, but overgrows nothing and lets rings be.
 // The swap: the first gardener opens where its book says the game is nearest even, and the second swaps only when the
 // opening it was given wins more often than not for the one who made it (the book is from bot games with the swap off).
-import { NONE, PLANTS, WIN, boardOf, closers, crosses, garden, hedgesOf, linksOf, meterOf, plantsOf, scoreOf, shiftsFrom, step } from "./rules.js";
+import { NONE, PLANTS, STONE, WIN, boardOf, closers, crosses, entryOf, garden, hedgesOf, linksOf, meterOf, nameOf, plantsOf, scoreOf, shiftsFrom, step } from "./rules.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 
@@ -26,7 +26,8 @@ function exposed(p, seat) {
 export function gapOf(p, seat) {
   const g = boardOf(p), n = g.size, hedged = hedgesOf(p, 1 - seat), span = p.rule.span, rival = 1 - seat;
   const cost = new Int8Array(n);
-  for (let c = 0; c < n; c++) cost[c] = g.pond[c] || p.owner[c] === rival || hedged[c] ? -1 : p.owner[c] === seat ? 0 : (p.rule.sowing === "rim" ? g.rim[c] : g.home[seat][c]) ? 1 : 2;
+  const entry = entryOf(p, seat);
+  for (let c = 0; c < n; c++) cost[c] = g.pond[c] || p.owner[c] === rival || p.owner[c] === STONE || hedged[c] ? -1 : p.owner[c] === seat ? 0 : entry[c] ? 1 : 2; // a Stone is no cell to turn at or cross
   // the straight lines out of each cell a ring could turn at, to the cells it could turn at next, each with whether it winds
   const ways = [];
   for (let c = 0; c < n; c++) {
@@ -34,7 +35,7 @@ export function gapOf(p, seat) {
     if (cost[c] >= 0) for (let d = 0; d < 6; d++) {
       let x = g.step[c][d];
       for (let len = 1; x !== NONE && !g.pond[x] && len <= span; len++, x = g.step[x][d]) {
-        if (p.owner[x] === rival) break;
+        if (p.owner[x] === rival || p.owner[x] === STONE) break;
         if (cost[x] >= 0) out.push(2 * x + crosses(g, c, x));
         if (p.owner[x] === seat) break;
       }
@@ -73,14 +74,16 @@ const wins = (q, seat) => !!q.over && q.over.winners.length === 1 && q.over.winn
  */
 export function value(p, seat, deep = false) {
   if (p.over) return p.over.winners.length > 1 ? 0 : p.over.winners[0] === seat ? WIN : -WIN;
-  const them = 1 - seat, a = meterOf(p, seat), b = meterOf(p, them);
-  if (deep) {
+  const them = 1 - seat, a = meterOf(p, seat), b = meterOf(p, them), ring = p.rule.ring; // with the ring off, the pond and the ring's gap are worth nothing
+  if (deep && ring) {
     const mover = p.seat, m = mover === seat ? a : b;
     if (m.parts >= 4 && closers(p, mover, true).length) return mover === seat ? WIN / 2 : -WIN / 2;
   }
   let v = 0;
-  v += 12 * a.parts * a.parts - 14 * b.parts * b.parts; // how far round the pond each best chain reaches
-  v += NEAR[gapOf(p, seat)] - Math.floor((NEAR[gapOf(p, them)] * 23) / 20); // the ring is the goal: fewer plants still wanted is worth more and more
+  if (ring) {
+    v += 12 * a.parts * a.parts - 14 * b.parts * b.parts; // how far round the pond each best chain reaches
+    v += NEAR[gapOf(p, seat)] - Math.floor((NEAR[gapOf(p, them)] * 23) / 20); // the ring is the goal: fewer plants still wanted is worth more and more
+  }
   v += 30 * a.links - 30 * b.links;
   v += 6 * plantsOf(p, seat) - 6 * plantsOf(p, them);
   v -= 14 * exposed(p, seat) - 10 * exposed(p, them);
@@ -88,6 +91,7 @@ export function value(p, seat, deep = false) {
   // the count at the limit weighs more as the limit nears
   v += Math.floor((60 * p.done * (scoreOf(p, seat) - scoreOf(p, them))) / (2 * p.rounds));
   if (p.free && p.seat === seat) v += 20; // a free sow still to come
+  v += 5 * (p.held[seat][0] + p.held[seat][1] - p.held[them][0] - p.held[them][1]); // a Stone or a Stake in hand is worth keeping for when it pays
   return v;
 }
 
@@ -204,6 +208,11 @@ export function explain(p, m) {
   if (p.done === 0 && p.rule.swap && m.do === "sow") return `Sow ${PLANTS[m.kind]}: by the bots' book an opening here is near even, so your rival gains little by swapping.`;
   const before = closers(p, them, true).length > 0, after = !q.over && closers(settle(q, me), them, true).length > 0;
   if (before && !after) return "This stops the ring your rival could close next.";
+  if (m.do === "stake") return `Stake your ${name(m.to)} at ${nameOf(p, m.to)}: ${exposed(p, me) > exposed(q, me) ? "a rival plant could overgrow it, and now it never can be" : "it can never be overgrown now"}.`;
+  if (m.do === "stone") {
+    const cut = linksOf(p, them).length - linksOf(q, them).length, gap = gapOf(q, them) - gapOf(p, them);
+    return `Set the Stone at ${nameOf(p, m.to)}: ${cut > 0 ? "it cuts your rival's link" : gap > 0 && p.rule.ring ? "it blocks your rival's way round the pond" : "no plant may be sown there or cross it now"}.`;
+  }
   const what = m.do === "sow" ? `Sow ${PLANTS[m.kind]}` : p.owner[m.to] !== NONE ? `${name(m.from)} overgrows ${PLANTS[p.kind[m.to]]}` : `Shift ${name(m.from)}`;
   const a = meterOf(p, me).parts, b = meterOf(q, me).parts, links = linksOf(q, me).length - linksOf(p, me).length;
   if (!q.over && q.seat === me && q.free) return `${what}: it makes a new link and earns a free sow.`;

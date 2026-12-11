@@ -6,6 +6,7 @@
 // node tools/garden.mjs --style classic --games 400 --tiers hard,hard
 // node tools/garden.mjs --style custom --set size=4,sowing=rim,reach=2,limit=24,score=points,span=4
 // node tools/garden.mjs --ladder hard,normal --games 200   the first tier against the second, half the games each way round
+// node tools/garden.mjs --style classic --set pieces=true  Traditional with the Stone and the Stake
 // node tools/garden.mjs --set swap=false --open 1          the first sow on one kind of opening (0 a corner of the rim, 1 and 2 along an edge): the book's rows
 // Games are seeded "garden <rules> <n>", so the same command always gives the same numbers.
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
@@ -22,20 +23,20 @@ export function settings(text = "") {
   for (const pair of text.split(",").filter(Boolean)) {
     const [k, v] = pair.split("="), normal = SWITCHES[k]?.normal;
     if (normal === undefined) throw new Error(`no switch ${k}`);
-    out[k] = typeof normal === "number" ? Number(v) : typeof normal === "boolean" && (v === "true" || v === "false") ? v === "true" : v;
+    out[k] = typeof normal === "number" && v !== "kind" ? Number(v) : typeof normal === "boolean" && (v === "true" || v === "false") ? v === "true" : v;
   }
   return out;
 }
 
 /** One game. tiers: the bot for each seat. Returns who won, why, its length in turns each, and the swap. */
 export function playOne({ style, set, tiers, i, tag, open = null }) {
-  const seed = `garden ${tag} ${i}`, options = { style, ...(style === "custom" ? { ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...set } : {}) };
+  const seed = `garden ${tag} ${i}`, options = { style, ...(style === "custom" ? { ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal])), ...set } : set) }; // a set rule set takes only the switches it offers (Traditional: pieces)
   let p = createMatch(garden, { seed, options }).position, swapped = false, first = 0;
   const bots = chance(seedState("bots/" + seed));
   for (let n = 0; !p.over; n++) {
     if (n > CAP) throw new Error(`no end after ${CAP} moves: ${seed}`);
     // --open k: the first sow is made on an opening of that kind (the book's rows), the rest as the bot likes
-    const m = p.done === 0 && open !== null ? bots.pick(garden.moves({ ...p, rule: { ...p.rule, swap: true } }).filter((x) => openingOf(p, x.to) === open)) : choose(p, bots, tiers[p.seat]);
+    const m = p.done === 0 && open !== null ? bots.pick(garden.moves({ ...p, rule: { ...p.rule, opening: "any" } }).filter((x) => openingOf(p, x.to) === open)) : choose(p, bots, tiers[p.seat]);
     if (m.do === "swap") swapped = true;
     if (p.done === 0) first = m.to;
     p = step(p, m).position;
