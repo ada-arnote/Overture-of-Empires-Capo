@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nN4QWhrxE1Hs/fUSau+6ta255Mw98mV0wp9SA3xoqjA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GTrGG/o35YsqPnr1FD8tV2D2gUyUMKbgIQS3WTPMuKU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Shanty of the Shores · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4410,7 +4410,9 @@ function ears(pts) {
     let cut = false;
     for (let i = 0; i < idx.length; i++) {
       const ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length], a = pts[ia], b = pts[ib], c = pts[ic];
-      if (turn(a, b, c) <= 0) continue; // a hollow corner is no ear
+      const tn = turn(a, b, c);
+      if (tn === 0) { idx.splice(i, 1); cut = true; break; } // a straight-through corner has no area: drop it, nothing is lost
+      if (tn < 0) continue; // a hollow corner is no ear
       let clear = true;
       for (const k of idx) {
         if (k === ia || k === ib || k === ic) continue;
@@ -6868,7 +6870,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "3c692309";
+const BUILD = "7b6ee534";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -14017,7 +14019,7 @@ function hexBoard(T, stage, o) {
   let worn = get(STYLE_KEY) || "war";
   const ground = (i) => o.ground(i, worn);
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
-  const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
+  const weak = firstKind() !== "desktop" /* p148: the desktop app opens in relief on any new install; its boards are still timed while they open and step down if they drag */ && (navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData) || !!get(SLOW);
   // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
   const store = keeper(), chose3d = !!LOOKS[kept] && kept !== "flat", tierOf = (kind) => openTier({ kind, store, weak, chose3d, able: canHigh });
   let kind = firstKind(), tier = tierOf(kind);

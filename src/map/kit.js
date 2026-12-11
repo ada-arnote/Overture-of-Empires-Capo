@@ -24,7 +24,9 @@ export function ears(pts) {
     let cut = false;
     for (let i = 0; i < idx.length; i++) {
       const ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length], a = pts[ia], b = pts[ib], c = pts[ic];
-      if (turn(a, b, c) <= 0) continue; // a hollow corner is no ear
+      const tn = turn(a, b, c);
+      if (tn === 0) { idx.splice(i, 1); cut = true; break; } // a straight-through corner has no area: drop it, nothing is lost
+      if (tn < 0) continue; // a hollow corner is no ear
       let clear = true;
       for (const k of idx) {
         if (k === ia || k === ib || k === ic) continue;

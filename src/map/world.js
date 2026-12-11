@@ -5,11 +5,13 @@
 // so a conquest changes a texel, never the shapes) and lit from a picture of heights. The land stands a little above a
 // sunk sea. Camera, lamp, shadows, styles and the mesh layer are the ones the table boards use.
 import { ears } from "./kit.js";
+import { loops } from "./simplering.js";
 import { DEPTH, HEAD, SHADE, aim, program } from "./mesh.js";
 
 // heights: one byte, 96 is the sea's surface; made from noise when a world brings no picture of its own
 const COMMON = `
 uniform sampler2D uRelief; uniform vec2 uSize; uniform vec4 uWash,uGrade,uCont; uniform float uReal,uSeed,uShade,uRel,uGloss;
+float speck(vec2 p){ vec3 q=fract(vec3(floor(mod(p,4096.)).xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } // p148: no sin(), so no streaks at large arguments
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
 float hgt(vec2 p){ if(uReal>0.) return texture(uRelief,p/uSize).r; vec2 q=p/uSize.x*9.+uSeed; float r=1.-abs(2.*nz(q*1.7)-1.);
@@ -21,6 +23,7 @@ uniform float uDet,uOct;
 vec4 cub(float v){ vec4 n=vec4(1.,2.,3.,4.)-v,s=n*n*n; float x=s.x,y=s.y-4.*s.x,z=s.z-4.*s.y+6.*s.x; return vec4(x,y,z,6.-x-y-z)/6.; }
 float hgtC(vec2 p){ if(uReal<=0.) return hgt(p); vec2 ts=vec2(textureSize(uRelief,0)),uv=p/uSize*ts-.5,f=fract(uv); uv-=f; vec4 xc=cub(f.x),yc=cub(f.y),c=uv.xxyy+vec2(-.5,1.5).xyxy,s=vec4(xc.xz+xc.yw,yc.xz+yc.yw),o=(c+vec4(xc.yw,yc.yw)/s)/ts.xxyy;
   float sx=s.x/(s.x+s.y),sy=s.z/(s.z+s.w); return mix(mix(texture(uRelief,o.yw).r,texture(uRelief,o.xw).r,sx),mix(texture(uRelief,o.yz).r,texture(uRelief,o.xz).r,sx),sy); }
+vec2 slopeS(vec2 p){ float e=uSize.x/420.; return vec2(hgtC(p+vec2(e,0.))-hgtC(p-vec2(e,0.)),hgtC(p+vec2(0.,e))-hgtC(p-vec2(0.,e)))*.5; } // p148: the sea's lighting reads the heights over about four texels, cubic, so the 8-bit steps and the picture's compression blocks do not show as streaks
 vec2 slopeC(vec2 p){ float e=uSize.x/1400.; return vec2(hgtC(p+vec2(e,0.))-hgtC(p-vec2(e,0.)),hgtC(p+vec2(0.,e))-hgtC(p-vec2(0.,e))); }
 vec3 nd(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=grain(mod(i,512.)),b=grain(mod(i+vec2(1.,0.),512.)),c=grain(mod(i+vec2(0.,1.),512.)),d=grain(mod(i+1.,512.));
   return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx)); }
@@ -52,7 +55,7 @@ void main(){ float h=hgt(vP),t=clamp((h-.376)/.624,0.,1.); vec2 g=uDet>0.?slopeC
   c=mix(c,uWash.rgb,uWash.a);
   float glow=vC.a<.6?1.:0.,ice=uReal>0.?1.-smoothstep(.55,.95,texture(uRelief,vP/uSize).a):0.; // a province that is lit: chosen, or offered. Ice, where the world's picture marks it
   c=mix(c,vec3(.9,.94,.97),ice);
-  c=mix(c,vC.rgb,uTint*(1.-.45*ice))*clamp(1.-(dot(g,uSun.xy)*uRel+dot(gd,uSun.xy))*26.,.6,1.36)*(.96+.07*grain(vP*uS*1.5));
+  c=mix(c,vC.rgb,uTint*(1.-.45*ice))*clamp(1.-(dot(g,uSun.xy)*uRel+dot(gd,uSun.xy))*26.,.6,1.36)*(.96+.07*speck(vP*uS*1.5));
   if(uCont.a>0.){ float d=abs(fract((h-.4)/.045+.5)-.5)*.045,w=fwidth(h); c=mix(c,uCont.rgb,uCont.a*(1.-.6*uTint)*step(.4,h)*(1.-smoothstep(.3*w,1.2*w,d))); } // styles hook: lit contours, fainter where owners' colours lie
   if(vZ<.99) c=mix(vec3(.2,.17,.14),c,.25+.3*vZ); // the cut side of the coast
   else c*=1.-uShade*shd(vP,uRise);
@@ -66,10 +69,10 @@ out vec4 o;
 void main(){ vec2 uv=vec2(gl_FragCoord.x/uDpr,uView.y-gl_FragCoord.y/uDpr)-uMid,p=uC+vec2(uv.x,uv.y/uTilt.x)/uS,hs=uSize*.5; float foot=1./uS;
   vec2 d=abs(p-hs)-hs; float sd=max(d.x,d.y); vec3 c;
   if(sd<0.){ // the sea: pale over the shelves, dark over the deeps, and the only gloss on the map
-    float h=uReal>0.?hgt(p):.2+.1*nz(p/uSize.x*5.+uSeed),dp=clamp((.376-h)/.376,0.,1.); vec2 g=uReal>0.?slope(p):vec2(0.);
+    float h=uReal>0.?hgtC(p):.2+.1*nz(p/uSize.x*5.+uSeed),dp=clamp((.376-h)/.376,0.,1.); vec2 g=uReal>0.?slopeS(p):vec2(0.);
     c=mix(vec3(.33,.52,.6),vec3(.09,.17,.28),smoothstep(0.,.75,dp))*clamp(1.-dot(g,uSun.xy)*6.*uRel,.84,1.16);
     vec2 w=g*9.; vec3 v=vec3(0.,uTilt.y,uTilt.x);
-    c=mix(c,uWash.rgb,uWash.a*.8); c+=.2*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.); c*=(.97+.06*grain(p*uS*1.5))*(1.-uShade*shd(p,0.));
+    c=mix(c,uWash.rgb,uWash.a*.8); c+=.2*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.); c*=(.97+.06*speck(p*uS*1.5))*(1.-uShade*shd(p,0.));
     c*=1.-.35*smoothstep(-14.*foot,0.,sd); }
   else { float mg=max(hs.x,hs.y)*.09,r=mg*.6; d=d-mg+r; float bd=length(max(d,0.))+min(max(d.x,d.y),0.)-r;
     c=texture(uWood,p/(max(hs.x,hs.y)*vec2(1.3,.65))).rgb; c=mix(c,uTone,uWoodK.y)*uWoodK.x; c=mix(c,uRule,uGrid*.16*max(1.-smoothstep(0.,1.5*foot,abs(fract(p.x/(mg*.9))-.5)*mg*.9),1.-smoothstep(0.,1.5*foot,abs(fract(p.y/(mg*.9))-.5)*mg*.9))); c*=1.-.3*smoothstep(mg*.5,0.,bd)*step(0.,bd);
@@ -84,7 +87,7 @@ const LAKE_FS = `${HEAD}${COMMON}${SHADE}
 uniform float uRise; in vec2 vP; out vec4 o;
 void main(){ vec2 w=vec2(nz(vP*1.7)-.5,nz(vP*1.7+7.)-.5)*.35; vec3 v=vec3(0.,uTilt.y,uTilt.x),c=vec3(.22,.38,.47)*(.97+.04*nz(vP*.05));
   c=mix(c,uWash.rgb,uWash.a*.8); c+=.22*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.);
-  c*=(.97+.06*grain(vP*uS*1.5))*(1.-uShade*shd(vP,uRise)); o=vec4(c,1.); }`;
+  c*=(.97+.06*speck(vP*uS*1.5))*(1.-uShade*shd(vP,uRise)); o=vec4(c,1.); }`;
 
 export class WorldGround {
   constructor(canvas) {
@@ -111,13 +114,19 @@ export class WorldGround {
     const inside = (p, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
     // a province with a hole in it (another's land inside) is drawn first, and whatever fills the hole is drawn over it
     const first = provinces.map((p, i) => i).sort((a, b) => (provinces[b].rings.length > 1) - (provinces[a].rings.length > 1));
+    const size2 = (ring) => { let s = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]; return Math.abs(s); };
+    // p148: a hole lies wholly inside a larger ring of its own province, so a dozen points spread round it must all be inside (two were not enough: a ring that merely bent round another passed)
+    const hole = (ring, rings, k, sizes) => { const step = Math.max(1, Math.floor(ring.length / 12)); return rings.some((other, j) => { if (j === k || other.length < 3 || sizes[j] <= sizes[k]) return false; for (let n = 0; n < ring.length; n += step) if (!inside(ring[n], other)) return false; return true; }); };
     for (const i of first) {
-      const rings = provinces[i].rings;
+      const rings = provinces[i].rings, sizes = rings.length > 1 ? rings.map(size2) : null;
       rings.forEach((ring, k) => {
-        if (ring.length < 3 || (rings.length > 1 && rings.some((other, j) => j !== k && other.length > 2 && inside(ring[0], other) && inside(ring[ring.length >> 1], other)))) return; // a hole
-        const at = pts.length / 4, t = ears(ring);
-        for (const [x, y] of ring) pts.push(x, y, i, 1);
-        for (const v of t) idx.push(at + v);
+        if (ring.length < 3 || (sizes && hole(ring, rings, k, sizes))) return;
+        // p148: a ring that crosses or touches itself (Greenland's coast, once its corners are rounded) is cut into simple loops first; ear clipping a crossed ring left grey wedges
+        for (const loop of loops(ring)) {
+          const at = pts.length / 4, t = ears(loop);
+          for (const [x, y] of loop) pts.push(x, y, i, 1);
+          for (const v of t) idx.push(at + v);
+        }
       });
     }
     for (const [i, line] of coast) for (let k = 0; k + 1 < line.length; k++) {
