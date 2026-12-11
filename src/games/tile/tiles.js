@@ -56,6 +56,10 @@ const RIVER_RAW = [
 const ORCHARDS = { "Straight road": 2, "Bending road": 2, "Town edge": 2, "Two town edges, facing": 1, "Town corner": 1 };
 for (const [name, n] of Object.entries(ORCHARDS)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
 for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
+/** The gardens (rules version 5, Traditional's keeper add-on): the original box's own eight tiles with a garden, one each
+ *  of these kinds, drawn as our orchards. The three kinds our orchards never used get their orchard version here, at the end. */
+const GARDENS = { "Town edge": 1, "Two town edges, facing": 1, "Two town edges, at a corner": 1, "Town corner with a banner": 1, "Town corner": 1, "Town on three sides": 1, "Straight road": 1, "Bending road": 1 };
+for (const name of Object.keys(GARDENS)) if (!RAW.some((x) => x[0] === `${name}, with an orchard`)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -135,9 +139,14 @@ export const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 
 /** The river tiles by name; the orchard version of each plain kind that has one. */
 export const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
-export const ORCHARD_OF = Object.fromEntries(Object.entries(ORCHARDS).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
+const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
+export const ORCHARD_OF = variants(ORCHARDS);
+export const GARDEN_OF = variants(GARDENS);
+const turnInto = (counts, of) => { const c = [...counts]; for (const [k, [o, n]] of Object.entries(of)) { const m = Math.min(n, c[k]); c[k] -= m; c[o] += m; } return c; };
 /** A mix's counts with the orchards in: that many of each plain kind turned into its orchard version. */
-export const withOrchards = (counts) => { const c = [...counts]; for (const [k, [o, n]] of Object.entries(ORCHARD_OF)) { const m = Math.min(n, c[k]); c[k] -= m; c[o] += m; } return c; };
+export const withOrchards = (counts) => turnInto(counts, ORCHARD_OF);
+/** A mix's counts with the original's gardens in (rules version 5): one each of eight kinds turned into its orchard version. */
+export const withGardens = (counts) => turnInto(counts, GARDEN_OF);
 /** A mix in an order that keeps every share even along it, so a shorter bag has nearly the same mix. */
 export function evenOrder(counts) {
   const all = counts.reduce((a, b) => a + b, 0), out = [], used = counts.map(() => 0);

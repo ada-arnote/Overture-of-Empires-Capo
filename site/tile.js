@@ -3,7 +3,7 @@
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { KINDS, ROTS } from "../src/games/tile/tiles.js";
-import { HEAD, NONE, SWITCHES, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
+import { HEAD, NONE, SWITCHES, keeps, pointsOf, shape, tile, tilesLeft, worth } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
 import { chance, createMatch, seedState } from "../src/core/index.js";
@@ -19,7 +19,7 @@ const FEATURE = { lane: "road", town: "town", meadow: "field", well: "chapel", o
  *  on a feature (its number), the keeper on one (KEEP + its number) or the keeper called home (BACK). */
 let pick = 0, at = null, rot = 0, put = NONE;
 const KEEP = 100, BACK = 200;
-/** A legal move as that one choice, and back: with the abbey switch on, the moves also say keeper and back. */
+/** A legal move as that one choice, and back: with keepers on (orchards or gardens), the moves also say keeper and back. */
 const code = (m) => (m.back ? BACK : m.keeper ? KEEP + m.put : m.put);
 const decode = (v) => ({ put: v >= BACK ? NONE : v >= KEEP ? v - KEEP : v, keeper: v >= KEEP && v < BACK, back: v >= BACK });
 /** A move that lays the tile with no piece at all (calling the keeper home is a different move to the same place). */
@@ -188,8 +188,8 @@ const TABLE = createTable({
   roundText: (p) => (p.over ? null : `${tilesLeft(p)} ${tilesLeft(p) === 1 ? "tile" : "tiles"} left${p.rule.seasons > 1 ? `, season ${p.season} of ${p.rule.seasons}` : ""}`),
   summary: (T) => { const p = T.match.position; return `${p.laid.length} tiles laid${p.gone.length ? `, ${p.gone.length} set aside` : ""}.`; },
   about: {
-    classic: "Traditional: the tile-laying game as players know it.\nDraw one tile, lay it so every edge matches, and send a steward to one of its roads, towns, fields or chapels. Finished roads and towns score at once and their stewards come home; fields score at the end. Seven stewards each, and the whole box of tiles.\nYou may add a river, laid first, and orchards with a keeper each, under Expansions.\nOur own tiles, mix, scores and names.",
-    custom: "Custom: your own rules.\nChoose how many tiles to choose from, fields, seasons, stewards, the length of the bag, the mix of tiles, gates, how fields and towns score, the head start, the river and orchards, and what an unfinished road or town scores at the end.",
+    classic: "Traditional: the tile-laying game as players know it.\nDraw one tile, lay it so every edge matches, and send a steward to one of its roads, towns, fields or chapels. Finished roads and towns score at once and their stewards come home; fields score at the end. Seven stewards each, and the whole box of tiles.\nYou may add a river, laid first, and a keeper each with the eight orchards of the box, under Expansions.\nOur own tiles, mix, scores and names.",
+    custom: "Custom: your own rules.\nChoose how many tiles to choose from, fields, seasons, stewards, the length of the bag, the mix of tiles, gates, how fields and towns score, the head start, the river, our orchards or the eight of the box with keepers, and what an unfinished road or town scores at the end.",
     ours: "Capo: our own variation.\nThree tiles face up to choose from, no fields, four stewards, and a shorter bag played in three seasons: at each season's end what you hold scores half, every steward comes home, and whoever is furthest behind starts the next.",
   },
   switches: [
@@ -206,11 +206,12 @@ const TABLE = createTable({
     { key: "scoring", label: "Towns and fields", normal: SWITCHES.scoring.normal, values: [["modern", "A town scores 2 a tile"], ["older", "Two-tile town 1 a tile, fields by the town"]] },
     { key: "river", label: "River", normal: SWITCHES.river.normal, values: [[false, "Off"], [true, "On, laid first"]] },
     { key: "abbey", label: "Orchards and keepers", normal: SWITCHES.abbey.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "gardens", label: "Gardens and keepers", normal: SWITCHES.gardens.normal, values: [[false, "Off"], [true, "On, the traditional eight"]] },
   ],
-  // Traditional's two extras, under Expansions on its card: options river and abbey
+  // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
     { key: "river", label: "River", note: "Twelve river tiles are laid first, from its source to a pond, each at the river's open end and never bending the same way twice running. Then the usual game goes on round it." },
-    { key: "abbey", label: "Orchards", note: "Some plain tiles carry an orchard. Each player also has one keeper, sent to a chapel or an orchard instead of a steward, and called home on a later turn to score what it stands in." },
+    { key: "gardens", label: "Keepers", note: "Eight tiles of the box carry an orchard. Each player also has one keeper, sent to a chapel or an orchard instead of a steward, and called home on a later turn, instead of sending a steward, to score what it stands in." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -243,7 +244,7 @@ const TABLE = createTable({
     const k = p.row[pick], mine = all.filter((m) => m.pick === pick), places = [];
     for (const m of mine) if (bare(m) && !places.some((c) => same(c, m.at))) places.push(m.at);
     if (at && !places.some((c) => same(c, at))) at = null;
-    const ab = p.rule.abbey, ways = at ? mine.filter((m) => bare(m) && same(m.at, at)).map((m) => m.rot) : ROTS[k];
+    const ab = keeps(p.rule), ways = at ? mine.filter((m) => bare(m) && same(m.at, at)).map((m) => m.rot) : ROTS[k];
     if (!ways.includes(rot)) rot = ways[0];
     // the pieces on offer here, turned this way: a steward on a feature, the keeper on a well or orchard, or the keeper called home
     const posts = at ? mine.filter((m) => same(m.at, at) && m.rot === rot && !bare(m)) : [];
@@ -316,17 +317,17 @@ const TABLE = createTable({
     `A road is finished when both its ends stop, at a junction, a chapel${r.gates === false ? "" : ", a town's gate"} or by meeting itself. It scores 1 a tile${r.gates === false ? "" : ", or 2 a tile when it runs between two different towns' gates"}.`,
     older ? "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag); a town of only two tiles scores 1 a tile." : "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag).",
     "A chapel scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
-    ...(r.abbey ? ["An orchard, a ring of fruit trees in the field of some plain tiles, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it."] : []),
+    ...(keeps(r) ? [`An orchard, a ring of fruit trees in the field of ${r.gardens && !r.abbey ? "eight tiles of the box" : "some plain tiles"}, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it.`] : []),
     ...(r.river ? ["The river: twelve river tiles are laid first, one at the river's open end each turn, from its source to a pond. A river tile never bends the same way as the last bend. No one stands in the river and it scores nothing; the usual tiles are laid round it afterwards."] : []),
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
-    ...(r.abbey ? ["Each player also has one keeper, shown in a pale ring. Send it, instead of a steward, to a chapel or an orchard on the tile you lay. On a later turn, instead of sending a steward, you may call it home: it scores what the chapel or orchard is worth then (1 for itself and 1 for each tile round it, or 9 when all 8 are laid), for you alone, and can be sent again. Choose the keeper or Call the keeper home in the list beside the stewards."] : []),
+    ...(keeps(r) ? ["Each player also has one keeper, shown in a pale ring. Send it, instead of a steward, to a chapel or an orchard on the tile you lay. On a later turn, instead of sending a steward, you may call it home: it scores what the chapel or orchard is worth then (1 for itself and 1 for each tile round it, or 9 when all 8 are laid), for you alone, and can be sent again. Choose the keeper or Call the keeper home in the list beside the stewards."] : []),
     ...(r.meadows ? [older ? "Fields score only at the end: each finished town pays 4 to whoever has most stewards in all the fields that touch it. A steward in a field stays there all game." : orig ? "Fields score only at the end: 3 for each finished town the field touches, to whoever has most stewards there. Chapels in a field add nothing. A steward in a field stays there all game." : "Fields score only at the end: 2 for each finished town the field touches and 1 for each chapel in it, to whoever has most stewards there. A steward in a field stays there all game."] : []),
     ...(r.head && r.seasons === 1 ? [`Everyone but the last player in turn order starts with ${HEAD} points, because the last player lays the last tile and scores the end knowing it.`] : []),
     ...(r.seasons > 1 ? [`The bag is played in ${r.seasons} seasons, each ending with a full round. At each season's end, everything claimed scores half (rounded down), every steward comes home, and whoever is furthest behind starts the next season.`] : []),
-    `At the end, unfinished roads, towns and chapels${r.abbey ? " and orchards" : ""} with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each banner)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The final scoring is shown one feature at a time, towns first and fields last, with a Skip button. The most points wins; a tie is shared.`,
+    `At the end, unfinished roads, towns and chapels${keeps(r) ? " and orchards" : ""} with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each banner)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The final scoring is shown one feature at a time, towns first and fields last, with a Skip button. The most points wins; a tie is shared.`,
     `Before you lay a tile, the panel says what it would score, for you and for everyone${hints ? ", and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why" : ""}. A tile that fits nowhere is set aside${r.length === "full" ? "" : " and a spare takes its place, so everyone lays as many tiles"}. Tiles left by kind are in the menu.`,
     ...(r.meadows && hints ? ["Show fields tints each field a colour of its own, with a plate giving what it is worth now and who leads it."] : []),
-    ...(classic && !r.river && !r.abbey ? ["Traditional may add a river and orchards: choose them under Expansions before you begin."] : []),
+    ...(classic && !r.river && !keeps(r) ? ["Traditional may add a river and keepers: choose them under Expansions before you begin."] : []),
     `Keys: Tab and arrows choose, R turns the tile, Enter lays it${hints ? ", H suggests a move" : ""}${r.meadows && hints ? ", M shows the fields" : ""}. Drag the board to move it; the wheel, two fingers or plus and minus zoom.`,
   ]; },
   // the end: the final scoring, one feature at a time (display only: the totals above are the game's own)

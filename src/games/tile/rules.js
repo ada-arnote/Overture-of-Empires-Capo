@@ -17,7 +17,10 @@
 // Two options for Traditional and Custom: the river (laid first, from its source to a pond, every tile at its open end,
 // never two bends the same way in a row) and orchards with a keeper (one more piece a seat, only for a well or an
 // orchard, which a player may call home instead of sending a steward, scoring what it stands in then).
-import { KINDS, LENGTHS, MIXES, RIVER, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withOrchards } from "./tiles.js";
+// Version 5 (ruling 200): Traditional's add-ons are the original's own. The keeper comes with the original's gardens (one
+// each of eight kinds of the box, drawn as our orchards); our orchards stay a Custom switch, and Custom may have both.
+// Every add-on is off by default, so default play is as in version 4.
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withGardens, withOrchards } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -37,9 +40,14 @@ export const SWITCHES = {
   scoring: { values: ["modern", "older"], normal: "modern" }, // older: a town of two tiles scores 1 a tile; meadows score by the town
   river: { values: [false, true], normal: false }, // the river: about a dozen tiles laid first
   abbey: { values: [false, true], normal: false }, // orchards on some plain tiles, and a keeper for each seat
+  gardens: { values: [false, true], normal: false }, // the original's eight garden tiles, and a keeper for each seat (version 5)
 };
+/** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
+const ADDONS = ["river", "abbey", "gardens"];
+/** Is there a keeper for each seat: with the gardens or with our orchards. */
+export const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "abbey"], ours: [] };
+const OPEN = { classic: ["river", "gardens"], ours: [] };
 const SETS = {
   classic: { choice: 1, meadows: true, seasons: 1, stewards: 7, length: "full", rest: "tile", mix: "original", gates: false, fields: "original", head: false, scoring: "modern" },
   ours: { choice: 3, meadows: false, seasons: 3, stewards: 4, length: "short", rest: "half", mix: "ours", gates: true, fields: "ours", head: true, scoring: "modern" },
@@ -240,11 +248,14 @@ export const tilesLeft = (p) => p.bag.length + p.row.length;
 export const pointsOf = (p, s) => p.score[s];
 
 export const tile = {
-  id: "tile", version: "4",
+  id: "tile", version: "5",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5], normal: 2 }, ...SWITCHES },
   setup(o, dice) {
-    const rule = SETS[o.style] ? { ...SETS[o.style], river: false, abbey: false, ...Object.fromEntries(OPEN[o.style].map((k) => [k, o[k] ?? SWITCHES[k].normal])) } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
-    const M = MIXES[rule.mix], counts = rule.abbey ? withOrchards(M.counts) : M.counts, order = rule.abbey ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    const rule = SETS[o.style] ? { ...SETS[o.style], ...Object.fromEntries(ADDONS.map((k) => [k, false])), ...Object.fromEntries(OPEN[o.style].map((k) => [k, o[k] ?? SWITCHES[k].normal])) } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k] ?? SWITCHES[k].normal]));
+    const M = MIXES[rule.mix], planted = rule.gardens || rule.abbey;
+    // the gardens first, as the box has them; our orchards then turn what plain tiles are left
+    const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), M.counts) : M.counts;
+    const order = planted ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
     // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first
     const flow = rule.river ? RIVER_KINDS.slice(1, -1).flatMap(([k, n]) => Array(n).fill(k)) : [], extra = rule.river ? flow.length + 1 : 0;
     // a bag of whole rounds stays whole rounds with the river in: a few fewer of the usual tiles
@@ -254,7 +265,7 @@ export const tile = {
     const bag = [...dice.shuffle(box), ...(rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [])], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
     const start = rule.river ? RIVER_KINDS[0][0] : M.start;
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, start, 0]], men: [],
-      ...(rule.river ? { river: extra, mouth: [0, 1, 0], bend: 0 } : {}), ...(rule.abbey ? { keeper: Array(o.seats).fill(true) } : {}),
+      ...(rule.river ? { river: extra, mouth: [0, 1, 0], bend: 0 } : {}), ...(keeps(rule) ? { keeper: Array(o.seats).fill(true) } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
@@ -262,7 +273,7 @@ export const tile = {
   turn: (p) => (p.over ? null : p.seat),
   /** Lay one of the row's tiles (pick), at a cell, turned rot times, with a steward on one of its features (put) or none (-1). */
   moves(p) {
-    const R = regions(p), out = [], room = p.home[p.seat] > 0, ab = p.rule.abbey, kin = ab && p.keeper[p.seat];
+    const R = regions(p), out = [], room = p.home[p.seat] > 0, ab = keeps(p.rule), kin = ab && p.keeper[p.seat];
     const mv = ab ? (pick, at, rot, put, keeper = false, back = false) => ({ pick, at, rot, put, keeper, back }) : (pick, at, rot, put) => ({ pick, at, rot, put });
     p.row.forEach((k, pick) => {
       if (p.row.indexOf(k) !== pick) return; // the same kind twice in the row is one choice
@@ -277,7 +288,7 @@ export const tile = {
   },
   /** The quick test of one move, the same answer as finding it in the list. */
   allows(p, m) {
-    const ab = p.rule.abbey;
+    const ab = keeps(p.rule);
     if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== (ab ? "at,back,keeper,pick,put,rot" : "at,pick,put,rot")) return false;
     const { pick, at, rot, put } = m, k = p.row[pick];
     if (!Number.isInteger(pick) || k === undefined || p.row.indexOf(k) !== pick || !ROTS[k].includes(rot)) return false;

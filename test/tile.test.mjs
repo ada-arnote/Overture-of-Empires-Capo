@@ -424,11 +424,12 @@ test("the river: laid first from its source, every tile at its open end, never t
   assert.equal(createMatch(tile, { seed: "r", options: { style: "ours", seats: 2, river: true } }).position.rule.river, false, "Capo has no river");
 });
 
-test("orchards and keepers: a keeper only for a chapel or orchard, called home to score it, one each", () => {
-  const p0 = createMatch(tile, { seed: "k", options: { style: "classic", seats: 2, abbey: true } }).position;
+test("orchards and keepers (Custom since version 5): a keeper only for a chapel or orchard, called home to score it, one each", () => {
+  for (const style of ["custom", "classic"]) assert.equal(createMatch(tile, { seed: "k", options: { style, seats: 2, abbey: true } }).position.rule.abbey, style === "custom", "our orchards are Custom's alone");
+  const p0 = createMatch(tile, { seed: "k", options: { style: "custom", seats: 2, abbey: true } }).position;
   assert.ok(p0.bag.some((k) => KINDS[k].feats.some((F) => F.kind === "orchard")));
   assert.deepEqual(p0.keeper, [true, true]);
-  const m = botGame(tile, choose, { seed: "keepers", options: { style: "classic", seats: 3, abbey: true }, tiers: TIERS.slice(1), each(match) {
+  const m = botGame(tile, choose, { seed: "keepers", options: { style: "custom", seats: 3, abbey: true }, tiers: TIERS.slice(1), each(match) {
     const p = match.position;
     for (let s = 0; s < p.seats; s++) {
       const out = p.men.filter((x) => x[2] === s && x[3]).length;
@@ -441,6 +442,25 @@ test("orchards and keepers: a keeper only for a chapel or orchard, called home t
   assert.ok(m.list.some((x) => x.keeper) && m.list.some((x) => x.back), "the bots send keepers and call them home");
   for (const mv of tile.moves(p0)) assert.deepEqual(Object.keys(mv).sort(), ["at", "back", "keeper", "pick", "put", "rot"]);
   assert.ok(!tile.allows(p0, { ...tile.moves(p0)[0], back: true }), "no keeper out to call home");
+  replays(m, [tile]);
+});
+
+test("the gardens (version 5): Traditional's keeper add-on, the box's own eight garden tiles, one each of eight kinds", async () => {
+  const { GARDEN_OF, MIXES } = await import("../src/games/tile/tiles.js");
+  const names = Object.keys(GARDEN_OF).map((k) => KINDS[k].name).sort();
+  assert.deepEqual(names, ["Bending road", "Straight road", "Town corner", "Town corner with a banner", "Town edge", "Town on three sides", "Two town edges, at a corner", "Two town edges, facing"]);
+  const p0 = createMatch(tile, { seed: "g", options: { style: "classic", seats: 2, gardens: true } }).position;
+  const all = [...p0.bag, ...p0.row, p0.laid[0][2]], count = (k) => all.filter((x) => x === +k).length;
+  assert.equal(all.length, 72, "still the whole box");
+  for (const [k, [o, n]] of Object.entries(GARDEN_OF)) { assert.equal(count(o), n, KINDS[o].name); assert.equal(count(k) + count(o), MIXES.original.counts[k], KINDS[k].name); }
+  assert.deepEqual(p0.keeper, [true, true]);
+  assert.equal(p0.rule.abbey, false);
+  const m = botGame(tile, choose, { seed: "gardens", options: { style: "classic", seats: 4, gardens: true, river: true }, tiers: TIERS.slice(1), each(match) {
+    for (const [t, f, , kp] of match.position.men) { const kind = KINDS[match.position.laid[t][2]].feats[f].kind; assert.ok(kp ? kind === "well" || kind === "orchard" : kind !== "orchard" && kind !== "river"); }
+  } });
+  ended(m, 4);
+  assert.ok(m.list.some((x) => x.keeper), "the bots send keepers");
+  assert.equal(createMatch(tile, { seed: "g", options: { style: "ours", seats: 2, gardens: true } }).position.keeper, undefined, "Capo has none");
   replays(m, [tile]);
 });
 
