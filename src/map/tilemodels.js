@@ -134,6 +134,7 @@ function tileModel(K, k) {
   });
   if (K.hill) move(o, lathe([], [[0.17, 0], [0.11, 0.09], [0.05, 0.16], [0.03, 0.15], [0, 0.15]], 10, c("dark")), 0.27, -0.29, TOP); // a smoking hill
   if (K.ring) move(o, lathe([], [[0.085, 0], [0.085, 0.03], [0.05, 0.03], [0.05, 0.004], [0, 0.004]], 12, c("stone")), 0.3, 0.3, TOP); // a stone ring
+  if (K.tower) { const [fx, fy] = towerAt(K); box(o, fx - 0.58, fy - 0.58, TOP, fx - 0.42, fy - 0.42, TOP + 0.01, c("stone")); } // a tower footing: a square of stone
   if (K.wyrm) box(o, -0.36, 0.28, TOP, -0.22, 0.32, TOP + 0.012, c("roof")); // a wyrm's mark: a red bar in the field
   if (K.lady !== undefined) { const [lx, ly] = at(anchor(K, K.lady)); move(o, lathe([], [[0.04, 0], [0.04, 0.05], [0.025, 0.035], [0, 0.04]], 6, c("light")), lx - 0.1, ly + 0.08, TOP + 0.05); } // the lady's crown
   if (well) {
@@ -196,6 +197,13 @@ function wyrm() {
   box(o, 0.12, -0.02, 0.02, 0.24, 0.02, 0.05, c("roof"));
   return o;
 }
+/** A tower piece: a course of stone, 0.05 high. */
+function stone() {
+  const o = [];
+  box(o, -0.075, -0.075, 0, 0.075, 0.075, 0.046, c("stone"));
+  box(o, -0.065, -0.065, 0.046, 0.065, 0.065, 0.05, c("dark"));
+  return o;
+}
 /** The sprite: a small bright drop on a thin stem. About 0.2 high. */
 function sprite() {
   return lathe([], [[0.006, 0], [0.006, 0.12], [0.035, 0.15], [0.03, 0.19], [0, 0.21]], 8, c("light"));
@@ -221,6 +229,7 @@ export function tileModels(kinds) {
   out.hog = bake(hog());
   out.wyrm = bake(wyrm());
   out.sprite = bake(sprite());
+  out.stone = bake(stone());
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));
@@ -239,6 +248,14 @@ export function shapesOf(K) {
     lanes: K.feats.filter((F) => F.kind === "lane" || F.kind === "river").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
     towns: K.feats.filter((F) => F.kind === "town").map((F) => townOutline(F.edges)),
   };
+}
+/** Where a tile's tower footing lies, on a tile of side 1 not turned: the middle, or a corner of the field by a chapel. */
+export const towerAt = (K) => (K.feats.some((F) => F.kind === "well") ? [0.78, 0.78] : [0.5, 0.5]);
+/** Where a tower stands, from the tile's middle, on a tile of side 1 turned r times. */
+export function towerSpot(K, r) {
+  let [x, y] = towerAt(K);
+  for (let i = 0; i < r; i++) [x, y] = [1 - y, x];
+  return [x - 0.5, y - 0.5];
 }
 /** Where a feature's piece stands, from the tile's middle, on a tile of side 1 turned r times. */
 export function spotOf(K, f, r) {

@@ -627,3 +627,57 @@ test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", 
   assert.equal(MIXES.original.size, 72);
   assert.equal(KINDS[MIXES.original.start].name, "Town edge and road");
 });
+
+test("towers (version 5): 18 tiles, tower pieces, a capture in reach, prisoners, ransom, a swap and a steward on top", async () => {
+  const { TOWER_KINDS } = await import("../src/games/tile/tiles.js");
+  const { STONES, RANSOM, reach } = await import("../src/games/tile/rules.js");
+  assert.equal(TOWER_KINDS.reduce((n, [k, c]) => (assert.ok(KINDS[k].tower), n + c), 0), 18);
+  assert.equal(TOWER_KINDS.length, 15);
+  const p0 = createMatch(tile, { seed: "tw", options: { style: "classic", seats: 3, tower: true } }).position;
+  assert.equal(p0.bag.length + p0.row.length, 72 + 18 - 1);
+  assert.deepEqual([p0.stones, p0.jail, p0.tops, p0.tall], [[9, 9, 9], [[], [], []], [], {}]);
+  assert.deepEqual([2, 3, 4, 5].map((n) => STONES[n]), [10, 9, 7, 6]);
+  // by hand: a tower footing south of the start tile, a rival's steward on the start tile's road
+  const field = K("A tower in a field"), road = K("Straight road"), q = structuredClone(p0), s = q.seat, o = (s + 1) % 3;
+  const lane = KINDS[q.laid[0][2]].feats.findIndex((F) => F.kind === "lane");
+  q.laid = [q.laid[0], [0, 1, field, 0]];
+  q.row = [road];
+  q.men = [[0, lane, o]];
+  q.home[o]--;
+  const ups = tile.moves(q).filter((m) => m.tower >= 0);
+  assert.ok(ups.length && ups.every((m) => m.tower === 1 && m.put === NONE), "a tower piece goes on the one footing, instead of a steward");
+  assert.ok(!tile.moves(q).some((m) => m.top >= 0), "a footing with no tower piece yet cannot be topped");
+  let r = tile.apply(q, ups.find((m) => m.at[0] === 1 && m.at[1] === 0));
+  assert.deepEqual([r.position.tall[1], r.position.stones[s], r.position.seat], [1, 8, s]);
+  assert.deepEqual(reach(r.position, 1).sort(), [0, 1], "a tower 1 tall reaches the tiles next to it, the new one not");
+  assert.deepEqual(tile.moves(r.position), [{ capture: null }, { capture: [0, lane] }]);
+  r = tile.apply(r.position, { capture: [0, lane] });
+  assert.deepEqual([r.position.men, r.position.jail[s], r.position.home[o], r.position.grab, r.position.seat], [[], [[o, 0]], q.home[o], null, (s + 1) % 3]);
+  // the owner buys it back, once a turn, if it has the points
+  const q2 = structuredClone(r.position);
+  assert.ok(!tile.moves(q2).some((m) => m.ransom !== undefined), "no ransom without 3 points");
+  q2.score[o] = 5;
+  const buy = tile.moves(q2).filter((m) => m.ransom !== undefined);
+  assert.deepEqual(buy, [{ ransom: s, piece: 0 }]);
+  r = tile.apply(q2, buy[0]);
+  assert.deepEqual([r.position.score[o], r.position.score[s], r.position.home[o], r.position.jail[s], r.position.seat, r.position.paid], [5 - RANSOM, RANSOM, q.home[o] + 1, [], o, true]);
+  assert.ok(!tile.moves(r.position).some((m) => m.ransom !== undefined), "and only once a turn");
+  // two seats that each hold one of the other's give them back at once
+  const q3 = structuredClone(q);
+  q3.jail[o] = [[s, 0]];
+  q3.home[s]--;
+  r = tile.apply(q3, ups.find((m) => m.at[0] === 1 && m.at[1] === 0));
+  r = tile.apply(r.position, { capture: [0, lane] });
+  assert.ok(r.events.some((e) => e.kind === "swap"));
+  assert.deepEqual([r.position.jail[s], r.position.jail[o], r.position.home[s], r.position.home[o]], [[], [], q.home[s], q.home[o] + 1]);
+  // a steward on top: the tower is finished, and its steward stays there through a season's tally
+  const q4 = structuredClone(q);
+  q4.tall = { 1: 2 };
+  q4.men = [];
+  q4.home[o]++;
+  const tops = tile.moves(q4).filter((m) => m.top >= 0);
+  assert.ok(tops.length && tops.every((m) => m.top === 1));
+  r = tile.apply(q4, tops[0]);
+  assert.deepEqual([r.position.tops, r.position.home[s]], [[[1, s, 0]], q4.home[s] - 1]);
+  assert.ok(!tile.moves({ ...r.position, seat: s }).some((m) => m.tower === 1), "a topped tower grows no more");
+});

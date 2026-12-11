@@ -52,7 +52,7 @@ register(`data:text/javascript,${encodeURIComponent(`export async function resol
   return next(spec, ctx);
 }`)}`);
 
-const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm"];
+const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower"];
 const RUNS = [...ADDONS.map((a) => [a, { [a]: true }]), ["all the original's", Object.fromEntries(ADDONS.filter((a) => a !== "abbey").map((a) => [a, true]))]];
 
 test("tile page: the move panel draws at every position with each add-on on, and with all of them", async () => {

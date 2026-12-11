@@ -6,7 +6,7 @@
 // feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
 // explain() says in one sentence why a move was played.
 import { KINDS, edgeOf } from "./tiles.js";
-import { NONE, fits, regions, tile, tileAt, worth } from "./rules.js";
+import { NONE, RANSOM, fits, regions, tile, tileAt, worth } from "./rules.js";
 import { leftOf, openCells, touching } from "./hints.js";
 
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -69,6 +69,14 @@ function value(p, now, then, after, s, tier) {
   return Math.round(gain(s) * 10 - (tier === "easy" ? 0 : rival * (tier === "hard" ? 7 : 6)));
 }
 
+/** Towers: what pieces held and tower pieces spent are worth to seat s, in the units of value(). A prisoner may be
+ *  ransomed for 3 and keeps a rival a piece short; a piece of its own held costs it as much; a tower piece is spent for good. */
+function held(p, after, s) {
+  if (!p.tall) return 0;
+  const mine = (q) => q.jail[s].length, lost = (q) => q.jail.reduce((a, j, o) => a + (o === s ? 0 : j.filter(([x]) => x === s).length), 0);
+  return (mine(after) - mine(p)) * 150 - (lost(after) - lost(p)) * 250 - (p.stones[s] - after.stones[s]) * 40 - (after.tops.length > p.tops.length && after.tops.at(-1)[1] === s ? 250 : 0);
+}
+
 export function* thinking(p, dice, tier = "normal") {
   if (tier === "gentle") tier = "easy";
   const s = p.seat, hard = tier === "hard";
@@ -85,11 +93,28 @@ export function* thinking(p, dice, tier = "normal") {
     const R0 = regions(p), seen = new Set();
     all = all.filter((m) => { if (!(m.far >= 0)) return true; const key = `${m.pick},${m.at},${m.rot},${m.elder},${m.keeper},${R0.find(m.far * 8 + m.put)}`; if (seen.has(key)) return false; seen.add(key); return true; });
   }
+  // towers: buy a piece back only when short of stewards; weigh tower pieces and tops only at the best bare placement
+  // (or on the new tile's own footing), after the rest
+  let later = [];
+  if (p.tall && !p.grab) {
+    const pay = all.filter((m) => m.ransom !== undefined);
+    if (pay.length && p.home[s] <= 1) return pay.find((m) => m.piece === 1) ?? pay[0];
+    all = all.filter((m) => m.ransom === undefined);
+    later = all.filter((m) => m.tower >= 0 || m.top >= 0);
+    all = all.filter((m) => !(m.tower >= 0 || m.top >= 0));
+  }
   const memo = new Map(), hope = hard ? (q) => hopesHard(q, memo) : hopes, now = hope(p);
-  let best = null, top = -Infinity, n = 0;
-  for (const m of all) {
+  /** The worth of where a move leads; a tower raised in reach of someone is worth its best capture. */
+  const judge = (after) => {
+    if (after.grab && after.seat === s) return Math.max(...tile.moves(after).map((c) => judge(tile.apply(after, c).position)));
+    return value(p, now, hope(after), after, s, tier) + held(p, after, s);
+  };
+  let best = null, top = -Infinity, n = 0, bare = null, low = -Infinity;
+  const place = (m) => `${m.pick},${m.at},${m.rot}`;
+  for (let pass = 0; pass < 2; pass++) for (const m of pass ? later.filter((x) => bare && (place(x) === place(bare) || x.tower === p.laid.length)) : all) {
     const after = tile.apply(p, m).position;
-    let v = value(p, now, hope(after), after, s, tier);
+    let v = judge(after);
+    if (!pass && m.put === NONE && !m.sprite && !m.oust && !m.back && v > low) { low = v; bare = m; }
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
     if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
     if (m.put !== undefined && m.put !== NONE) {
@@ -119,7 +144,9 @@ export function explain(p, m, names, you = false) {
   const text = reason(p, m, names);
   return you ? text.replace(/^It /, "This ").replace(/\bits\b/g, "your") : text;
 }
+const PIECE = ["steward", "elder", "keeper"];
 function reason(p, m, names) {
+  if (m.ransom !== undefined) return `It pays ${names[m.ransom]} ${A(RANSOM, "point")} to have its ${PIECE[m.piece]} back.`;
   const s = p.seat, { position: q, events } = tile.apply(p, m), mine = events.filter((e) => e.kind === "score" && e.seats.includes(s) && e.when === "now");
   const others = events.filter((e) => e.kind === "score" && e.when === "now" && !e.seats.includes(s));
   const t = q.laid.length - 1, R = regions(q), before = regions(p);
@@ -127,6 +154,13 @@ function reason(p, m, names) {
     const ev = events.find((e) => e.kind === "step"), lost = ev.eaten.filter(([o]) => o !== s).length, own = ev.eaten.length - lost;
     return lost ? `It sends ${A(lost, "piece")} of the others home${own ? `, and ${own} of its own` : ""}.` : own ? `Every way costs it something; this way only ${A(own, "piece")}.` : "It eats nothing, and keeps the wyrm off its own pieces.";
   }
+  if (m.capture !== undefined) {
+    const ev = events.find((e) => e.kind === "capture");
+    if (!ev) return "The tower takes no one: everyone in reach is better left where they are.";
+    return ev.of === s ? `The tower takes back its own ${PIECE[ev.piece]}, to use again.` : `The tower takes ${names[ev.of]}'s ${PIECE[ev.piece]}${ev.top ? " off the top of a tower" : ""}, to hold until it is bought back or swapped.`;
+  }
+  if (m.tower >= 0) return `It raises a tower to ${events.find((e) => e.kind === "tower").h}${q.grab ? ", in reach of a piece to take" : ""}.`;
+  if (m.top >= 0) return "It finishes a tower with a steward on top, so no one can raise it again.";
   if (m.oust) return `The lady sends ${names[p.men.find(([t, f]) => t === m.oust[0] && f === m.oust[1])[2]]}'s steward home.`;
   if (m.sprite && !mine.length) return "It moves the sprite to its own steward: 1 a turn, 3 more when that feature scores, and safe from the wyrm.";
   if (mine.length) {

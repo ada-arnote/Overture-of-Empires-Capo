@@ -7,7 +7,7 @@ import { Camera } from "../src/map/camera.js";
 import { boardsHushed, whenAwake } from "../src/map/hush.js";
 import { Meshes } from "../src/map/mesh.js";
 import { STYLES, STYLE_KEY, groundOf, wear } from "../src/map/style.js";
-import { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } from "../src/map/tilemodels.js";
+import { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels, towerSpot } from "../src/map/tilemodels.js";
 import { KINDS } from "../src/games/tile/tiles.js";
 import { TINTS, cellOf, plate, squareBoard, wedges } from "./squareboard.js";
 // p76: the desktop board pass: the camera frames the countryside, a see-through tile under the pointer, the shared rings
@@ -90,6 +90,12 @@ function tabletop(T, stage, o) {
     }
     const P0 = o.state();
     if (P0.wyrm !== null && P0.wyrm !== undefined && laid[P0.wyrm]) out.push({ m: "wyrm", x: (laid[P0.wyrm][0] + 0.5) * U, y: (laid[P0.wyrm][1] + 0.5) * U, z: TOP * U, s: U * 1.2 });
+    if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, a course of stone a piece, and the steward on top of any that is finished
+      if (!laid[o2]) continue;
+      const [x, y, k, r] = laid[o2], [sx, sy] = towerSpot(KINDS[k], r), top = P0.tops.find(([t2]) => t2 === +o2);
+      for (let i = 0; i < h; i++) out.push({ m: "stone", x: (x + 0.5 + sx) * U, y: (y + 0.5 + sy) * U, z: (TOP + 0.01 + i * 0.05) * U, s: U });
+      if (top) out.push({ m: "steward", x: (x + 0.5 + sx) * U, y: (y + 0.5 + sy) * U, z: (TOP + 0.01 + h * 0.05) * U, s: top[2] ? U * 1.4 : U, rgb: T.RGB[top[1]] });
+    }
     if (P0.sprite && P0.sprite[1] >= 0) { const [tt, f] = P0.sprite, [x, y, k, r] = laid[tt], [sx, sy] = spotOf(KINDS[k], f, r); out.push({ m: "sprite", x: (x + 0.5 + sx - 0.12) * U, y: (y + 0.5 + sy - 0.1) * U, z: TOP * U, s: U }); }
     for (const [x, y] of places) out.push({ m: "frame", x: (x + 0.5) * U, y: (y + 0.5) * U, z: 0.2, s: U });
     if (last && t >= 1) out.push({ m: "mark", x: (last[0] + 0.5) * U, y: (last[1] + 0.5) * U, z: TOP * U + 0.6, s: U * 1.02 });

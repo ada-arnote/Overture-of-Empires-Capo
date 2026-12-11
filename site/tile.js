@@ -3,7 +3,7 @@
 // send a steward if you like, see what it would score, then lay it. Nothing is played until it is laid.
 // Reached only at play/tile.html for now: it is not on the front page or in the list of games.
 import { KINDS, ROTS, WARES } from "../src/games/tile/tiles.js";
-import { GOODS, HEAD, NONE, SWITCHES, elders, keeps, pointsOf, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
+import { GOODS, HEAD, NONE, RANSOM, STONES, SWITCHES, elders, keeps, pointsOf, shape, tile, tilesLeft, traders, worth, wyrms } from "../src/games/tile/rules.js";
 import { choose, explain, thinking } from "../src/games/tile/bot.js";
 import { meadows, traps } from "../src/games/tile/hints.js";
 import { chance, createMatch, seedState } from "../src/core/index.js";
@@ -25,11 +25,12 @@ const KEEP = 100, BACK = 200, ELDER = 300, MASON = 400, HOG = 500;
 const code = (m) => (m.hog ? HOG + m.put : m.mason ? MASON + m.put : m.elder ? ELDER + m.put : m.back ? BACK : m.keeper ? KEEP + m.put : m.put);
 const decode = (v) => ({ put: v >= HOG ? v - HOG : v >= MASON ? v - MASON : v >= ELDER ? v - ELDER : v >= BACK ? NONE : v >= KEEP ? v - KEEP : v, keeper: v >= KEEP && v < BACK, back: v === BACK, elder: v >= ELDER && v < MASON, mason: v >= MASON && v < HOG, hog: v >= HOG });
 /** A move that lays the tile with no piece at all (calling the keeper home is a different move to the same place). */
-const bare = (m) => m.put === NONE && !m.back && !m.sprite && !m.oust;
+const bare = (m) => m.put === NONE && !m.back && !m.sprite && !m.oust && !(m.tower >= 0) && !(m.top >= 0);
 /** With the lady and the wyrm, a placement may also move the sprite, send a steward home or go through a stone ring:
  *  those choices are listed by their place in the list (WYRM and up), since no feature number says them. */
 const WYRM = 1000, DIRS = ["north", "east", "south", "west"], DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const odd = (m) => !!(m.sprite || m.oust || m.far >= 0);
+const odd = (m) => !!(m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0);
+const PIECE = ["steward", "elder", "keeper"];
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 /** Hints off (Traditional only): no Suggest, no trap warning, no meadow plates. Kept in this browser. */
 const HINTS_KEY = "capo-tile-hints";
@@ -65,6 +66,8 @@ function featureNote(p, x, y, k, r, f) {
 
 /** One of the lady-and-wyrm choices, in the pieces list. */
 function oddChoice(p, m, i) {
+  if (m.tower >= 0) return m.tower === p.laid.length ? { value: WYRM + i, label: "Tower piece on this tile's footing", note: "a tower 1 tall" } : { value: WYRM + i, label: `Tower piece on the tower at ${placeName(p.laid[m.tower])}`, note: `then ${(p.tall[m.tower] || 0) + 1} tall` };
+  if (m.top >= 0) return { value: WYRM + i, label: `${m.elder ? "Elder" : "Steward"} on top of the tower at ${placeName(p.laid[m.top])}`, note: `finishes it at ${p.tall[m.top]} tall` };
   const t = m.sprite ? m.sprite[0] : m.oust ? m.oust[0] : m.far, [x, y, k] = p.laid[t], f = m.sprite ? m.sprite[1] : m.oust ? m.oust[1] : m.put;
   const F = FEATURE[KINDS[k].feats[f].kind], piece = m.elder ? "Elder" : m.keeper ? "Keeper" : "Steward";
   if (m.sprite) return { value: WYRM + i, label: `Move the sprite to your steward on the ${F} at ${placeName([x, y])}`, note: "instead of placing" };
@@ -96,9 +99,39 @@ function huntPanel(T, all) {
   $("do").onclick = () => { if (put !== NONE && T.ready()) T.play({ step: put }); };
   T.board.light(ds.map(to), { ghost: null, hand: null });
 }
+/** A tower just raised: the seat that raised it takes one piece in its reach, or none. */
+function grabPanel(T, all) {
+  const p = T.match.position, s = p.grab.by, tw = p.laid[p.grab.tw], h = p.tall[p.grab.tw];
+  if (!(put >= 0 && put < all.length)) put = NONE;
+  $("status").textContent = skinned(`${T.solo() ? "Your turn" : `${NAMES[s]}'s turn`}: the tower at ${placeName(tw)} is ${h} tall. Take a piece in its reach?`);
+  const dl = el("dl");
+  for (const [a, b] of [["Tower", `${h} tall, reaching ${h} ${h === 1 ? "tile" : "tiles"} each way`], ["Prisoners", String(p.jail[s].length)], ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
+  $("info").replaceChildren(dl);
+  $("tiles").hidden = true;
+  radio($("wheres"), [], null, () => {});
+  $("wheres").hidden = $("where-cap").hidden = true;
+  $("men-cap").textContent = skinned("The tower takes");
+  $("men").hidden = $("men-cap").hidden = false;
+  radio($("men"), all.map((m, i) => {
+    if (!m.capture) return { value: i, label: "No one", note: "leave them all" };
+    const [t, f] = m.capture, top = f < 0 && p.tops.find(([x]) => x === t), man = f >= 0 && p.men.find(([mt, mf]) => mt === t && mf === f);
+    const o = top ? top[1] : man[2], piece = PIECE[top ? (top[2] ? 1 : 0) : man[4] ? 1 : man[3] ? 2 : 0], where = top ? "on top of the tower" : `on the ${FEATURE[KINDS[p.laid[t][2]].feats[f].kind]}`;
+    return { value: i, label: `${o === s ? "Your own" : `${NAMES[o]}'s`} ${piece} ${where} at ${placeName(p.laid[t])}`, note: o === s ? "back to you" : "held prisoner" };
+  }), put, (v) => { put = v; T.refresh(); });
+  $("preview").replaceChildren();
+  $("trap").hidden = true;
+  $("hint").hidden = !hinter(T);
+  $("hint").onclick = () => hint(T);
+  $("spin").disabled = true;
+  $("do").disabled = put === NONE;
+  $("do").textContent = skinned(put === NONE ? "Choose" : all[put].capture ? "Take it" : "Take no one");
+  $("do").onclick = () => { if (put !== NONE && T.ready()) T.play(all[put]); };
+  T.board.light(all.filter((m) => m.capture).map((m) => p.laid[m.capture[0]].slice(0, 2)), { ghost: null, hand: null });
+}
 function tap(T, x, y) {
   if (!T.ready()) return;
   const p0 = T.match.position;
+  if (p0.grab) { const i = legal(T).findIndex((m) => m.capture && same(p0.laid[m.capture[0]], [x, y])); if (i >= 0) { put = i; T.refresh(); } return; }
   if (p0.hunt) { const [wx, wy] = p0.laid[p0.wyrm], d = DXY.findIndex(([dx, dy]) => wx + dx === x && wy + dy === y); if (legal(T).some((m) => m.step === d)) { put = d; T.refresh(); } return; }
   const mine = legal(T).filter((m) => m.pick === pick && bare(m) && same(m.at, [x, y]));
   if (!mine.length) { if (!T.match.position.laid.some((t) => t[0] === x && t[1] === y)) toast(`${kindName(T.match.position.row[pick])} does not fit there.`); return; }
@@ -112,7 +145,7 @@ function spin(T) {
   put = NONE;
   T.refresh();
 }
-const STATS = (p, s) => [["Stewards", p.home[s]], ...(p.aside && p.sprite && p.sprite[1] >= 0 && p.men.some(([t, f, o]) => o === s && t === p.sprite[0] && f === p.sprite[1]) ? [["Sprite", "by yours"]] : []), ...(p.keeper ? [["Keeper", p.keeper[s] ? "home" : "out"]] : []), ...(p.elder ? [["Elder", p.elder[s] ? "home" : "out"]] : []), ...(p.mason ? [["Mason", p.mason[s] ? "home" : "out"], ["Hog", p.hog[s] ? "home" : "out"], ["Goods", waresSaid(p.goods[s]) || "none"]] : [])];
+const STATS = (p, s) => [["Stewards", p.home[s]], ...(p.aside && p.sprite && p.sprite[1] >= 0 && p.men.some(([t, f, o]) => o === s && t === p.sprite[0] && f === p.sprite[1]) ? [["Sprite", "by yours"]] : []), ...(p.keeper ? [["Keeper", p.keeper[s] ? "home" : "out"]] : []), ...(p.elder ? [["Elder", p.elder[s] ? "home" : "out"]] : []), ...(p.mason ? [["Mason", p.mason[s] ? "home" : "out"], ["Hog", p.hog[s] ? "home" : "out"], ["Goods", waresSaid(p.goods[s]) || "none"]] : []), ...(p.tall ? [["Tower pieces", p.stones[s]], ["Prisoners", p.jail[s].length]] : [])];
 
 /** The meadows overlay: off until asked for, and only in a game with meadows. Worked out once a position. */
 let tint = false, tinted = null;
@@ -255,6 +288,7 @@ const TABLE = createTable({
     { key: "taverns", label: "Taverns and great halls", normal: SWITCHES.taverns.normal, values: [[false, "Off"], [true, "On, with an elder each"]] },
     { key: "traders", label: "Traders and masons", normal: SWITCHES.traders.normal, values: [[false, "Off"], [true, "On, with a mason and a hog each"]] },
     { key: "wyrm", label: "The lady and the wyrm", normal: SWITCHES.wyrm.normal, values: [[false, "Off"], [true, "On, with the wyrm and the sprite"]] },
+    { key: "tower", label: "Towers and prisoners", normal: SWITCHES.tower.normal, values: [[false, "Off"], [true, "On, with tower pieces each"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
@@ -264,6 +298,7 @@ const TABLE = createTable({
     { key: "taverns", label: "Taverns and great halls", note: "Eighteen more tiles. A road with a tavern by its pond scores 2 a tile when finished and nothing if not; a town with a great hall scores 3 a tile and 3 a banner when finished and nothing if not. Each player also has an elder, a big steward that counts as two." },
     { key: "wyrm", label: "The lady and the wyrm", note: "Thirty more tiles. The wyrm waits until the first smoking hill is laid, then lands there; a tile with the wyrm's mark sends it six tiles across the countryside, a step each in turn, and every piece on a tile it enters goes home. A lady in a town lets you send one steward home from that town instead of placing. A stone ring lets you send your steward to any feature nobody holds, anywhere. And the sprite, moved to one of your stewards instead of placing, guards it from the wyrm and pays 1 each turn and 3 when its feature scores." },
     { key: "traders", label: "Traders and masons", note: "Twenty-four more tiles, most with goods in a town: wine, wheat or wool. Whoever lays the tile that finishes a town takes its goods; at the end the most of each good scores 10. Each player also has a mason, which joins one of their roads or towns and brings a second tile whenever that road or town grows, and a hog, which joins one of their fields and adds 1 a finished town if they score it." },
+    { key: "tower", label: "Towers and prisoners", note: "Eighteen more tiles, each with a tower footing, and tower pieces for each player. Instead of placing a steward, raise any tower by one, then take one steward in its reach, as many tiles each way as it is tall: yours comes back, another's you hold until they pay you 3 for it or you swap. Or finish a tower with a steward on top." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -278,7 +313,7 @@ const TABLE = createTable({
     if (e.kind === "lay") {
       const why = said && said.seat === e.seat && said.turns === p.turns - 1 ? ` ${said.text}` : "";
       if (why) said = null;
-      return `${NAMES[e.seat]} lays ${kindName(e.tile).toLowerCase()} at ${placeName(e.at)}${e.put >= 0 ? `${e.mason ? `, with the mason on the ${FEATURE[e.what]}` : e.hog ? `, with the hog in the ${FEATURE[e.what]}` : e.elder ? `, with the elder on the ${FEATURE[e.what]}` : e.keeper ? `, with the keeper on the ${FEATURE[e.what]}` : `, with a steward on the ${FEATURE[e.what]}`}` : ""}${e.far ? ` through the stone ring, at ${placeName(e.far)}` : ""}${e.back ? `${e.put >= 0 ? " and" : ","} calling the keeper home` : ""}.${why}`;
+      return `${NAMES[e.seat]} lays ${kindName(e.tile).toLowerCase()} at ${placeName(e.at)}${e.put >= 0 ? `${e.mason ? `, with the mason on the ${FEATURE[e.what]}` : e.hog ? `, with the hog in the ${FEATURE[e.what]}` : e.elder ? `, with the elder on the ${FEATURE[e.what]}` : e.keeper ? `, with the keeper on the ${FEATURE[e.what]}` : `, with a steward on the ${FEATURE[e.what]}`}` : ""}${e.far ? ` through the stone ring, at ${placeName(e.far)}` : ""}${e.back ? `${e.put >= 0 ? " and" : ","} calling the keeper home` : ""}${e.top ? `, with a ${e.elder ? "elder" : "steward"} on top of the tower at ${placeName(e.top)}` : ""}.${why}`;
     }
     if (e.kind === "score" && e.what === "sprite") return `${who(e.seats)} ${e.points === 1 ? "scores 1 for the sprite by a steward" : `scores ${e.points} more: the sprite stood by the steward`}.`;
     if (e.kind === "aside") return `${kindName(e.tile)} carries the wyrm's mark, and no smoking hill is laid yet: it is set aside.`;
@@ -287,6 +322,11 @@ const TABLE = createTable({
     if (e.kind === "hunt") return `${NAMES[e.seat]} lays the wyrm's mark: the wyrm hunts, a step each in turn, starting with ${NAMES[e.seat]}.`;
     if (e.kind === "step") return `${NAMES[e.seat]} moves the wyrm to ${placeName(e.at)}${e.eaten.length ? `: ${e.eaten.map(([o, aide]) => `${NAMES[o]}'s ${aide === 1 ? "mason" : aide === 2 ? "hog" : "steward"}`).join(", ")} ${e.eaten.length > 1 ? "go" : "goes"} home` : ""}.`;
     if (e.kind === "rest") return `The wyrm rests at ${placeName(e.at)}.`;
+    if (e.kind === "tower") return `${NAMES[e.seat]} raises the tower at ${placeName(e.at)} to ${e.h}.`;
+    if (e.kind === "capture") return `${NAMES[e.seat]}'s tower takes ${e.of === e.seat ? "its own" : `${NAMES[e.of]}'s`} ${PIECE[e.piece]}${e.top ? " off the top of a tower" : ""} at ${placeName(e.at)}${e.of === e.seat ? ", back to its supply" : ", and holds it"}${e.strays ? "; what it brought goes home too" : ""}.`;
+    if (e.kind === "spare") return `${NAMES[e.seat]}'s tower at ${placeName(e.at)} takes no one.`;
+    if (e.kind === "swap") return `${NAMES[e.seats[0]]} and ${NAMES[e.seats[1]]} each held one of the other's pieces: they give them back.`;
+    if (e.kind === "ransom") return `${NAMES[e.seat]} pays ${NAMES[e.to]} ${e.points} to have its ${PIECE[e.piece]} back.`;
     if (e.kind === "oust") return `The lady sends ${NAMES[e.of]}'s steward home from the town at ${placeName(e.at)}${e.strays ? ", and what it brought with it" : ""}.`;
     if (e.kind === "sprite") return `${NAMES[e.seat]} moves the sprite to a steward at ${placeName(e.at)}.`;
     if (e.kind === "score" && e.what === "goods") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for the most ${WARES[e.ware]}.`;
@@ -305,6 +345,7 @@ const TABLE = createTable({
   },
   panel(T) {
     if (T.match.position.hunt) return huntPanel(T, legal(T));
+    if (T.match.position.grab) return grabPanel(T, legal(T));
     const p = T.match.position, all = legal(T), s = p.seat;
     if (!p.row[pick] || p.row.indexOf(p.row[pick]) !== pick) pick = 0;
     const k = p.row[pick], mine = all.filter((m) => m.pick === pick), places = [];
@@ -321,8 +362,10 @@ const TABLE = createTable({
     const pic = el("canvas"), dl = el("dl");
     pic.width = pic.height = 152; pic.setAttribute("role", "img"); pic.setAttribute("aria-label", `${kindName(k)}, turned ${rot} ${rot === 1 ? "time" : "times"}`);
     tilePicture(pic, k, rot);
-    for (const [a, b] of [["Tile", kindName(k)], ["Stewards", `${p.home[s]} at home`], ...(ab ? [["Keeper", p.keeper[s] ? "at home" : "out on the board"]] : []), ...(eld ? [["Elder", p.elder[s] ? "at home" : "out on the board"]] : []), ...(tr ? [["Mason", p.mason[s] ? "at home" : "out on the board"], ["Hog", p.hog[s] ? "at home" : "out on the board"], ["Goods", waresSaid(p.goods[s]) || "none yet"]] : []), ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
-    $("info").replaceChildren(pic, dl);
+    for (const [a, b] of [["Tile", kindName(k)], ["Stewards", `${p.home[s]} at home`], ...(p.tall ? [["Tower pieces", `${p.stones[s]} left`], ["Prisoners", p.jail[s].length ? p.jail[s].map(([o, q]) => `${NAMES[o]}'s ${PIECE[q]}`).join(", ") : "none"]] : []), ...(ab ? [["Keeper", p.keeper[s] ? "at home" : "out on the board"]] : []), ...(eld ? [["Elder", p.elder[s] ? "at home" : "out on the board"]] : []), ...(tr ? [["Mason", p.mason[s] ? "at home" : "out on the board"], ["Hog", p.hog[s] ? "at home" : "out on the board"], ["Goods", waresSaid(p.goods[s]) || "none yet"]] : []), ["Points", String(pointsOf(p, s))]]) dl.append(el("dt", a), el("dd", b));
+    // towers: buy back a prisoner, once a turn, before or after laying
+    const pay = all.filter((m) => m.ransom !== undefined).map((m) => { const b = el("button", `Pay ${NAMES[m.ransom]} ${RANSOM} for your ${PIECE[m.piece]}`); b.type = "button"; b.onclick = () => { if (T.ready()) T.play(m); }; return b; });
+    $("info").replaceChildren(pic, dl, ...pay);
     $("tiles").hidden = p.rule.choice < 2;
     radio($("tiles"), p.row.flatMap((kk, i) => (p.row.indexOf(kk) === i ? [{ value: i, label: kindName(kk) }] : [])), pick, (v) => { pick = v; at = null; put = NONE; rot = 0; T.refresh(); });
     $("wheres").hidden = $("where-cap").hidden = false;
@@ -350,7 +393,7 @@ const TABLE = createTable({
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
     $("do").disabled = !move;
-    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : ", through the stone ring") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
+    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : move.tower >= 0 ? ", raising a tower" : move.top >= 0 ? ", topping a tower" : ", through the stone ring") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
     // p76: hand, the tile in hand for the see-through preview on a lit place: turned as chosen if it fits there that way, else its first way
     const rotAt = (x, y) => { const w = mine.filter((m) => bare(m) && same(m.at, [x, y])).map((m) => m.rot); return w.includes(rot) ? rot : w.length ? w[0] : -1; };
@@ -388,6 +431,8 @@ const TABLE = createTable({
       "When a tile with the wyrm's mark is laid, before anything scores, the wyrm hunts: six steps, one tile each, north, east, south or west, never back onto a tile it has crossed this hunt nor onto the sprite's tile. The layer moves it first, then each player in turn. Every piece on a tile it enters goes home. It stops early if it has nowhere to go.",
       "A town with a lady: instead of placing a piece, the layer may send home any one steward in a town the lady's town joins. A stone ring: the layer may send a piece to any road, town, chapel or field on any tile laid that nobody holds yet, instead of on the tile laid.",
       "The sprite: instead of placing, move it beside one of your stewards; the wyrm never enters its tile. At the start of your turn, if the sprite stands by your steward, score 1; when that steward's feature scores, its player scores 3 more, and the sprite stays where it was."] : []),
+    ...(r.tower ? [`Towers and prisoners: eighteen more tiles carry a tower footing, and each player has tower pieces (${STONES.slice(2).map((n, i) => `${n} with ${i + 2} players`).join(", ")}). Instead of placing a piece, put a tower piece on any footing or tower anywhere that has no steward on top, the new tile's own footing too. The tower reaches as many tiles as it is tall in each of the four directions, over gaps: take one steward, elder or keeper in its reach, or one on top of a tower there (masons and hogs never). Yours comes back to you; another's you hold as a prisoner. Two players who each hold one of the other's give them back at once.`,
+      `Once a turn, before or after laying, you may pay ${RANSOM} points to the player who holds one of your pieces to have it back. Instead of placing a piece, you may also put a steward or elder on top of a tower at least one tall: nobody may raise it again, and it stays there to the end. The wyrm sends a steward on top of a tower home.`] : []),
     ...(r.traders ? ["Traders and masons: twenty of the tiles carry goods in a town, wine, wheat or wool. Whoever lays the tile that finishes a town takes its goods, stewards there or not. At the end, whoever has most of each good scores 10 for it; tied players each score it. Two tiles carry a road over a bridge: the two roads pass and do not meet. A field ringed by town edges touches every town round it.", "Each player also has a mason and a hog. Instead of a steward, send the mason to a road or town on the tile you lay where you already have a steward. Whenever you later lay a tile that adds to that road or town, you lay one more tile at once, with its own steward and scores (never a third). Instead of a steward, send the hog to a field on the tile you lay where you already have a steward: if you score that field, it scores 1 more for each finished town. Neither counts toward who has most; both come home with the stewards."] : []),
     ...(keeps(r) ? [`An orchard, a ring of fruit trees in the field of ${r.gardens && !r.abbey ? "eight tiles of the box" : "some plain tiles"}, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it.`] : []),
     ...(r.river2 ? [`The forked river: ${r.river ? "both rivers' tiles but one spring and one pond are" : "twelve river tiles are"} laid first, one each turn, at an open end of the river: from its spring to the fork, then along either branch. No river tile bends the same way as the last bend on its branch, and the two branches never meet. Each branch ends in a pond; the pond under the smoking hill comes last. A tile that fits no open end is set aside. No one stands in the river. A field with the herd of pigs scores 1 more for each finished town it touches.`] : []),

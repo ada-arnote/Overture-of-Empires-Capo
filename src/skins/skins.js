@@ -90,6 +90,7 @@ const TRADITIONAL = {
     "traders and masons": "Traders & Builders", masons: "builders", mason: "builder", hogs: "pigs", hog: "pig",
     wheat: "grain", wool: "cloth",
     "the lady and the wyrm": "Princess & Dragon", wyrm: "dragon", sprite: "fairy", lady: "princess",
+    "towers and prisoners": "The Tower", footings: "foundations", footing: "foundation",
     "stone rings": "magic portals", "stone ring": "magic portal", "smoking hills": "volcanoes", "smoking hill": "volcano",
   },
   // abstract stacking-tower games

@@ -3,6 +3,7 @@
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
 // the wheel or two fingers to zoom, a tap to choose a place. Nothing here is drawn from a picture file.
 import { KINDS } from "../src/games/tile/tiles.js";
+import { towerAt } from "../src/map/tilemodels.js";
 import { boardsHushed, whenAwake } from "../src/map/hush.js";
 import { STYLE_KEY, groundOf, wear } from "../src/map/style.js";
 
@@ -137,6 +138,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
   if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
   if (K.ring) { g.beginPath(); g.arc(0.8, 0.8, 0.075, 0, 7); g.strokeStyle = P.stone; g.lineWidth = 2.5 * w; g.stroke(); g.beginPath(); g.arc(0.8, 0.8, 0.045, 0, 7); g.fillStyle = "rgba(160, 130, 225, .8)"; g.fill(); } // a stone ring, glowing
+  if (K.tower) { const [fx, fy] = towerAt(K); g.fillStyle = P.stone; g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.fillRect(fx - 0.08, fy - 0.08, 0.16, 0.16); g.strokeRect(fx - 0.08, fy - 0.08, 0.16, 0.16); } // a tower footing: a square of stone
   if (K.wyrm) { g.beginPath(); g.moveTo(0.1, 0.84); g.bezierCurveTo(0.15, 0.72, 0.21, 0.94, 0.27, 0.8); g.lineTo(0.31, 0.77); g.strokeStyle = P.fruit; g.lineWidth = 2.5 * w; g.stroke(); } // a wyrm's mark: a red coil
   if (K.lady !== undefined) { const [lx, ly] = anchorOf(k, K.lady), cx = lx - 0.1, cy = ly + 0.08; g.beginPath(); g.moveTo(cx - 0.05, cy + 0.03); g.lineTo(cx - 0.05, cy - 0.03); g.lineTo(cx - 0.025, cy); g.lineTo(cx, cy - 0.045); g.lineTo(cx + 0.025, cy); g.lineTo(cx + 0.05, cy - 0.03); g.lineTo(cx + 0.05, cy + 0.03); g.closePath(); g.fillStyle = "#e2b43c"; g.fill(); g.strokeStyle = P.wall; g.lineWidth = w; g.stroke(); } // the lady's crown, in her town
   const herd = K.feats.find((F) => F.herd);
@@ -195,6 +197,14 @@ function paintWyrm(g, x, y, size) {
   g.beginPath(); g.ellipse(0, 0.04, 0.17, 0.09, -0.2, 0, 7); g.fillStyle = "#b0302a"; g.fill(); g.stroke(); // the body
   g.beginPath(); g.arc(-0.17, -0.06, 0.06, 0, 7); g.fill(); g.stroke(); // the head
   g.beginPath(); g.arc(-0.185, -0.075, 0.012, 0, 7); g.fillStyle = "#ffd46a"; g.fill(); // an eye
+  g.restore();
+}
+/** A tower: its pieces stacked as courses of stone (six at most drawn), its height written under it past one. */
+function paintTower(g, x, y, size, h) {
+  g.save(); g.translate(x, y); g.scale(size, size);
+  g.lineWidth = 0.01; g.strokeStyle = "#3a3128";
+  for (let i = 0; i < Math.min(h, 6); i++) { g.fillStyle = i % 2 ? "#a99c86" : "#c4b79f"; g.fillRect(-0.075, 0.05 - (i + 1) * 0.035, 0.15, 0.035); g.strokeRect(-0.075, 0.05 - (i + 1) * 0.035, 0.15, 0.035); }
+  if (h > 1) { g.font = "bold 0.1px sans-serif"; g.textAlign = "center"; g.lineWidth = 0.025; g.strokeStyle = "#fff8e8"; g.strokeText(String(h), 0, 0.15); g.fillStyle = "#1b140e"; g.fillText(String(h), 0, 0.15); }
   g.restore();
 }
 /** The sprite: a small bright star, beside the steward it stands by. */
@@ -272,6 +282,12 @@ export function squareBoard(T, stage, o) {
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0); }
     const P0 = o.state();
+    if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, and the steward on top of any that is finished
+      if (!laid[o2]) continue;
+      const [x, y, k, r] = laid[o2], a = turned(towerAt(KINDS[k]), r), [sx, sy] = toScreen(x + a[0], y + a[1]), top = P0.tops.find(([t2]) => t2 === +o2);
+      paintTower(g, sx, sy, s, h);
+      if (top) paintSteward(g, [sx, sy + s * (0.05 - Math.min(h, 6) * 0.035 - 0.06)], T.RGB[top[1]], false, s, false, !!top[2], 0);
+    }
     if (P0.sprite && P0.sprite[1] >= 0) { const [t2, f] = P0.sprite, [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r), [sx, sy] = toScreen(x + a[0], y + a[1]); paintSprite(g, sx - s * 0.13, sy - s * 0.16, s); }
     if (P0.wyrm !== null && P0.wyrm !== undefined && laid[P0.wyrm]) { const [x, y] = laid[P0.wyrm], [sx, sy] = toScreen(x + 0.5, y + 0.5); paintWyrm(g, sx, sy, s); }
     g.setLineDash([Math.max(3, s / 10), Math.max(3, s / 12)]);

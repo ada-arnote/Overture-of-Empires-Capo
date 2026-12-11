@@ -164,6 +164,26 @@ const WYRM_RAW = [
   ["Two bending roads, a stone ring", 1, { lane: [[0, 3], [1, 2]], ring: 1, meadow: [[7, 0], [1, 2, 5, 6], [3, 4]] }],
 ];
 for (const [name, , d] of WYRM_RAW) RAW.push([name, 0, d]);
+/** The towers (rules version 5, an option): the original's eighteen tiles, each with a tower's footing (tower: 1); ours
+ *  drawn. The footing is not a feature: nothing scores it, and a steward stands on it only on top of a finished tower. */
+const TOWER_RAW = [
+  ["Town on three sides facing a town edge, with a banner, a tower", 1, { town: [[0, 1, 3], [2]], market: [0], tower: 1, meadow: [[]] }],
+  ["Town on three sides, with a gate, a tower", 2, { town: [[0, 1, 3]], lane: [[2]], gate: [0], tower: 1, meadow: [[4], [5]] }],
+  ["Town corner, a tower", 1, { town: [[0, 3]], tower: 1, meadow: [[2, 3, 4, 5]] }],
+  ["Two town edges at a corner, a tower", 1, { town: [[0], [1]], tower: 1, meadow: [[4, 5, 6, 7]] }],
+  ["Town edge, a tower", 2, { town: [[0]], tower: 1, meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["Town edge, a road to a tower", 1, { town: [[0]], lane: [[2]], tower: 1, meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["Town edge, road bending west, a tower", 1, { town: [[0]], lane: [[2, 3]], tower: 1, meadow: [[5, 6], [2, 3, 4, 7]] }],
+  ["Two town edges facing, a road between, a tower", 2, { town: [[0], [2]], lane: [[1, 3]], tower: 1, meadow: [[2, 7], [3, 6]] }],
+  ["Town edge and road, a tower", 1, { town: [[0]], lane: [[1, 3]], tower: 1, meadow: [[2, 7], [3, 4, 5, 6]] }],
+  ["A tower in a field", 1, { tower: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Chapel in a field, a tower", 1, { well: 1, tower: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Two roads to a tower", 1, { lane: [[2], [3]], tower: 1, meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
+  ["Three roads to a tower", 1, { lane: [[0], [1], [3]], tower: 1, meadow: [[1, 2], [3, 4, 5, 6], [7, 0]] }],
+  ["Two bending roads, a tower", 1, { lane: [[0, 3], [1, 2]], tower: 1, meadow: [[7, 0], [1, 2, 5, 6], [3, 4]] }],
+  ["Four roads to a tower", 1, { lane: [[0], [1], [2], [3]], tower: 1, meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+];
+for (const [name, , d] of TOWER_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -216,7 +236,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -252,6 +272,9 @@ export const TAVERN_KINDS = TAVERNS_RAW.map(([name, n]) => [KINDS.findIndex((K) 
 export const TRADER_KINDS = TRADERS_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** A mix's counts with the traders' tiles added. */
 export const WYRM_KINDS = WYRM_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** The towers' tiles, and a mix's counts with them added. */
+export const TOWER_KINDS = TOWER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const withTowers = (counts) => { const c = [...counts]; for (const [k, n] of TOWER_KINDS) c[k] += n; return c; };
 export const withWyrm = (counts) => { const c = [...counts]; for (const [k, n] of WYRM_KINDS) c[k] += n; return c; };
 export const withTraders = (counts) => { const c = [...counts]; for (const [k, n] of TRADER_KINDS) c[k] += n; return c; };
 /** A mix's counts with the taverns and great halls added. */
