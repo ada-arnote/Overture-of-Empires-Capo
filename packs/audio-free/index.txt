@@ -1,0 +1,152 @@
+{
+ "version": 1,
+ "cues": {
+  "dice": [
+   {
+    "file": "cue-dice-1.ogg"
+   },
+   {
+    "file": "cue-dice-2.ogg"
+   },
+   {
+    "file": "cue-dice-3.ogg"
+   }
+  ],
+  "rethrow": [
+   {
+    "file": "cue-rethrow-1.ogg"
+   },
+   {
+    "file": "cue-rethrow-2.ogg"
+   }
+  ],
+  "gather": [
+   {
+    "file": "cue-gather-1.ogg"
+   },
+   {
+    "file": "cue-gather-2.ogg"
+   },
+   {
+    "file": "cue-gather-3.ogg"
+   }
+  ],
+  "steal": [
+   {
+    "file": "cue-steal-1.ogg"
+   },
+   {
+    "file": "cue-steal-2.ogg"
+   },
+   {
+    "file": "cue-steal-3.ogg"
+   }
+  ],
+  "march": [
+   {
+    "file": "cue-march-1.ogg"
+   },
+   {
+    "file": "cue-march-2.ogg"
+   },
+   {
+    "file": "cue-march-3.ogg"
+   }
+  ],
+  "capture": [
+   {
+    "file": "cue-capture-1.ogg"
+   },
+   {
+    "file": "cue-capture-2.ogg"
+   }
+  ],
+  "build": [
+   {
+    "file": "cue-build-1.ogg"
+   },
+   {
+    "file": "cue-build-2.ogg"
+   },
+   {
+    "file": "cue-build-3.ogg"
+   }
+  ],
+  "attacked": [
+   {
+    "file": "cue-attacked-1.ogg"
+   },
+   {
+    "file": "cue-attacked-2.ogg"
+   },
+   {
+    "file": "cue-attacked-3.ogg"
+   }
+  ],
+  "raid": [
+   {
+    "file": "cue-raid-1.ogg"
+   },
+   {
+    "file": "cue-raid-2.ogg"
+   }
+  ],
+  "out": [
+   {
+    "file": "cue-out-1.ogg"
+   }
+  ],
+  "finished": [
+   {
+    "file": "cue-finished-1.ogg"
+   },
+   {
+    "file": "cue-finished-2.ogg"
+   }
+  ],
+  "age": [
+   {
+    "file": "cue-age-1.ogg"
+   },
+   {
+    "file": "cue-age-2.ogg"
+   }
+  ],
+  "truce": [
+   {
+    "file": "cue-truce-1.ogg"
+   }
+  ],
+  "truceEnd": [
+   {
+    "file": "cue-truceEnd-1.ogg"
+   }
+  ]
+ },
+ "beds": {
+  "menu": [
+   {
+    "file": "bed-menu-inn.ogg",
+    "level": 0.35,
+    "loop": true
+   },
+   {
+    "file": "bed-menu-town.ogg",
+    "level": 0.35,
+    "loop": false
+   }
+  ],
+  "banners": [
+   {
+    "file": "bed-banners-battle.ogg",
+    "level": 0.35,
+    "loop": false
+   },
+   {
+    "file": "bed-banners-caravan.ogg",
+    "level": 0.35,
+    "loop": false
+   }
+  ]
+ }
+}

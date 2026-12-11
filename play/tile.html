@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uvOJJZPe8jzwOT+nZWckSC/EUqoTVB8M92e5E3cAaDc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lC2mEum+2savF4ePoJ6LgHdx0o7S64hoGTydfyTc5sI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Masonry Melody (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -6367,7 +6367,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "49c613f4";
+const BUILD = "cdeec606";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -8186,11 +8186,125 @@ function pennants(colours, box, { ms = 2600, many = 34 } = {}) {
 
 $x.createMotion = createMotion; $x.travel = travel; $x.dice = dice; $x.fly = fly; $x.chip = chip; $x.tally = tally; $x.raid = raid; $x.capture = capture; $x.build = build; $x.pulse = pulse; $x.sweep = sweep; $x.pennants = pennants;
 return $x; })({});
+$m[61] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The free music and sounds pack (packs/audio-free, the desktop app's optional download): its index, the sounds decoded from it, and
+// the music beds that play under a page. Nothing here is needed: with no app, no pack or a bad file, every question answers "none"
+// and the games keep the cues they make themselves (site/sound.js). The pack is read through the app's own bridge (bridge.packs).
+const { bridge: appBridge } = $m[51];
+const { audio: appAudio, settings: appSettings } = $m[57];
+
+const PACK_ID = "audio-free";
+const NAME = /^[\w-]{1,40}$/, FILE = /^[\w-]{1,60}\.ogg$/;
+
+/** The pack's index.txt (JSON) as { cues: {name: [{file, level}]}, beds: {name: [{file, level, loop}]} }, or null if it is not one. */
+function parseIndex(text) {
+  try {
+    const j = JSON.parse(text), out = { cues: {}, beds: {} };
+    if (!j || j.version !== 1) return null;
+    for (const kind of ["cues", "beds"]) {
+      for (const [name, list] of Object.entries(j[kind] || {})) {
+        const ok = (Array.isArray(list) ? list : []).filter((e) => e && FILE.test(e.file) && Number.isFinite(e.level ?? 1));
+        if (NAME.test(name) && ok.length) out[kind][name] = ok.map((e) => ({ file: e.file, level: Math.max(0, Math.min(1, e.level ?? 1)), loop: !!e.loop }));
+      }
+    }
+    return out;
+  } catch { return null; }
+}
+
+/**
+ * The pack through a bridge. open() resolves to its index, or null where there is no app, no installed pack or a bad index
+ * (once, remembered). sound(ctx, file) resolves to the decoded sound, or null. fetchFn: fetch, for tests to replace.
+ */
+function makePack(b = appBridge, fetchFn = (u) => globalThis.fetch(u)) {
+  let opened = null;
+  const sounds = new Map();
+  const open = () => (opened ||= (async () => {
+    if (!b?.packs?.status || !b.packs.url) return null;
+    const st = await b.packs.status();
+    if (!(st?.packs || []).some((p) => p.id === PACK_ID && p.version && !p.why)) return null;
+    const r = await fetchFn(b.packs.url(PACK_ID, "index.txt"));
+    return r?.ok ? parseIndex(await r.text()) : null;
+  })().catch(() => null));
+  const sound = (ctx, file) => {
+    if (!sounds.has(file)) {
+      sounds.set(file, (async () => {
+        const r = await fetchFn(b.packs.url(PACK_ID, file));
+        if (!r?.ok) return null;
+        return await ctx.decodeAudioData(await r.arrayBuffer());
+      })().catch(() => null));
+    }
+    return sounds.get(file);
+  };
+  return { open, sound, ready: (file) => sounds.get(file) };
+}
+
+/** The decoded sound a cue plays, picked at random among its takes, or null if the pack has none decoded yet. */
+function takeOf(index, decoded, name, rand = Math.random) {
+  const list = index?.cues?.[name];
+  if (!list) return null;
+  const ok = list.map((e) => ({ e, buf: decoded.get(e.file) })).filter((x) => x.buf);
+  if (!ok.length) return null;
+  const pick = ok[Math.floor(rand() * ok.length)];
+  return { buf: pick.buf, level: pick.e.level };
+}
+
+/**
+ * The music under a page. start(name) says which bed is wanted ("menu", "banners"); a short timer keeps it so: it begins when a
+ * press has woken the sound and the bed is read, follows the player's sound switch and volume, and fades out on stop(). Beds are
+ * quieter than the cues. deps: the same things the games use, replaced in tests.
+ */
+function makeBeds(pack, { audio = appAudio, settings = appSettings, every = 400, rand = Math.random } = {}) {
+  let wanted = null, timer = null, cur = null, busy = false;
+  const level = (e) => 0.4 * e.level * (settings.volume / 100) ** 2;
+  const ease = (g, to, a, s = 0.4) => { try { g.gain.setTargetAtTime(to, a.currentTime, s); } catch { /* a sound is never needed */ } };
+  async function begin(a, name) {
+    busy = true;
+    try {
+      const index = await pack.open(), list = index?.beds?.[name];
+      if (!list || wanted !== name) return;
+      const e = list[Math.floor(rand() * list.length)], buf = await pack.sound(a, e.file);
+      if (!buf || wanted !== name || cur) return;
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = buf; src.loop = true; g.gain.value = 0;
+      src.connect(g).connect(a.destination); src.start();
+      cur = { name, src, g, e, ctx: a };
+      ease(g, level(e), a, 1.2);
+    } catch { /* silent */ } finally { busy = false; }
+  }
+  function tick() {
+    const a = audio();
+    if (cur && cur.name !== wanted) { const c = cur; cur = null; ease(c.g, 0, c.ctx, 0.5); setTimeout(() => { try { c.src.stop(); } catch { /* ended */ } }, 2500); }
+    if (!wanted) return;
+    if (!a) { if (cur) ease(cur.g, 0, cur.ctx, 0.2); return; }
+    if (cur) ease(cur.g, level(cur.e), a);
+    else if (!busy) begin(a, wanted);
+  }
+  return {
+    start(name) {
+      if (wanted === name) return;
+      wanted = name;
+      timer ||= setInterval(tick, every);
+      timer.unref?.();
+      tick();
+    },
+    stop() { wanted = null; tick(); if (timer) { clearInterval(timer); timer = null; } },
+    tick,
+    now: () => cur?.name ?? null,
+  };
+}
+
+$x.PACK_ID = PACK_ID; $x.parseIndex = parseIndex; $x.makePack = makePack; $x.takeOf = takeOf; $x.makeBeds = makeBeds;
+return $x; })({});
 $m[60] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
-// player's sound switch and volume (site/shell.js), and silent until a press has woken them.
+// player's sound switch and volume (site/shell.js), and silent until a press has woken them. Where the desktop app has the free
+// music and sounds pack installed (site/soundpack.js), a cue plays its recording instead, one by one as each is ready, and
+// Concerto of Conquest has music under it; with no pack, or for a cue the pack lacks, the cue is made here as before.
 const { audio, settings } = $m[57];
+const { bridge } = $m[51];
+const { makeBeds, makePack, takeOf } = $m[61];
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -8228,10 +8342,26 @@ const CUES = {
 /** How long a cue waits before it may sound again, so a busy moment is not a din. */
 const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2, rethrow: 0.2, raid: 1, steal: 0.5, gather: 0.3 };
 
+const pack = makePack(bridge), decoded = new Map();
+let index = null, warmed = false;
+/** The music under a page (start("banners"), stop()); it only sounds where the pack is installed. */
+const beds = makeBeds(pack);
+/** Reads the pack's index and decodes its cues once, the first time a cue could sound; a cue not yet decoded is made here. */
+function warm(a) {
+  if (warmed || !bridge?.packs) return;
+  warmed = true;
+  pack.open().then((ix) => {
+    if (!ix) return;
+    index = ix;
+    for (const list of Object.values(ix.cues)) for (const e of list) pack.sound(a, e.file).then((b) => { if (b) decoded.set(e.file, b); });
+  });
+}
+
 /** Play a cue `later` seconds from now. */
 function play(name, later = 0) {
   const a = audio();
   if (!a || !CUES[name]) return;
+  warm(a);
   const t = a.currentTime + 0.01 + later;
   if (t - (last.get(name) ?? -9) < GAP[name]) return;
   last.set(name, t);
@@ -8239,9 +8369,16 @@ function play(name, later = 0) {
     const bus = a.createGain();
     bus.gain.value = 0.5 * (settings.volume / 100) ** 2;
     bus.connect(a.destination);
-    CUES[name](a, bus, t);
+    const take = takeOf(index, decoded, name);
+    if (take) {
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = take.buf; src.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = take.level;
+      src.connect(g).connect(bus); src.start(t);
+    } else CUES[name](a, bus, t);
   } catch { /* a sound is never needed to play */ }
 }
+// Concerto of Conquest has music under it where the pack is installed; the bed waits for a press to wake the sound.
+if (bridge?.packs && /banners/i.test(globalThis.location?.pathname || "")) beds.start("banners");
 
 /**
  * The cues a move makes, by game and by what happened in it. moving: motion is shown, so a capture waits for the piece to arrive.
@@ -8287,7 +8424,7 @@ function voice(key, events, move, p, moving, at = {}) {
   for (const [n, when] of cuesOf(key, events, move, p, moving ? at : {})) play(n, moving ? when : Math.min(when, 0.15));
 }
 
-$x.CUES = CUES; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
+$x.CUES = CUES; $x.beds = beds; $x.play = play; $x.cuesOf = cuesOf; $x.voice = voice;
 return $x; })({});
 $m[58] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8966,7 +9103,7 @@ function hail(box, colours) {
 
 $x.moving = moving; $x.frames = frames; $x.stageLeft = stageLeft; $x.sail = sail; $x.throwDice = throwDice; $x.bannersDice = bannersDice; $x.barTag = barTag; $x.stir = stir; $x.settle = settle; $x.hail = hail;
 return $x; })({});
-$m[61] = (($x) => {
+$m[62] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // World fill (p59): board first, a map much wider than its room opens as tall as the room, on your own land (src/map/board.js fill).
 // This is what the page adds round it: a Whole map button in the zoom row, an overview in a corner (the whole world, your view as a
@@ -9105,7 +9242,7 @@ function worldView({ T, board, on, room, zoom, el }) {
 
 $x.worldView = worldView;
 return $x; })({});
-$m[64] = (($x) => {
+$m[65] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The room server's address (ruling 155; server/worker/), read from the one place it is set: the entry named "worker" in
 // PLAY_ADDRESSES (site/config.js). Empty there, everything here says "none" and nothing is ever contacted.
@@ -9136,7 +9273,7 @@ function toWorker(url, base = workerAddress()) {
 
 $x.workerAddress = workerAddress; $x.workerSources = workerSources; $x.toWorker = toWorker;
 return $x; })({});
-$m[63] = (($x) => {
+$m[64] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Rooms on the small worker (ruling 155; server/worker/): a short room code in place of pasted links, who is at the
 // table, signals for a direct connection and the room as relay when none opens, play by turn with a "your turn" notice,
@@ -9148,7 +9285,7 @@ $m[63] = (($x) => {
 // their rules hashes, as a live greeting does, and the room runs the newest all hold or refuses with the live link's words.
 const { Refusal } = $m[18];
 const { heldOf, rulesOf } = $m[21];
-const { workerAddress } = $m[64];
+const { workerAddress } = $m[65];
 const { say } = $m[50];
 
 const WIRE = 1; // as server/worker/wire.js
@@ -9156,7 +9293,7 @@ const ROOM = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{6}$/;
 const SAVE = /^[2-9BCDFGHJKLMNPQRSTVWXZ]{5}(?:-[2-9BCDFGHJKLMNPQRSTVWXZ]{5}){3}$/;
 const PLACE = "capo-room-", offline = () => new Refusal("offline", "the rooms cannot be reached just now: play by link instead");
 
-$x.workerAddress = $m[64].workerAddress;
+$x.workerAddress = $m[65].workerAddress;
 /** What a page sends of the line for one game: its version and rules hash, and every version it holds. Given a version, only that
  *  one is offered (a table begun in it, or a page that plays one version only). */
 function lineFor(game, version) {
@@ -9286,7 +9423,7 @@ function roomsAt(base = workerAddress(), { fetcher = globalThis.fetch?.bind(glob
 
 $x.WIRE = WIRE; $x.ROOM = ROOM; $x.SAVE = SAVE; $x.lineFor = lineFor; $x.localSeats = localSeats; $x.passDigest = passDigest; $x.roomsAt = roomsAt;
 return $x; })({});
-$m[65] = (($x) => {
+$m[66] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play through a room (ruling 155; server/worker/): the same live exchange as a direct connection, carried by the room's
 // relay instead of a WebRTC data channel. Tables by turns run src/core/session.js, real time runs src/core/lockstep.js; either
@@ -9348,7 +9485,7 @@ function relayLive(rooms, code, { peer, live, on = {} }) {
 
 $x.MOST = MOST; $x.ready = ready; $x.relayLive = relayLive;
 return $x; })({});
-$m[62] = (($x) => {
+$m[63] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live play by two pasted links (ruling 155; option A of the servers paper). A game by link is upgraded: its invitation is the
 // game's own link with a WebRTC offer added, the friend's page answers with a reply link, and the two browsers then talk straight
@@ -9363,8 +9500,8 @@ const { DIFFERENT } = $m[21];
 const { saveTo } = $m[51];
 const { LIVE_ADDRESSES } = $m[44];
 const { makeLink, readLink } = $m[49];
-const { lineFor, roomsAt } = $m[63];
-const { ready, relayLive } = $m[65];
+const { lineFor, roomsAt } = $m[64];
+const { ready, relayLive } = $m[66];
 const { say: spoken } = $m[50];
 
 const GATHER = 4000, OPEN = 25000, SHAKY = 7000, PART = 3000, HAND = "capo-live-reply", MOST = 2000000;
@@ -9729,7 +9866,7 @@ function liveLink({ T, G, begin, sheet, closeSheet, toast, el, names, send, allo
 
 $x.canLive = canLive; $x.PARTS = PARTS; $x.PRIVACY = PRIVACY; $x.splitName = splitName; $x.ROOM_PRIVACY = ROOM_PRIVACY; $x.FAIR = FAIR; $x.liveLink = liveLink;
 return $x; })({});
-$m[68] = (($x) => {
+$m[69] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two small things every part of Capo's story game shares: the hard line, and repeatable chance.
 
@@ -9762,14 +9899,14 @@ const draw100 = (seed, label) => (hash32(seed, label) % 100) + 1;
 
 $x.crosses = crosses; $x.crossesLine = crossesLine; $x.hash32 = hash32; $x.draw100 = draw100;
 return $x; })({});
-$m[67] = (($x) => {
+$m[68] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf (ruling 155, option D): scenarios, Capo stories and table-game replays players share as files,
 // kept in the repository's shelf/ folder and read by the pages from their own site. This is the shelf's format and
 // the checks every entry passes, the same in the pages and in the gate (tools/shelf.mjs), before any game reader sees
 // its data. Data only: nothing in an entry is ever run, and nothing in it may name a web address or an email address
 // (one exception, behind CREDIT_LINKS_ON_SHELF: the two addresses in a scenario's credit).
-const { crosses } = $m[68];
+const { crosses } = $m[69];
 
 const KIND = "capo-shelf", INDEX = "capo-shelf-index";
 /** What an entry is. A scenario and a story are Capo's; a replay is a table game's, from its seed and moves. */
@@ -9910,13 +10047,13 @@ function makeEntry(meta, data, result) {
 
 $x.KIND = KIND; $x.INDEX = INDEX; $x.TYPES = TYPES; $x.GAMES = GAMES; $x.LICENCES = LICENCES; $x.LIMIT = LIMIT; $x.CREDIT_LINKS_ON_SHELF = CREDIT_LINKS_ON_SHELF; $x.CREDIT_LINK = CREDIT_LINK; $x.CREDIT_LINK_MOST = CREDIT_LINK_MOST; $x.OPEN_CREDIT = OPEN_CREDIT; $x.creditLinkOk = creditLinkOk; $x.textsOf = textsOf; $x.refused = refused; $x.idFor = idFor; $x.checkEntry = checkEntry; $x.cardOf = cardOf; $x.readIndex = readIndex; $x.indexOf = indexOf; $x.DASH = DASH; $x.storyOf = storyOf; $x.makeEntry = makeEntry;
 return $x; })({});
-$m[66] = (($x) => {
+$m[67] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The community shelf in the pages (ruling 155, option D): browse what players have shared and open it, and make a
 // shelf file from your own scenario, story or replay. The shelf is read from this site's own shelf/ folder; this page
 // never sends anything. Offering a file is done by the player, on GitHub, with their own account, if they choose to.
 // Used by Capo's first screen and Game menu (site/game.js) and by every table game's menu (site/table.js).
-const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[67];
+const { GAMES, LICENCES, LIMIT, TYPES, checkEntry, makeEntry, readIndex } = $m[68];
 const { SOURCE_URL } = $m[44];
 const { SAVE_NAMES, webBridge } = $m[51];
 
@@ -10052,7 +10189,7 @@ function shareView({ type, game, data, result, from, title = "", about = "", wha
 
 $x.loadIndex = loadIndex; $x.loadEntry = loadEntry; $x.shelfView = shelfView; $x.shareView = shareView;
 return $x; })({});
-$m[70] = (($x) => {
+$m[71] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Anything shaped like an AI key, taken out of a text. Its own small module so a page that only needs this
 // (site/carry.js, on every table game) does not carry the whole AI desk; site/ai.js gives it on as its own scrub().
@@ -10062,7 +10199,7 @@ const scrub = (text, key = "") => (key.length > 3 ? String(text).split(key).join
 
 $x.scrub = scrub;
 return $x; })({});
-$m[71] = (($x) => {
+$m[72] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Open in the desktop app": where the gate refuses a table on the website (site/table.js, openLink), a link to the
 // same table in the app's own scheme, read by desktop/openlink.js. It carries the game and its #t= hash, nothing else.
@@ -10108,7 +10245,7 @@ function offerApp(line, game, text, host = globalThis) {
 
 $x.ABOUT_APP = ABOUT_APP; $x.appLink = appLink; $x.offerApp = offerApp;
 return $x; })({});
-$m[69] = (($x) => {
+$m[70] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Take your games to the desktop app (phase 1: export and import between the two). A player who played on the website has
 // their games only in that browser's storage. "Export my games" (a table game's Settings, Capo's Game menu) writes one file
@@ -10119,10 +10256,10 @@ $m[69] = (($x) => {
 // The file: { kind: "overture-export", v: 1, made, version, items: { <storage key>: <the text stored under it> } }.
 // Left out on purpose: games by link and rooms (capo-link-*, capo-room-*, capo-inch-live*, capo-live-reply), which belong
 // to the browser that holds the seat, and this device's speed notes (capo-3d-slow, capo-map-flat).
-const { scrub } = $m[70];
+const { scrub } = $m[71];
 const { webBridge } = $m[51];
 const { VERSION } = $m[44];
-const { ABOUT_APP } = $m[71];
+const { ABOUT_APP } = $m[72];
 
 const KIND = "overture-export", V = 1;
 const MB = 1000000;
@@ -10231,7 +10368,7 @@ function exportPart(doc, say, cls = "quiet") {
 
 $x.KIND = KIND; $x.V = V; $x.TABLES = TABLES; $x.CARRY = CARRY; $x.KEYISH = KEYISH; $x.cleanValue = cleanValue; $x.exportOf = exportOf; $x.fileName = fileName; $x.exportGames = exportGames; $x.exportPart = exportPart;
 return $x; })({});
-$m[74] = (($x) => {
+$m[75] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What each build offers, as plain data: the games, rule sets, expansions, open options and modes.
 // The website ships every rules.js whole; this list, read by gate.js, decides what it lets you start or join.
@@ -10278,7 +10415,7 @@ const TARGETS = {
 
 $x.MODES = MODES; $x.CATALOGUE = CATALOGUE; $x.TARGETS = TARGETS;
 return $x; })({});
-$m[73] = (($x) => {
+$m[74] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The gate: may this build start, join or open this table? The answer is the same everywhere, from targets.js.
 // A save is never refused: the gate applies to starting and joining, not to going on with a game you have.
@@ -10289,7 +10426,7 @@ $m[73] = (($x) => {
 //   join      site/table.js: openLink(), once readLink has opened the game; and site/livelink.js, where a live offer arrives.
 //   link      site/table.js: arrive(), which reads #t= from the address and hands it to openLink().
 //   continue  site/table.js: openSaved() and Continue (resume). Always allowed.
-const { CATALOGUE, TARGETS } = $m[74];
+const { CATALOGUE, TARGETS } = $m[75];
 
 const WHY = "This table uses desktop rules. Open it in the desktop app.";
 const PURPOSES = ["new", "join", "link", "continue"];
@@ -10325,16 +10462,16 @@ function gate(target, game, options = {}, { needs = [], purpose, mode } = {}) {
 
 $x.WHY = WHY; $x.gate = gate;
 return $x; })({});
-$m[72] = (($x) => {
+$m[73] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's target, and what the table pages ask the gate (src/core/gate.js) about it.
 // targetOf is the one place that reads WEB_TRIM. With it false, every page is "desktop", and nothing changes.
 const { WEB_TRIM } = $m[44];
 const { bridge } = $m[51];
-const { WHY, gate } = $m[73];
-const { CATALOGUE, TARGETS } = $m[74];
+const { WHY, gate } = $m[74];
+const { CATALOGUE, TARGETS } = $m[75];
 
-$x.WHY = $m[73].WHY;
+$x.WHY = $m[74].WHY;
 
 /** "desktop" in the app; on the website "web" once WEB_TRIM is on, else "desktop". kind is bridge.info().kind. */
 function targetOf(kind, trim = WEB_TRIM) {
@@ -10377,7 +10514,7 @@ const linkOpens = (target, game, { match, needs = [] }, kept = false, purpose = 
 
 $x.targetOf = targetOf; $x.pageTarget = pageTarget; $x.firstTarget = firstTarget; $x.offerOf = offerOf; $x.judge = judge; $x.linkOpens = linkOpens;
 return $x; })({});
-$m[75] = (($x) => {
+$m[76] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A table game open at an older version of its rules (the rules shelf, src/shelf): its hints come from the bot frozen beside
 // that version (game.frozen.bot), or there are none when that version had none; and How to play says it may describe the newer version.
@@ -10409,7 +10546,7 @@ function withOldNote(body, game, today) {
 
 $x.olderThan = olderThan; $x.hintBot = hintBot; $x.oldNote = oldNote; $x.withOldNote = withOldNote;
 return $x; })({});
-$m[76] = (($x) => {
+$m[77] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Make my own words: a small editor for a skin file (src/skins/skins.js, format overture-skin). Pick a game, see its terms as
 // two columns (our word, shown word), change the shown word, add or remove a row, name the skin, then Save, Export or Import.
@@ -10630,7 +10767,7 @@ function skinEditor(doc, opts = {}) {
 
 $x.GAME_NAMES = GAME_NAMES; $x.syncSkins = syncSkins; $x.recordOf = recordOf; $x.skinEditor = skinEditor;
 return $x; })({});
-$m[79] = (($x) => {
+$m[80] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher shell: the desktop app's Home (site/home.html) as places, in five layouts (docs/plans/launcher-ui.md,
 // sections 2 and 6; ruling 164). The places are one document in one order in every layout: Home, Continue, Library,
@@ -11124,7 +11261,7 @@ function createShell(doc, o = {}) {
 
 $x.PLACES = PLACES; $x.LAYOUTS = LAYOUTS; $x.DEFAULT_LAYOUT = DEFAULT_LAYOUT; $x.LAYOUT_KEY = LAYOUT_KEY; $x.LISTS = LISTS; $x.layoutOf = layoutOf; $x.GAME = GAME; $x.gameOf = gameOf; $x.placeOf = placeOf; $x.nameOf = nameOf; $x.shows = shows; $x.along = along; $x.gridMove = gridMove; $x.matches = matches; $x.typing = typing; $x.nextRegion = nextRegion; $x.statusBox = statusBox; $x.say = say; $x.TOAST_MS = TOAST_MS; $x.toast = toast; $x.setLayout = setLayout; $x.createShell = createShell;
 return $x; })({});
-$m[78] = (($x) => {
+$m[79] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The launcher's looks (docs/plans/launcher-ui.md sections 3 to 5, ruling 164; docs/plans/launcher-themes.md, ruling 167):
 // five themes and the sixteen Classic looks, each with a light and a dark set and a Dim tone worked out from the dark,
@@ -11134,7 +11271,7 @@ $m[78] = (($x) => {
 // game's pages, a save, a link or a replay. The website keeps its one look: startLook does nothing where there is no prefs.
 // Nothing here touches the page when imported, so the gate (tools/check.mjs) and the tests read it as plain data.
 
-const { toast: sharedToast } = $m[79];
+const { toast: sharedToast } = $m[80];
 /** The eleven colours, in the theme file's order. */
 const TOKENS = Object.freeze(["ground", "surface", "raised", "ink", "muted", "accent", "accentInk", "focus", "danger", "success", "line"]);
 /** Each colour's name in words. */
@@ -11742,7 +11879,7 @@ async function startLook(host = globalThis) {
 
 $x.TOKENS = TOKENS; $x.NAMES = NAMES; $x.PAIRS = PAIRS; $x.LAYOUTS = LAYOUTS; $x.LATER_LAYOUTS = LATER_LAYOUTS; $x.FONTS = FONTS; $x.LOOKS = LOOKS; $x.DEFAULT_LOOK = DEFAULT_LOOK; $x.lookOf = lookOf; $x.GROUPS = GROUPS; $x.lookGroup = lookGroup; $x.ratio = ratio; $x.hsl = hsl; $x.unhsl = unhsl; $x.push = push; $x.needOf = needOf; $x.check = check; $x.pairWords = pairWords; $x.fixPair = fixPair; $x.fixAll = fixAll; $x.fromAccent = fromAccent; $x.dimOf = dimOf; $x.TONES = TONES; $x.tonesOf = tonesOf; $x.PIGMENTS = PIGMENTS; $x.SIGNALS = SIGNALS; $x.inkOn = inkOn; $x.nearest = nearest; $x.hueOn = hueOn; $x.accentReadout = accentReadout; $x.withAccent = withAccent; $x.ACCENTS = ACCENTS; $x.VERSION = VERSION; $x.GROUNDS = GROUNDS; $x.MOTIONS = MOTIONS; $x.DENSITIES = DENSITIES; $x.RADII = RADII; $x.RADIUS_PX = RADIUS_PX; $x.SCALES = SCALES; $x.PANELS = PANELS; $x.ICON_SETS = ICON_SETS; $x.defaultRecord = defaultRecord; $x.presetRecord = presetRecord; $x.warTent = warTent; $x.presetOf = presetOf; $x.normalise = normalise; $x.mend = mend; $x.THEME_MAX = THEME_MAX; $x.readTheme = readTheme; $x.writeTheme = writeTheme; $x.MYLOOKS_FORMAT = MYLOOKS_FORMAT; $x.SLOTS = SLOTS; $x.normaliseSlots = normaliseSlots; $x.slotsRecord = slotsRecord; $x.system = system; $x.resolve = resolve; $x.iconTones = iconTones; $x.properties = properties; $x.applyLook = applyLook; $x.canKeep = canKeep; $x.readLook = readLook; $x.loadLook = loadLook; $x.saveLook = saveLook; $x.loadMyLooks = loadMyLooks; $x.saveMyLooks = saveMyLooks; $x.sheet = sheet; $x.standingBox = standingBox; $x.standingWarning = standingWarning; $x.toast = toast; $x.SEEN_KEY = SEEN_KEY; $x.usedBefore = usedBefore; $x.noteBar = noteBar; $x.welcome = welcome; $x.startLook = startLook;
 return $x; })({});
-$m[77] = (($x) => {
+$m[78] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The look in every game (ruling 166, docs/plans/unified-ui.md 3.1, option A1): the token map. In the desktop app a game's
 // page takes the launcher's kept look: its eleven colours, its type and its shape, and the player's density, corners and
@@ -11764,7 +11901,7 @@ $m[77] = (($x) => {
 //   tableLook(record, sys)           - the record resolved and mended, with the guards run: no page needed.
 //   tableProperties(state)           - the custom properties for that state.
 //   seatRing(rgb, state)             - whether a seat's colour needs a ring in ink on the chrome (guard 3).
-const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[78];
+const { RADIUS_PX, canKeep, check, fixAll, hsl, needOf, normalise, presetRecord, ratio, readLook, resolve, system, unhsl } = $m[79];
 const { clothOver } = $m[32];
 
 const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -11995,25 +12132,25 @@ const { CHOICES, PACE, SCALE, boardFirst, boardRoom, briefOf, closingOf, cue, he
 // motion hook: motion and sound that follow each move (site/motion.js, site/sound.js)
 const { hail, settle, stageLeft, stir } = $m[58];
 // world fill hook (p59): a wide map board first: Whole map, the overview, the edge buttons and markers (site/worldview.js)
-const { worldView } = $m[61];
+const { worldView } = $m[62];
 // livelink hook: live play by two pasted links, straight between two browsers (site/livelink.js)
-const { liveLink } = $m[62];
+const { liveLink } = $m[63];
 // shelf hook: the community shelf, to browse and open replays and to share this game as one (site/community.js)
-const { shareView, shelfView } = $m[66];
+const { shareView, shelfView } = $m[67];
 // carry hook: every game and setting of this site in one file, for the desktop app (site/carry.js)
-const { exportPart } = $m[69];
+const { exportPart } = $m[70];
 // gate hook (phase 3): what this page may start or join (site/target.js, src/core/gate.js); a table outside it opens as a replay
-const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[72];
-const { offerApp } = $m[71];
-const { withOldNote } = $m[75];
+const { WHY, firstTarget, judge, linkOpens, offerOf, pageTarget } = $m[73];
+const { offerApp } = $m[72];
+const { withOldNote } = $m[76];
 // words hook (p21-table): the words that differ in the app and on the website, and by mouse or finger (site/words.js)
 const { setTestFlag, skinned, testSeen, useGame, wording, wordingReady } = $m[50];
 // skins hook: words and look without changing the rules (src/skins/skins.js); shown text goes through skinned(), the rules never do
 const { currentSkin, setSkin, skinPieces, skinsShown, testSkins, wearSkin } = $m[52];
 // skins hook: Make my own words, with the test skins
-const { skinEditor, syncSkins } = $m[76];
+const { skinEditor, syncSkins } = $m[77];
 // look hook (ruling 166): in the desktop app the launcher's look draws this screen's chrome, never the board (site/tablelook.js)
-const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[77];
+const { CLOTHS, paintClearSheet, seatRing, startTableLook, unpaintClearSheet } = $m[78];
 
 // The default six are Okabe and Ito's colour-blind-safe set (blue, orange, bluish green, reddish purple, vermillion, sky blue),
 // a little darker where needed to show on the paper board. Saves keep colour numbers, so new colours go on the end.
@@ -13365,7 +13502,7 @@ function createTable(G) {
 
 $x.COLOURS = COLOURS; $x.NAMES = NAMES; $x.RGB = RGB; $x.ICONS = ICONS; $x.PAPER = PAPER; $x.dress = dress; $x.$ = $; $x.el = el; $x.plain = plain; $x.sleep = sleep; $x.inspiredCaption = inspiredCaption; $x.attribution = attribution; $x.sign = sign; $x.radio = radio; $x.toast = toast; $x.sheet = sheet; $x.createTable = createTable;
 return $x; })({});
-$m[80] = (($x) => {
+$m[81] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The flat square board for the tile game (its first look): every tile painted in code from its features, the tile in
 // hand held over its place as a ghost, the places it fits outlined, stewards in their seats' colours. Drag to move,
@@ -13669,7 +13806,7 @@ function squareBoard(T, stage, o) {
 
 $x.anchorOf = anchorOf; $x.turned = turned; $x.TINTS = TINTS; $x.wedges = wedges; $x.tileColours = tileColours; $x.paintTile = paintTile; $x.tilePicture = tilePicture; $x.plate = plate; $x.cellCode = cellCode; $x.cellOf = cellOf; $x.squareBoard = squareBoard;
 return $x; })({});
-$m[82] = (($x) => {
+$m[83] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // tile hook: the tile game's models for the tabletop look, made in code with the geometry kit (our own work). Each tile
 // kind is one model: a bevelled slab of meadow with its lanes as raised cobbled strips, its towns as walled plateaus with
@@ -13873,7 +14010,7 @@ function spotOf(K, f, r) {
 
 $x.TILE_PAL = TILE_PAL; $x.TILE_SLOT = TILE_SLOT; $x.TOP = TOP; $x.tileModels = tileModels; $x.shapesOf = shapesOf; $x.spotOf = spotOf;
 return $x; })({});
-$m[83] = (($x) => {
+$m[84] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render quality for a page's board (src/map/tier.js): which tier opens, and the player's choice kept.
 // Where the page runs comes from the bridge (info().kind); the first guess, before it answers, is whether a shell is there,
@@ -13917,7 +14054,7 @@ const tierItems = (kind) => tiersFor(kind).map((k) => [k, TIERS[k]]);
 
 $x.firstKind = firstKind; $x.kindReady = kindReady; $x.onDesk = onDesk; $x.kept = kept; $x.openTier = openTier; $x.keepTier = keepTier; $x.markSlow = markSlow; $x.tierItems = tierItems;
 return $x; })({});
-$m[81] = (($x) => {
+$m[82] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // tile hook: the tile game's board. The tabletop look stands every tile on the table as a model of its own, drawn by the
 // shared 3D layer (src/map: the camera, the mesh layer with its lamp and shadows, the geometry kit), with the stewards as
@@ -13927,13 +14064,13 @@ const { Camera } = $m[26];
 const { boardsHushed, whenAwake } = $m[37];
 const { Meshes } = $m[28];
 const { STYLES, STYLE_KEY, groundOf, wear } = $m[32];
-const { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } = $m[82];
+const { TILE_PAL, TILE_SLOT, TOP, shapesOf, spotOf, tileModels } = $m[83];
 const { KINDS } = $m[14];
-const { TINTS, cellOf, plate, squareBoard, wedges } = $m[80];
+const { TINTS, cellOf, plate, squareBoard, wedges } = $m[81];
 // p76: the desktop board pass: the camera frames the countryside, a see-through tile under the pointer, the shared rings
 const { ringRound } = $m[29];
 const { tileFrame } = $m[41];
-const { onDesk } = $m[83];
+const { onDesk } = $m[84];
 
 const U = 64, TILT = (40 * Math.PI) / 180, NEAR = 0.5, KEY_SLOW = "capo-3d-slow";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -14202,11 +14339,11 @@ const { choose, explain, thinking } = $m[16];
 const { meadows, traps } = $m[17];
 const { chance, createMatch, seedState } = $m[18];
 const { $, NAMES, createTable, el, radio, sheet, toast } = $m[23];
-const { anchorOf, cellCode, tilePicture, turned } = $m[80];
+const { anchorOf, cellCode, tilePicture, turned } = $m[81];
 // tile hook: the tabletop look on the shared 3D layer, with the flat board as its fallback
-const { tileBoard } = $m[81];
+const { tileBoard } = $m[82];
 const { say, skinned } = $m[50];
-const { hintBot } = $m[75];
+const { hintBot } = $m[76];
 
 const FEATURE = { lane: "road", town: "town", meadow: "field", well: "chapel", orchard: "orchard", river: "river" };
 /** The placement being put together: which tile of the row, where, turned how, and what goes with it: no piece (-1), a steward

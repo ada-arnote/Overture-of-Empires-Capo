@@ -1,0 +1,39 @@
+Capo's free music and sounds (the audio-free pack): every file is free to use and keep, from the sources below.
+CC0-1.0 means its maker gave it to the public domain (https://creativecommons.org/publicdomain/zero/1.0/); no credit is needed, and one is given here.
+Each file was cut, set to one loudness and saved as Ogg Vorbis by tools/audio-pack.mjs. Nothing here is from any game's own music or sounds.
+
+cue-dice-1.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-dice-2.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-dice-3.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-rethrow-1.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-rethrow-2.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-gather-1.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-gather-2.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-gather-3.ogg: Casino sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+cue-steal-1.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-steal-2.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-steal-3.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-march-1.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-march-2.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-march-3.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-capture-1.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-capture-2.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-build-1.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-build-2.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-build-3.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-attacked-1.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-attacked-2.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-attacked-3.ogg: 80 CC0 RPG SFX, by rubberduck. CC0-1.0. https://opengameart.org/content/80-cc0-rpg-sfx
+cue-raid-1.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-raid-2.ogg: RPG sound effects, by Kenney. CC0-1.0. https://opengameart.org/content/50-rpg-sound-effects
+cue-out-1.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-finished-1.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-finished-2.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-age-1.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-age-2.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-truce-1.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+cue-truceEnd-1.ogg: Level up, power up, coin get (13 sounds), by wobbleboxx. CC0-1.0. https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+bed-menu-inn.ogg: Medieval: The Old Tower Inn, by RandomMind. CC0-1.0. https://opengameart.org/content/medieval-the-old-tower-inn
+bed-menu-town.ogg: Town Theme RPG, by cynicmusic. CC0-1.0. https://opengameart.org/content/town-theme-rpg
+bed-banners-battle.ogg: Battle Theme A, by cynicmusic. CC0-1.0. https://opengameart.org/content/battle-theme-a
+bed-banners-caravan.ogg: Desert theme (Caravan), by yd. CC0-1.0. https://opengameart.org/content/desert-theme

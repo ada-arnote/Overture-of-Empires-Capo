@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The table games' cues, made here with the Web Audio API as they are needed: no sound files. Short and quiet, under the
-// player's sound switch and volume (site/shell.js), and silent until a press has woken them.
+// player's sound switch and volume (site/shell.js), and silent until a press has woken them. Where the desktop app has the free
+// music and sounds pack installed (site/soundpack.js), a cue plays its recording instead, one by one as each is ready, and
+// Concerto of Conquest has music under it; with no pack, or for a cue the pack lacks, the cue is made here as before.
 import { audio, settings } from "./shell.js";
+import { bridge } from "./bridge.js";
+import { makeBeds, makePack, takeOf } from "./soundpack.js";
 
 const last = new Map();
 /** One voice: a tone that swells and dies away, gliding to `to` hertz if given. */
@@ -39,10 +43,26 @@ export const CUES = {
 /** How long a cue waits before it may sound again, so a busy moment is not a din. */
 const GAP = { dice: 0.25, march: 0.35, capture: 0.3, build: 0.3, attacked: 1.5, finished: 0.5, truce: 0.5, truceEnd: 0.5, age: 2, out: 2, rethrow: 0.2, raid: 1, steal: 0.5, gather: 0.3 };
 
+const pack = makePack(bridge), decoded = new Map();
+let index = null, warmed = false;
+/** The music under a page (start("banners"), stop()); it only sounds where the pack is installed. */
+export const beds = makeBeds(pack);
+/** Reads the pack's index and decodes its cues once, the first time a cue could sound; a cue not yet decoded is made here. */
+function warm(a) {
+  if (warmed || !bridge?.packs) return;
+  warmed = true;
+  pack.open().then((ix) => {
+    if (!ix) return;
+    index = ix;
+    for (const list of Object.values(ix.cues)) for (const e of list) pack.sound(a, e.file).then((b) => { if (b) decoded.set(e.file, b); });
+  });
+}
+
 /** Play a cue `later` seconds from now. */
 export function play(name, later = 0) {
   const a = audio();
   if (!a || !CUES[name]) return;
+  warm(a);
   const t = a.currentTime + 0.01 + later;
   if (t - (last.get(name) ?? -9) < GAP[name]) return;
   last.set(name, t);
@@ -50,9 +70,16 @@ export function play(name, later = 0) {
     const bus = a.createGain();
     bus.gain.value = 0.5 * (settings.volume / 100) ** 2;
     bus.connect(a.destination);
-    CUES[name](a, bus, t);
+    const take = takeOf(index, decoded, name);
+    if (take) {
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = take.buf; src.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = take.level;
+      src.connect(g).connect(bus); src.start(t);
+    } else CUES[name](a, bus, t);
   } catch { /* a sound is never needed to play */ }
 }
+// Concerto of Conquest has music under it where the pack is installed; the bed waits for a press to wake the sound.
+if (bridge?.packs && /banners/i.test(globalThis.location?.pathname || "")) beds.start("banners");
 
 /**
  * The cues a move makes, by game and by what happened in it. moving: motion is shown, so a capture waits for the piece to arrive.
