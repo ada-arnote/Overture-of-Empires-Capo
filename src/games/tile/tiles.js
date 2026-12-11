@@ -49,7 +49,7 @@ const RIVER_RAW = [
   ["River between two towns", 1, { town: [[1], [3]], river: [[0, 2]], meadow: [[1, 4], [5, 0]] }],
   ["River bend by a town corner", 1, { town: [[0, 1]], river: [[2, 3]], meadow: [[5, 6], [4, 7]] }],
   ["River by a road to a chapel", 1, { well: 1, lane: [[1]], river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
-  ["River bend and road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["River bend and road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4, 7, 0], [5, 6]] }],
   ["Pond", 1, { river: [[0]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
 ];
 /** The orchards (rules version 4, an option): with it on, these many of each plain kind have an orchard in a meadow. */
