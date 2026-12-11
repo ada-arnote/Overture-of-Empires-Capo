@@ -6,7 +6,8 @@
 // You may never leave your own Lodestone open to a strike; a player with no legal move loses, so trapping the rival
 // Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
 // Traditional: 61 cells, twelve stones a side, free placement, no swap and no topple (version 5: as the family plays, each
-// side arranges its own stones and nothing is knocked down), and a count after 40 turns
+// side arranges its own stones and nothing is knocked down), the strike within a tower (version 6: a top stone may strike
+// the rival stone just beneath it, as the fan rules have it), and a count after 40 turns
 // each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
 // 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
 // player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
@@ -15,7 +16,7 @@
 // first move of play the second player may swap sides.
 import { hexBoard } from "../hex.js";
 
-export const KINDS = ["Lodestone", "Warden", "Courier", "Slinger", "Pebble"];
+export const KINDS = ["Commander", "Warden", "Courier", "Slinger", "Pebble"];
 export const LODE = 0, WARDEN = 1, COURIER = 2, SLINGER = 3, PEBBLE = 4;
 /** How many of each kind a side has: on the large board, and in the small Capo set. */
 export const COUNT = [1, 1, 2, 2, 6], SMALL = [1, 1, 2, 1, 4];
@@ -142,6 +143,8 @@ export function rawMoves(p, seat, strikes = false) {
     } else {
       for (const d of kind === PEBBLE ? FORWARD[sideOf(p, seat)] : [0, 1, 2, 3, 4, 5]) { const j = step[i][d]; if (j >= 0) at(j); }
     }
+    // strike within: on top of a tower, strike the rival stone just beneath (Traditional; nothing stands on a Commander)
+    if (p.rule.inner && tier > 1 && ownerOf(c[tier - 2]) !== seat) out.push({ do: "inner", from: i, to: i });
     if (strikes || p.rule.topple === false) continue;
     // topple: beside a rival stack no taller than this stone, knock its top stone to the cell behind
     for (let d = 0; d < 6; d++) {
@@ -203,6 +206,12 @@ export function make(before, m) {
     p.pouch[s][kindOf(struck)]++;
     loud = true;
     events.push({ kind: m.do, seat: s, from: m.from, to: m.to, stone: st, struck, tier: p.cells[m.to].length });
+  } else if (m.do === "inner") {
+    const st = p.cells[m.from].pop(), struck = p.cells[m.from].pop();
+    p.cells[m.from].push(st);
+    p.pouch[s][kindOf(struck)]++;
+    loud = true;
+    events.push({ kind: "inner", seat: s, from: m.from, to: m.from, stone: st, struck, tier: p.cells[m.from].length });
   } else if (m.do === "topple") {
     const step = stepsOf(sizeOf(p)), d = step[m.from].indexOf(m.to), behind = step[m.to][d], st = p.cells[m.to].pop();
     p.cells[behind].push(st);
@@ -253,11 +262,12 @@ function finish(p, winners, why, events) {
 /**
  * The rules a style stands for: Traditional and Capo are fixed; Custom takes every switch. Version 5: Traditional is free
  * placement with no swap and no topple, whatever the opening option says, so the options and their normal values are those
- * of version 4 and a Traditional table set up under 4 but not begun moves up.
+ * of version 4 and a Traditional table set up under 4 but not begun moves up. Version 6: Traditional adds the strike within a
+ * tower, as the fan rules play it; Capo and Custom do not have it.
  */
 export function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
-  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false };
+  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false, inner: true };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
@@ -271,7 +281,7 @@ function puzzleOk(v, size = 3) {
 
 export const stacking = {
   id: "stacking",
-  version: "5",
+  version: "6",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
     seats: { values: [2], normal: 2 },
@@ -308,8 +318,8 @@ export const stacking = {
     if (p.phase === "place") return { position: p, events };
     if (threatened(p, p.seat)) events.push({ kind: "threat", seat: p.seat });
     const played = p.ply - p.began;
-    if (!hasMove(p)) finish(p, [1 - p.seat], threatened(p, p.seat) ? "the rival Lodestone is trapped" : "the rival has no legal move", events);
-    else if (p.goal && p.seat === p.goal.seat && played >= p.goal.turns * 2) finish(p, [1 - p.goal.seat], `the Lodestone was not trapped within ${p.goal.turns} turn${p.goal.turns > 1 ? "s" : ""}`, events);
+    if (!hasMove(p)) finish(p, [1 - p.seat], threatened(p, p.seat) ? "the rival Commander is trapped" : "the rival has no legal move", events);
+    else if (p.goal && p.seat === p.goal.seat && played >= p.goal.turns * 2) finish(p, [1 - p.goal.seat], `the Commander was not trapped within ${p.goal.turns} turn${p.goal.turns > 1 ? "s" : ""}`, events);
     else if (p.quiet >= QUIET) finish(p, [0, 1], `${QUIET / 2} turns each passed without a strike or a topple`, events);
     else if (p.rule.limit && played >= p.rule.limit * 2 + lastOf(p)) {
       const a = countOf(p, 0) + firstOf(p), b = countOf(p, 1), held = stonesOf(p, 0) - stonesOf(p, 1), lead = a - b || held;

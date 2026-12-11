@@ -64,17 +64,18 @@ const trapIn = (v) => (v >= WIN - 2000 ? WIN - v : 0);
 /** Why a move is good, in one sentence, for a hint. */
 export function why(p, m, score = 0) {
   const s = p.seat, q = make(p, m).position, kind = (st) => KINDS[kindOf(st)], at = (i) => nameOf(p, i), plies = trapIn(score);
-  if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Lodestone: they have no legal move left.";
+  if (m.do !== "swap" && !hasMove(q)) return "It traps the rival Commander: they have no legal move left.";
   if (plies) return `It leads to a trap in ${(plies + 1) >> 1} of your turns, whatever they do.`;
   if (score <= -WIN + 2000) return "Every move loses against best play; this one holds out longest.";
   const parts = [];
-  if (threatened(p, s)) parts.push("your Lodestone is open, and this makes it safe");
+  if (threatened(p, s)) parts.push("your Commander is open, and this makes it safe");
   if (m.do === "strike" || m.do === "sling") parts.push(`it takes their ${kind(topOf(p, m.to))} on ${at(m.to)}`);
+  else if (m.do === "inner") parts.push(`it takes their ${kind(p.cells[m.to][p.cells[m.to].length - 2])} from beneath it on ${at(m.to)}`);
   else if (m.do === "topple") parts.push(`it knocks their ${kind(topOf(p, m.to))} off ${at(m.to)}`);
-  else if (m.do === "drop") parts.push(`it brings a ${KINDS[m.kind]} back from your pouch`);
+  else if (m.do === "drop") parts.push(`it brings a ${KINDS[m.kind]} back from your hand`);
   else if (m.do === "move" && p.cells[m.to].length) parts.push(`it climbs to tier ${p.cells[m.to].length + 1}, so its reach grows`);
   else if (m.do === "swap") parts.push("the side that moved first stands better");
-  if (threatened(q, 1 - s)) parts.push("it puts the rival Lodestone in reach, so they must answer");
+  if (threatened(q, 1 - s)) parts.push("it puts the rival Commander in reach, so they must answer");
   if (!parts.length) return "Nothing to take this turn; this is the bot's best by its count of the board.";
   const text = parts.join(", and ");
   return `${text[0].toUpperCase()}${text.slice(1)}.`;

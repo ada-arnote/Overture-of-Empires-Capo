@@ -121,6 +121,19 @@ test("topple knocks a rival top stone to the cell behind; never a Warden, never 
   assert.ok(!has(p, { do: "topple", from: at(0, 0), to: at(1, 0) }), "a ground stone cannot topple a stack of two");
 });
 
+test("version 6, Traditional only: a top stone strikes the rival stone just beneath it, in the rules and in the search", () => {
+  const stones = [...LODES, [1, PEBBLE, 0, 0], [0, COURIER, 0, 0], [0, PEBBLE, 2, 0], [0, PEBBLE, 2, 0]], m = { do: "inner", from: at(0, 0), to: at(0, 0) };
+  assert.ok(!has(bare(stones), m), "not in Custom");
+  const t = bare(stones, { rule: start("t").position.rule });
+  assert.ok(has(t, m));
+  assert.ok(!legalOf(t).some((x) => x.do === "inner" && x.from === at(2, 0)), "never your own stone");
+  assert.ok(legal(flat(t)).some((c) => canon(moveOf(flat(t), c)) === canon(m)));
+  const q = stacking.apply(t, m).position;
+  assert.deepEqual(q.cells[at(0, 0)], [stoneOf(0, COURIER)]);
+  assert.equal(q.pouch[0][PEBBLE], 1);
+  assert.equal(q.quiet, 0);
+});
+
 test("drops go beside your own stacks, never beside the rival Lodestone", () => {
   const p = bare([[0, LODE, -4, 4], [1, LODE, 2, 0], [0, PEBBLE, 0, 0]]);
   p.pouch[0][COURIER] = 1;
@@ -145,7 +158,7 @@ test("you may not leave your Lodestone open, and a trapped Lodestone loses", () 
   };
   const trapped = wall(0);
   assert.ok(threatened(trapped, 0) && !hasMove(trapped, 0));
-  assert.deepEqual(trapped.over, { winners: [1], why: "the rival Lodestone is trapped" });
+  assert.deepEqual(trapped.over, { winners: [1], why: "the rival Commander is trapped" });
 });
 
 test("a player with no legal move loses even when the Lodestone is not open", () => {
@@ -242,7 +255,7 @@ test("Traditional, version 5: free placement, no swap, no topple; the set layout
     assert.equal(p.phase, "place", "every Traditional game opens with free placement, whatever the opening option says");
     assert.ok(p.cells.every((c) => !c.length));
     assert.deepEqual(p.hand, [COUNT, COUNT]);
-    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false });
+    assert.deepEqual(p.rule, { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false, inner: true });
     assert.equal(p.rule.limit, 40, "version 3: a count after 40 turns each");
   }
   for (let layout = 0; layout < 3; layout++) {
@@ -405,7 +418,7 @@ test("a hint names the move and says why; a trap is called a trap", () => {
   const z = PUZZLES[1], p = createMatch(stacking, { seed: "h", options: { style: "custom", size: 3, puzzle: optionOf(z) } }).position;
   const h = drain(hinting(p, 3));
   assert.deepEqual(h.move, z.answer);
-  assert.match(h.why, /traps the rival Lodestone/);
+  assert.match(h.why, /traps the rival Commander/);
   const q = bare([...LODES, [0, PEBBLE, 0, 0], [1, COURIER, 0, -1]]);
   assert.match(why(q, { do: "strike", from: at(0, 0), to: at(0, -1) }), /takes their Courier/);
   assert.equal(drain(hinting(start("f", { opening: "free" }).position, 1)), null, "no hints while placing");
