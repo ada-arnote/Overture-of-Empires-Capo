@@ -5,7 +5,7 @@ import { FARM_PAYS, NONE, act, cellsOf, fable, groupsOf, nameOf, territories, up
 import { villageName } from "../src/games/fable/names.js";
 import { createMatch } from "../src/core/index.js";
 
-export const RANKS = ["", "scout", "guard", "captain", "marshal"];
+export const RANKS = ["", "farmhand", "pikeman", "knight", "lord"];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The seat whose turn began with this move (before -> after), or -1. */
@@ -89,7 +89,7 @@ export function tellTurn(steps, after, seat, names) {
   const out = [];
   if (took.length) out.push(`${names[seat]} took ${plural(took.length, "hex", "hexes")}${from}${claimed ? `, and claimed ${claimed}` : ""}.${cut ? ` It cut land in two${cut === 2 ? " twice" : cut > 2 ? ` ${cut} times` : ""}.` : ""}`);
   else if (claimed) out.push(`${names[seat]} claimed ${plural(claimed, "hex", "hexes")}.`);
-  const built = [raised && `raised ${plural(raised, "scout")}`, made.length && `made ${made.length === 1 ? `a ${made[0]}` : `${made.length} higher ranks`}`, forts && `built ${plural(forts, "fort")}`, farms && `planted ${plural(farms, "farm")}`].filter(Boolean);
+  const built = [raised && `raised ${plural(raised, "farmhand")}`, made.length && `made ${made.length === 1 ? `a ${made[0]}` : `${made.length} higher ranks`}`, forts && `built ${plural(forts, "tower")}`, farms && `planted ${plural(farms, "farm")}`].filter(Boolean);
   if (built.length) { const t = built.join(", "); out.push(`${out.length ? "" : `${names[seat]} `}${out.length ? t[0].toUpperCase() + t.slice(1) : t}.`); }
   if (!out.length) out.push(`${names[seat]} held still.`);
   out.push(`Holds ${plural(land1, "hex", "hexes")}${d > 0 ? `, ${d} more` : d < 0 ? `, ${-d} fewer` : ""}.`);
@@ -132,7 +132,7 @@ export function storyLines(st, names) {
   const out = [];
   if (st.win >= 0) out.push(st.since > 1 ? `${names[st.win]} led from round ${st.since} to the end.` : st.since === 1 ? `${names[st.win]} led from the first round to the end.` : `${names[st.win]} took the lead only at the very end.`);
   const d = st.decisive;
-  if (d) out.push(`The decisive fight: in round ${d.round}, ${names[d.seat]}'s ${RANKS[d.rank]} took ${d.place} from ${names[d.was]}${d.village ? " and its village fell" : d.unit ? `, and their ${RANKS[d.unit]} fell` : ""}.${d.cut ? ` It left ${plural(d.cut, "hex", "hexes")} of their land without a purse.` : ""}`);
+  if (d) out.push(`The decisive fight: in round ${d.round}, ${names[d.seat]}'s ${RANKS[d.rank]} took ${d.place} from ${names[d.was]}${d.village ? " and its hall fell" : d.unit ? `, and their ${RANKS[d.unit]} fell` : ""}.${d.cut ? ` It left ${plural(d.cut, "hex", "hexes")} of their land without a purse.` : ""}`);
   const h = st.held;
   if (h) out.push(h.round ? `${names[h.seat]} held out${st.many ? " longest of the rest," : ""} to round ${h.round}.` : `${names[h.seat]} still held ${plural(h.land, "hex", "hexes")} at the end.`);
   return out;

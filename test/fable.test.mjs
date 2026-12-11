@@ -320,7 +320,7 @@ test("a game by link may seat a hard bot", () => {
 // fable first hook (rules 9): the first game a newcomer plays
 test("a dealt island gives every side the same coin, shared by land; of two or three all but the second, of four or five the first, start a little richer", () => {
   assert.deepEqual([2, 3, 4, 5, 6].map((n) => Array.from({ length: n }, (_, s) => edgeOf(n, s))), [[EDGE, 0], [EDGE, 0, EDGE], [EDGE, 0, 0, 0], [3, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]);
-  for (const style of ["classic", "custom"]) for (const seats of [2, 3, 4, 5, 6]) for (const seed of ["a", "b", "c"]) {
+  for (const style of ["custom"]) for (const seats of [2, 3, 4, 5, 6]) for (const seed of ["a", "b", "c"]) { // Traditional gives each territory its own (rules 11)
     const p = createMatch(fable, { seed, options: { style, seats, size: seats > 3 ? "large" : "medium" } }).position, coin = [];
     for (let s = 0; s < seats; s++) {
       const ts = territories(p, s), paid = s === p.seat ? ts.reduce((n, t) => n + t.net, 0) : 0, held = ts.reduce((n, t) => n + t.cells.length, 0);
@@ -332,7 +332,7 @@ test("a dealt island gives every side the same coin, shared by land; of two or t
   }
 });
 test("upcoming names who plays next: of two with the first seat turning, a rival moves twice in a row at a round's end", () => {
-  const m = createMatch(fable, { seed: "u", options: { style: "classic", seats: 2 } });
+  const m = createMatch(fable, { seed: "u", options: { style: "custom", seats: 2 } }); // Custom still turns the first seat
   assert.deepEqual(upcoming(m.position, 3), [{ seat: 1, round: 1 }, { seat: 1, round: 2 }, { seat: 0, round: 2 }]);
   m.play({ do: "end" });
   m.play({ do: "end" });
@@ -341,13 +341,32 @@ test("upcoming names who plays next: of two with the first seat turning, a rival
   assert.deepEqual(upcoming(m.position, 2), [{ seat: 0, round: 3 }, { seat: 1, round: 3 }], "then the first seat has two running");
   const same = createMatch(fable, { seed: "u", options: { style: "custom", order: "fixed", seats: 2 } }).position;
   assert.deepEqual(upcoming(same, 2), [{ seat: 1, round: 1 }, { seat: 0, round: 2 }]);
-  const three = createMatch(fable, { seed: "u", options: { style: "classic", seats: 3 } }).position;
+  const three = createMatch(fable, { seed: "u", options: { style: "custom", seats: 3 } }).position;
   assert.deepEqual(upcoming(three, 3).map((x) => x.seat), [1, 2, 1], "of three, nobody moves twice running");
-  assert.equal(upcoming(three, 2).length, 2); assert.deepEqual(three, createMatch(fable, { seed: "u", options: { style: "classic", seats: 3 } }).position, "it changes nothing");
+  assert.equal(upcoming(three, 2).length, 2); assert.deepEqual(three, createMatch(fable, { seed: "u", options: { style: "custom", seats: 3 } }).position, "it changes nothing");
 });
 test("Play's first game, a person against an easy bot, replays from its seed and moves", () => {
   const m = botGame(fable, choose, { seed: "first game", options: { style: "classic", seats: 2, rounds: 10 }, tiers: ["normal", "easy"], each: sound });
   ended(m, 2);
   replays(m, [fable]);
   sameEachStep(m);
+});
+
+test("Traditional (rules 11): land dealt at random, each territory its own savings, no truce, a fixed order, and the others' offer to surrender", async () => {
+  const { offered } = await import("../src/games/fable/rules.js");
+  for (const seed of ["a", "b", "c"]) {
+    const p = createMatch(fable, { seed, options: { style: "classic", seats: 3 } }).position, land = p.water.filter((w) => !w).length;
+    assert.equal([0, 1, 2].reduce((n, s) => n + cellsOf(p, s), 0), land, "every hex is dealt");
+    for (let s = 0; s < 3; s++) for (const t of territories(p, s)) assert.equal(t.purse - (s === p.seat ? t.net : 0), Math.min(t.cells.length * 2, 10), "its own savings");
+    assert.deepEqual(upcoming(p, 4).map((x) => x.seat), [1, 2, 0, 1], "the same order every round");
+  }
+  const counts = new Set(["a", "b", "c", "d"].map((seed) => cellsOf(createMatch(fable, { seed, options: { style: "classic", seats: 2 } }).position, 0)));
+  assert.ok(counts.size > 1, "the deal is not even");
+  const p = createMatch(fable, { seed: "t", options: { style: "classic", seats: 2 } }).position;
+  assert.equal(p.rule.opening, "open");
+  const q = { ...p, owner: p.owner.map((o, i) => (o === NONE ? o : i % 7 ? 0 : 1)) };
+  assert.ok(offered(q, 0) && fable.moves(q).some((m) => m.do === "accept"), "far ahead: the others offer to surrender");
+  assert.ok(!offered(q, 1) && !offered({ ...q, rule: { ...q.rule, offer: "none" } }, 0), "only to the one far ahead, and only with the rule");
+  const won = fable.apply(q, { do: "accept" }, null).position;
+  assert.deepEqual(won.over, { winners: [0], why: "the others surrendered" });
 });

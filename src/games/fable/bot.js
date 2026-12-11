@@ -120,6 +120,7 @@ export function* thinking(p, dice, tier = "normal") {
   if (tier === "random") return dice.pick(fable.moves(p).filter((m) => m.do !== "concede"));
   const me = p.seat, gentle = tier === "gentle", noise = tier === "easy" || gentle ? 420 : tier === "hard" ? 6 : 20, all = gentle ? mild(p, fable.moves(p)) : fable.moves(p), read = tier === "hard" ? keen : value, base = read(p, me) + 5;
   if (all.some((m) => m.do === "concede") && hopeless(p, me)) return { do: "concede" };
+  if (all.some((m) => m.do === "accept")) return { do: "accept" }; // the others offer to surrender: take the win
   let best = { do: "end" }, score = base, n = 0;
   for (const m of p.classic ? sensible(p, all) : all.filter((x) => x.to !== undefined)) { // a small island can be read in full
     const raw = read(act(p, m).position, me), v = free(p, m) ? (raw > base ? raw : -Infinity) : raw + dice.below(noise); // a free step must gain, or a bot could walk all day
