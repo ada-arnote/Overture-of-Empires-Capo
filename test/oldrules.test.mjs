@@ -18,8 +18,8 @@ const drain = (t) => { for (let n = 0; ; n++) { const s = t.next(); if (s.done) 
 test("old hints: today's game hints with the page's bot; an old tile or garden game had no hint, so there is none", () => {
   const mine = { choose() {}, explain() {}, thinking() {} };
   for (const id of ["tile", "garden", "stacking"]) assert.equal(hintBot(CURRENT[id], CURRENT[id], mine, ["choose"]), mine, id);
-  assert.equal(hintBot(OLD.tile[0], CURRENT.tile, mine, ["choose", "explain"]), null, "tile 1 suggested no moves");
-  assert.equal(hintBot(OLD.garden[0], CURRENT.garden, mine, ["thinking", "explain"]), null, "garden 1 gave no hints");
+  assert.equal(hintBot(OLD.tile.find((g) => g.version === "1"), CURRENT.tile, mine, ["choose", "explain"]), null, "tile 1 suggested no moves");
+  assert.equal(hintBot(OLD.garden.find((g) => g.version === "1"), CURRENT.garden, mine, ["thinking", "explain"]), null, "garden 1 gave no hints");
   assert.match(page("tile.js"), /\$\("hint"\)\.hidden = !hinter\(T\);/, "tile hides Suggest a move then");
   assert.match(page("tile.js"), /k === "h" && !\$\("hint"\)\.hidden/, "and H does nothing");
   assert.match(page("garden.js"), /\$\("hint"\)\.hidden = [^;]*!hinter\(T\);/, "garden hides Hint then");
