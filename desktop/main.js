@@ -17,6 +17,7 @@ import { CHANNEL, createUpdates } from "./updates.js";
 import { BRIDGE_SCRIPT, chooseGame, createServe, NO_UPDATE, servedVersion } from "./game.js";
 import { UPDATE_KEYS } from "./keys/update-keys.js";
 import { createPacks } from "./packs.js";
+import { withRepoPacks } from "./devpacks.js";
 import { asker, frameAllowed, goTo, pageHeaders, stageOn, stageScript } from "./frames.js";
 import { createQuit } from "./quit.js";
 import { SCHEME as LINK_SCHEME, targetFromArgs } from "./openlink.js";
@@ -276,6 +277,7 @@ app.whenReady().then(async () => {
   serve = createServe(game, SHIPPED, TYPES);
   if (game.fromDepot === false && game.why !== NO_UPDATE) updates.notice(`${game.why} The app runs the copy it came with.`);
   packs = createPacks({ depot, keys: UPDATE_KEYS, shell: app.getVersion(), fetch: globalThis.fetch });
+  if (DEV) packs = withRepoPacks(packs, ROOT); // the repository's packs/ as if installed, for work on the app only (devpacks.js)
   // Keys are encrypted by the system (DPAPI on Windows). On Linux, "basic_text" is a fixed password, not a keychain:
   // treated as no encryption, so no key is kept.
   const crypt = {
