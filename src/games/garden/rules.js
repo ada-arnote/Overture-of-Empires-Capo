@@ -7,9 +7,14 @@
 // otherwise, at the turn limit, the count decides. The second gardener may swap sides after the first sow.
 // Traditional is the genre as it is remembered: a wide bed, home beds to sow from, long shifts, most links at the end.
 // Capo is our own quick game: a smaller bed, sow on any rim cell, short shifts, points at the end. Custom is every switch.
+// Version 3: Traditional plays as the original (no swap, the first plant on your own home bed, each kind its own reach); a
+// Stone and a Stake for each gardener, set in place of a free sow (pieces); and Custom switches: the opening, entry by gates,
+// facing kinds barred, the count when a pouch is empty, and a ring that need not win.
 import { hexBoard } from "../hex.js";
 
-export const NONE = -1, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000;
+export const NONE = -1, STONE = 2, KINDS = 5, EACH = 3, POND = 1, WIN = 1000000; // a Stone stands in the bed's owner list as 2, with no kind
+/** How far a shift goes, for each kind, when the reach switch says "kind". */
+export const REACH = [2, 3, 4, 2, 3];
 /** The kinds, in order round the wheel. Working names. */
 export const PLANTS = ["Reed", "Fern", "Sedge", "Thistle", "Clover"];
 /** Two kinds link when they stand side by side on the wheel. */
@@ -20,7 +25,7 @@ export const overgrows = (a, b) => (b - a + KINDS) % KINDS === 2;
 export const SWITCHES = {
   size: { values: [4, 5], normal: 5 }, // the bed's radius: 61 or 91 cells, the pond in the middle
   sowing: { values: ["beds", "rim"], normal: "beds" }, // beds: your three home beds; rim: any empty cell on the edge
-  reach: { values: [2, 3, 4], normal: 3 }, // how far a shift may go
+  reach: { values: [2, 3, 4, "kind"], normal: 3 }, // how far a shift may go; "kind": each kind its own (REACH)
   span: { values: [3, 4, 5, 10], normal: 10 }, // how far apart two plants may stand and still link: 10 is any length on these beds
   bonus: { values: [true, "any", false], normal: true }, // a shift that makes a new link earns a free sow; with "any", a sow that makes one does too (but not the free sow itself)
   overgrow: { values: ["pouch", "removed", "off"], normal: "pouch" }, // what happens to an overgrown plant
@@ -31,10 +36,16 @@ export const SWITCHES = {
   first: { values: [0, 1, 2], normal: 1 }, // at the count, the first gardener adds this much, as the second has the last move
   tie: { values: ["shared", "second"], normal: "second" }, // equal counts: the garden is shared, or goes to the second gardener (with first 1, the first's half link)
   hedge: { values: [false, true], normal: false }, // a link grows a hedge: the rival may not sow on the cells between its plants, or shift onto or through them
+  opening: { values: ["any", "home"], normal: "any" }, // the first plant of the game: on any empty cell, or only where you may sow
+  pieces: { values: [false, true], normal: false }, // each gardener holds a Stone and a Stake, set in place of a free sow
+  entry: { values: ["beds", "gates"], normal: "beds" }, // gates: you may sow only on the corner cell of each of your corners
+  facing: { values: [false, true], normal: false }, // no move may leave two opposed kinds on one line with nothing between (a shift that overgrows is let off)
+  end: { values: ["limit", "reserve"], normal: "limit" }, // reserve: the count also comes when a gardener ends a turn with an empty pouch
+  ring: { values: [true, false], normal: true }, // a ring round the pond wins; off, it does not
 };
 const normal = () => Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v.normal]));
 const SETS = {
-  classic: () => normal(),
+  classic: (o) => ({ ...normal(), swap: false, opening: "home", reach: "kind", pieces: !!o.pieces, tie: "shared" }), // Traditional plays as the original; equal counts share the garden (tuned by bot series: see tools/garden.mjs)
   ours: (o) => ({ ...normal(), size: 4, sowing: "rim", reach: 2, limit: o.rounds, score: "points", bonus: "any", hedge: true, first: 0, tie: "shared" }), // tuned by bot series: see tools/garden.mjs
 };
 
@@ -73,11 +84,15 @@ export function bedOf(radius) {
     for (let x = s; x !== NONE && !pond[x]; x = step[x][d]) { segOf[d][x] = segs.length; line.push(x); }
     segs.push({ d, cells: line });
   }
-  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, sector, segs, segOf });
+  // the gates: the corner cell of each of a gardener's corners
+  const gate = [0, 1].map((s) => { const mine = b.cells.map(() => false); b.corners.forEach((c, k) => { if (k % 2 === s) mine[c] = true; }); return mine; });
+  const made = Object.freeze({ radius, size: b.size, cells: b.cells, near: b.near, corners: b.corners, ring, step, pond, rim, turn, home, gate, sector, segs, segOf });
   beds.set(radius, made);
   return made;
 }
 export const boardOf = (p) => bedOf(p.rule.size);
+/** Where a gardener may sow after the opening: the flags of their gates, their home beds or the rim. */
+export const entryOf = (p, seat) => { const g = boardOf(p); return p.rule.entry === "gates" ? g.gate[seat] : p.rule.sowing === "rim" ? g.rim : g.home[seat]; };
 export const nameOf = (p, i) => { const [q, r] = boardOf(p).cells[i], R = p.rule.size; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 
 // ---- links, chains and the ring ----
@@ -159,8 +174,14 @@ export const scoreOf = (p, seat) => linksOf(p, seat).length + (p.rule.score === 
 // ---- moves ----
 /** The empty cells a gardener may sow on. */
 export function sowable(p, seat, hedged = hedgesOf(p, 1 - seat)) {
-  const g = boardOf(p), out = [], open = p.rule.swap && p.done === 0; // with the swap on, the first sow of the game may go on any cell: the opening is a choice worth swapping for, or not
-  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c] && (open || (p.rule.sowing === "rim" ? g.rim[c] : g.home[seat][c]))) out.push(c);
+  const g = boardOf(p), out = [], open = p.rule.opening === "any" && p.done === 0, ok = entryOf(p, seat); // opening "any": the first sow of the game may go on any cell (with the swap on, a choice worth swapping for, or not)
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c] && (open || ok[c])) out.push(c);
+  return out;
+}
+/** The empty cells a gardener may set their Stone on: any but the pond and the cells under their rival's hedges. */
+export function stoneCells(p, seat, hedged = hedgesOf(p, 1 - seat)) {
+  const g = boardOf(p), out = [];
+  for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === NONE && !g.pond[c] && !hedged[c]) out.push(c);
   return out;
 }
 /** The cells under a gardener's hedges, when hedges are on: the empty cells between two plants they have linked. Their rival may not sow there or shift onto or through them. */
@@ -172,28 +193,47 @@ export function hedgesOf(p, seat) {
 }
 /** Where a plant may shift: along a line through empty cells, up to the reach; the last may hold a rival plant it overgrows. */
 export function shiftsFrom(p, c, hedged = hedgesOf(p, 1 - p.owner[c])) {
-  const g = boardOf(p), out = [], seat = p.owner[c];
+  const g = boardOf(p), out = [], seat = p.owner[c], reach = p.rule.reach === "kind" ? REACH[p.kind[c]] : p.rule.reach;
   for (let d = 0; d < 6; d++) {
     let x = c;
-    for (let n = 0; n < p.rule.reach; n++) {
+    for (let n = 0; n < reach; n++) {
       x = g.step[x][d];
       if (x === NONE || g.pond[x] || hedged[x]) break;
       if (p.owner[x] === NONE) { out.push(x); continue; }
-      if (p.owner[x] !== seat && p.rule.overgrow !== "off" && overgrows(p.kind[c], p.kind[x])) out.push(x);
+      // a Stone stops a shift; a staked plant is not overgrown
+      if (p.owner[x] !== seat && p.owner[x] !== STONE && p.stake[p.owner[x]] !== x && p.rule.overgrow !== "off" && overgrows(p.kind[c], p.kind[x])) out.push(x);
       break;
     }
   }
   return out;
 }
-/** Every sow and shift open to a gardener, whether or not it is their turn. */
-export function movesFor(p, seat, { sow = true, shift = true } = {}) {
-  const out = [];
-  const hedged = hedgesOf(p, 1 - seat);
+/**
+ * Would this sow or shift leave two plants of opposed kinds (one overgrows the other), whoever owns them, on one line with
+ * nothing between? Only the pairs it makes are read: the new plant with the first plant each way, and the two plants a vacated
+ * cell leaves side by side. A Stone, the pond or the edge is something between. A shift that ends by overgrowing is let off.
+ */
+export function faces(p, m) {
+  if (m.do === "shift" && p.owner[m.to] !== NONE) return false;
+  const g = boardOf(p), mine = m.do === "sow" ? m.kind : p.kind[m.from];
+  const look = (c) => (c === m.to ? mine : c === m.from ? -1 : p.owner[c] === NONE ? -1 : p.owner[c] === STONE ? -2 : p.kind[c]); // a kind, -1 empty, -2 a Stone
+  const first = (c, d) => { for (let x = g.step[c][d]; x !== NONE && !g.pond[x]; x = g.step[x][d]) { const k = look(x); if (k !== -1) return k; } return -2; };
+  const opposed = (a, b) => a >= 0 && b >= 0 && (overgrows(a, b) || overgrows(b, a));
+  for (let d = 0; d < 6; d++) if (opposed(mine, first(m.to, d))) return true;
+  if (m.do === "shift") for (let d = 0; d < 3; d++) if (opposed(first(m.from, d), first(m.from, d + 3))) return true;
+  return false;
+}
+/** Every sow and shift open to a gardener, whether or not it is their turn; with `piece`, their Stone and Stake too (set in place of a free sow). */
+export function movesFor(p, seat, { sow = true, shift = true, piece = false } = {}) {
+  const out = [], hedged = hedgesOf(p, 1 - seat), bar = p.rule.facing;
   if (sow) {
     const cells = sowable(p, seat, hedged);
-    for (let k = 0; k < KINDS; k++) if (p.pouch[seat][k] > 0) for (const to of cells) out.push({ do: "sow", kind: k, to });
+    for (let k = 0; k < KINDS; k++) if (p.pouch[seat][k] > 0) for (const to of cells) { const m = { do: "sow", kind: k, to }; if (!bar || !faces(p, m)) out.push(m); }
   }
-  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c, hedged)) out.push({ do: "shift", from: c, to });
+  if (shift) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) for (const to of shiftsFrom(p, c, hedged)) { const m = { do: "shift", from: c, to }; if (!bar || !faces(p, m)) out.push(m); }
+  if (piece && p.rule.pieces) {
+    if (p.held[seat][0]) for (const to of stoneCells(p, seat, hedged)) out.push({ do: "stone", to });
+    if (p.held[seat][1]) for (let c = 0; c < p.owner.length; c++) if (p.owner[c] === seat) out.push({ do: "stake", to: c });
+  }
   return out;
 }
 /**
@@ -214,7 +254,7 @@ function ringsAfter(p, seat, m, base) {
 /** The moves that would close a ring for a gardener at once, if it were their turn. With `one`, stop at the first. */
 export function closers(p, seat, one = false) {
   const out = [];
-  if (plantsOf(p, seat) + (pouchOf(p, seat) ? 1 : 0) < 4) return out; // the shortest ring has four plants
+  if (!p.rule.ring || plantsOf(p, seat) + (pouchOf(p, seat) ? 1 : 0) < 4) return out; // the shortest ring has four plants
   const q = { ...p, owner: [...p.owner], kind: [...p.kind], seat }, base = linksOf(q, seat), g = boardOf(p), span = p.rule.span, ends = new Map();
   /** The kinds of the gardener's plants a plant sown on a cell would meet first along its six ways, within the span. */
   const near = (c) => {
@@ -236,12 +276,22 @@ export function closers(p, seat, one = false) {
   return out;
 }
 
-const copy = (p) => ({ ...p, owner: [...p.owner], kind: [...p.kind], pouch: p.pouch.map((x) => [...x]), took: [...p.took], made: [...p.made], warned: [...p.warned] });
+const copy = (p) => ({ ...p, owner: [...p.owner], kind: [...p.kind], pouch: p.pouch.map((x) => [...x]), took: [...p.took], made: [...p.made], warned: [...p.warned], held: p.held.map((x) => [...x]), stake: [...p.stake] });
 const key = (a, b) => (a < b ? `${a}.${b}` : `${b}.${a}`);
 
 /** Put a sow or shift on the bed, nothing more: no turn passes and no ring is looked for. */
 function place(before, m) {
   const p = copy(before), s = p.seat, events = [];
+  if (m.do === "stone") {
+    p.owner[m.to] = STONE; p.held[s][0] = 0;
+    events.push({ kind: "stone", seat: s, at: m.to });
+    return { position: p, events, fresh: 0 };
+  }
+  if (m.do === "stake") {
+    p.stake[s] = m.to; p.held[s][1] = 0;
+    events.push({ kind: "stake", seat: s, at: m.to, plant: p.kind[m.to] });
+    return { position: p, events, fresh: 0 };
+  }
   if (m.do === "sow") {
     p.owner[m.to] = s; p.kind[m.to] = m.kind; p.pouch[s][m.kind] -= 1;
     events.push({ kind: "sow", seat: s, plant: m.kind, at: m.to });
@@ -257,6 +307,7 @@ function place(before, m) {
     events.push({ kind: "overgrow", seat: s, plant, was, lost, at: m.to, back: p.rule.overgrow === "pouch" });
   }
   p.owner[m.to] = s; p.kind[m.to] = plant; p.owner[m.from] = NONE; p.kind[m.from] = NONE;
+  if (p.stake[s] === m.from) p.stake[s] = m.to; // the Stake goes with its plant
   events.unshift({ kind: "shift", seat: s, plant, from: m.from, at: m.to });
   const fresh = linksOf(p, s).filter(([a, b]) => !had.has(key(a, b))).length; // a link carried along by the shifted plant is not new
   if (fresh) { p.made[s] += fresh; events.push({ kind: "link", seat: s, n: fresh }); }
@@ -278,31 +329,34 @@ export function step(before, m, call = false) {
     // the second gardener takes the first sow as their own: the bed turns a sixth round, so it stands on their side, and the pouches change hands
     const g = boardOf(before), p = copy(before);
     p.owner = p.owner.map(() => NONE); p.kind = p.kind.map(() => NONE);
-    before.owner.forEach((o, c) => { if (o !== NONE) { p.owner[g.turn[c]] = 1 - o; p.kind[g.turn[c]] = before.kind[c]; } });
+    before.owner.forEach((o, c) => { if (o !== NONE) { p.owner[g.turn[c]] = o === STONE ? STONE : 1 - o; p.kind[g.turn[c]] = before.kind[c]; } });
     p.pouch = [before.pouch[1], before.pouch[0]].map((x) => [...x]);
+    p.held = [before.held[1], before.held[0]].map((x) => [...x]);
+    p.stake = [before.stake[1], before.stake[0]].map((c) => (c === NONE ? NONE : g.turn[c]));
     made = { position: p, events: [{ kind: "swap", seat: p.seat }], fresh: 0 };
   } else if (m.do === "skip" || m.do === "pass") made = { position: copy(before), events: [{ kind: m.do, seat: before.seat }], fresh: 0 };
   else made = place(before, m);
   const { position: p, events, fresh } = made, s = p.seat;
   p.offer = false;
-  const mine = ringOf(p, s), theirs = mine ? null : ringOf(p, 1 - s);
+  const mine = p.rule.ring ? ringOf(p, s) : null, theirs = mine || !p.rule.ring ? null : ringOf(p, 1 - s);
   if (mine || theirs) {
     const w = mine ? s : 1 - s;
     events.push({ kind: "ring", seat: w, cells: mine || theirs });
     finish(p, [w], "closed a ring round the pond", events);
     return { position: p, events };
   }
-  if (fresh && (m.do === "shift" ? p.rule.bonus : p.rule.bonus === "any" && !before.free) && pouchOf(p, s) && sowable(p, s).length) {
+  if (fresh && (m.do === "shift" ? p.rule.bonus : p.rule.bonus === "any" && !before.free) && (p.rule.pieces ? movesFor(p, s, { shift: false, piece: true }).length : pouchOf(p, s) && sowable(p, s).length)) { // with pieces, the free sow is a choice: a plant, the Stone or the Stake
     p.free = true;
     events.push({ kind: "free", seat: s });
     return { position: p, events };
   }
   p.free = false;
   if (m.do !== "swap") p.done += 1; // a swap is not counted among the turns: the first gardener, now on the other side, still has the last move
-  if (p.done >= 2 * p.rounds) {
-    const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links";
+  const spent = p.rule.end === "reserve" && m.do !== "swap" && pouchOf(p, s) === 0; // reserve: the count also comes when a gardener ends a turn with an empty pouch
+  if (p.done >= 2 * p.rounds || spent) {
+    const a = scoreOf(p, 0), b = scoreOf(p, 1), what = p.rule.score === "points" ? "points" : "links", when = p.done >= 2 * p.rounds ? "at the end" : "once a pouch ran empty";
     const shared = a === b && p.rule.tie !== "second";
-    finish(p, shared ? [0, 1] : [a > b ? 0 : 1], shared ? `had as many ${what} at the end` : a === b ? `had as many ${what} at the end, and equal counts go to the second gardener` : `had the most ${what} at the end`, events);
+    finish(p, shared ? [0, 1] : [a > b ? 0 : 1], shared ? `had as many ${what} ${when}` : a === b ? `had as many ${what} ${when}, and equal counts go to the second gardener` : `had the most ${what} ${when}`, events);
     return { position: p, events };
   }
   p.seat = 1 - s;
@@ -319,7 +373,7 @@ export function step(before, m, call = false) {
 }
 
 export const garden = {
-  id: "garden", version: "2",
+  id: "garden", version: "3",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "ours" }, seats: { values: [2], normal: 2 }, rounds: { values: [16, 24, 32], normal: 24 },
     ...SWITCHES,
@@ -330,20 +384,33 @@ export const garden = {
     const g = bedOf(rule.size), none = () => g.cells.map(() => NONE);
     return {
       style: o.style, classic: o.style !== "ours", rule, seats: 2, owner: none(), kind: none(), pouch: [0, 1].map(() => Array(KINDS).fill(EACH)),
-      took: [0, 0], made: [0, 0], warned: [0, 0], seat: 0, done: 0, round: 1, rounds: rule.limit, free: false, offer: false, over: null,
+      took: [0, 0], made: [0, 0], warned: [0, 0], held: [0, 1].map(() => (rule.pieces ? [1, 1] : [0, 0])), stake: [NONE, NONE], seat: 0, done: 0, round: 1, rounds: rule.limit, free: false, offer: false, over: null,
     };
   },
   turn: (p) => (p.over ? null : p.seat),
 
-  /** A sow or a shift; after a shift that made a link, a free sow or a skip; for the second gardener's first turn, a swap too. */
+  /** A sow or a shift; after a move that made a link, a free sow (with pieces, or a Stone or a Stake) or a skip; for the second gardener's first turn, a swap too. */
   moves(p) {
     if (p.over) return [];
-    if (p.free) return [...movesFor(p, p.seat, { shift: false }), { do: "skip" }];
+    if (p.free) return [...movesFor(p, p.seat, { shift: false, piece: true }), { do: "skip" }];
     const out = movesFor(p, p.seat);
     if (p.offer) out.push({ do: "swap" });
     return out.length ? out : [{ do: "pass" }];
   },
 
+  /** The quick test of one move, the same answer as finding it in the list. */
+  allows(p, m) {
+    if (p.over || !m || typeof m !== "object" || Array.isArray(m)) return false;
+    const s = p.seat, keys = Object.keys(m).sort().join(), n = p.owner.length, cell = (c) => Number.isInteger(c) && c >= 0 && c < n;
+    if (m.do === "swap") return keys === "do" && !p.free && !!p.offer;
+    if (m.do === "skip") return keys === "do" && !!p.free;
+    if (m.do === "pass") return keys === "do" && !p.free && !p.offer && movesFor(p, s).length === 0;
+    if (m.do === "sow") return keys === "do,kind,to" && Number.isInteger(m.kind) && m.kind >= 0 && m.kind < KINDS && cell(m.to) && p.pouch[s][m.kind] > 0 && sowable(p, s).includes(m.to) && !(p.rule.facing && faces(p, m));
+    if (m.do === "shift") return keys === "do,from,to" && !p.free && cell(m.from) && cell(m.to) && p.owner[m.from] === s && shiftsFrom(p, m.from, hedgesOf(p, 1 - s)).includes(m.to) && !(p.rule.facing && faces(p, m));
+    if (m.do === "stone") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][0] && cell(m.to) && stoneCells(p, s).includes(m.to);
+    if (m.do === "stake") return keys === "do,to" && !!p.free && p.rule.pieces && !!p.held[s][1] && cell(m.to) && p.owner[m.to] === s;
+    return false;
+  },
   apply: (before, m) => step(before, m, true),
   result: (p) => p.over,
 };

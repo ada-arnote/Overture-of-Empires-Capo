@@ -10,7 +10,14 @@
 // furthest behind (the last of them in turn order if several are level).
 // Version 3 (fairness): in a game of one season, everyone but the last player in turn order starts with 3 points. The last
 // player lays the last tile and scores the end knowing it: in bot games that was worth about 3 points to them.
-import { KINDS, LENGTHS, ORDER, ROTS, START, edgeOf, featAt } from "./tiles.js";
+// Version 4 (ruling 191): Traditional plays as the original. Its own mix and start tile (a town edge and lane), seven
+// stewards, the whole box (71 tiles) at every number of seats with no spares, no double lanes between town gates,
+// meadows worth 3 a finished town and nothing for wells, and no head start: the last seat's edge is back, and reported.
+// Capo and Custom play as before unless Custom turns the new switches.
+// Two options for Traditional and Custom: the river (laid first, from its source to a pond, every tile at its open end,
+// never two bends the same way in a row) and orchards with a keeper (one more piece a seat, only for a well or an
+// orchard, which a player may call home instead of sending a steward, scoring what it stands in then).
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withOrchards } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -21,12 +28,21 @@ export const SWITCHES = {
   meadows: { values: [false, true], normal: true }, // stewards in meadows, scored at the end
   seasons: { values: [1, 3], normal: 1 }, // three: the bag is played in thirds, each ending with half scores and every steward home
   stewards: { values: [4, 5, 6, 7], normal: 6 },
-  length: { values: ["short", "normal", "long"], normal: "normal" },
+  length: { values: ["short", "normal", "long", "full"], normal: "normal" }, // full: the whole box but the start tile
   rest: { values: ["none", "half", "tile"], normal: "tile" }, // what an unfinished lane, town or well scores at the end
+  mix: { values: ["ours", "original"], normal: "ours" }, // which tiles are in the box, and which starts the countryside
+  gates: { values: [true, false], normal: true }, // a lane between two town gates scores 2 a tile
+  fields: { values: ["ours", "original"], normal: "ours" }, // a meadow: 2 a finished town and 1 a well, or 3 a finished town
+  head: { values: [true, false], normal: true }, // in one season, everyone but the last seat starts with a few points
+  scoring: { values: ["modern", "older"], normal: "modern" }, // older: a town of two tiles scores 1 a tile; meadows score by the town
+  river: { values: [false, true], normal: false }, // the river: about a dozen tiles laid first
+  abbey: { values: [false, true], normal: false }, // orchards on some plain tiles, and a keeper for each seat
 };
+/** The switches a rule set leaves to the players: the expansions, in Traditional. */
+const OPEN = { classic: ["river", "abbey"], ours: [] };
 const SETS = {
-  classic: { choice: 1, meadows: true, seasons: 1, stewards: 6, length: "normal", rest: "tile" },
-  ours: { choice: 3, meadows: false, seasons: 3, stewards: 4, length: "short", rest: "half" },
+  classic: { choice: 1, meadows: true, seasons: 1, stewards: 7, length: "full", rest: "tile", mix: "original", gates: false, fields: "original", head: false, scoring: "modern" },
+  ours: { choice: 3, meadows: false, seasons: 3, stewards: 4, length: "short", rest: "half", mix: "ours", gates: true, fields: "ours", head: true, scoring: "modern" },
 };
 
 const key = (x, y) => (x + 4096) * 8192 + (y + 4096);
@@ -92,7 +108,7 @@ export function shape(laid) {
     if (i.cells[i.cells.length - 1] !== t) { i.cells.push(t); i.tiles++; }
     i.markets += F.market || 0;
     if (F.edges) for (const b of F.edges) { const e = (b + r) % 4; if (!g.has(key(x + DX[e], y + DY[e]))) i.open++; }
-    if (F.kind === "well") { const around = RING.filter(([dx, dy]) => g.has(key(x + dx, y + dy))).length; i.tiles = 1 + around; i.open = 8 - around; }
+    if (F.kind === "well" || F.kind === "orchard") { const around = RING.filter(([dx, dy]) => g.has(key(x + dx, y + dy))).length; i.tiles = 1 + around; i.open = 8 - around; }
     if (F.gate >= 0) { const to = find(t * 8 + F.gate); if (!i.gates.includes(to)) i.gates.push(to); }
     if (F.towns) for (const tw of F.towns) { const to = find(t * 8 + tw); if (!i.towns.includes(to)) i.towns.push(to); }
     i.wells += F.well || 0;
@@ -109,7 +125,7 @@ export function regions(p) {
     if (!men.has(root)) men.set(root, Array(p.seats).fill(0));
     men.get(root)[seat]++;
   }
-  return { ...s, men };
+  return { ...s, men, rule: p.rule };
 }
 /** The feature a steward on feature f of a tile laid at x, y would join: is anyone in it already? */
 function claimed(p, R, x, y, k, r, f) {
@@ -122,15 +138,37 @@ function claimed(p, R, x, y, k, r, f) {
   }
   return false;
 }
-/** The features of a tile laid here that a steward may go to: unclaimed, and a meadow only when meadows are on. */
-export function freeOf(p, R, x, y, k, r) {
-  return KINDS[k].feats.flatMap((F, f) => ((F.kind === "meadow" && !p.rule.meadows) || claimed(p, R, x, y, k, r, f) ? [] : [f]));
+/** The features of a tile laid here that a steward may go to: unclaimed, a meadow only when meadows are on, never a
+ *  river, and an orchard only for a keeper. keeper: the features a keeper may go to instead (a well or an orchard). */
+export function freeOf(p, R, x, y, k, r, keeper = false) {
+  return KINDS[k].feats.flatMap((F, f) => {
+    if (F.kind === "river" || (keeper ? F.kind !== "well" && F.kind !== "orchard" : F.kind === "orchard" || (F.kind === "meadow" && !p.rule.meadows))) return [];
+    return claimed(p, R, x, y, k, r, f) ? [] : [f];
+  });
+}
+const isRiver = (k) => KINDS[k].edge.includes(RIVER);
+/** Where on the river a river tile turns: 0 straight on, 1 right, 3 left, from the edge it is laid against. */
+function turnOf(k, r, inn) {
+  const out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + r) % 4).find((e) => e !== inn);
+  return out === undefined ? -1 : (out - (inn + 2) + 4) % 4;
+}
+/** Every place and turn a kind can be laid in this position: a river tile only at the river's open end, never turning
+ *  the same way as the last bend. */
+function where(p, k) {
+  if (!isRiver(k)) return placements(p.laid, k);
+  if (!p.mouth) return [];
+  const [x, y, inn] = p.mouth;
+  return ROTS[k].flatMap((r) => (fits(p.laid, x, y, k, r) && edgeOf(k, r, inn) === RIVER && (turnOf(k, r, inn) === 0 || turnOf(k, r, inn) !== p.bend) ? [{ at: [x, y], rot: r }] : []));
 }
 
-/** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds. */
+/** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds.
+ *  R.rule says which scores (gates, fields, scoring); with none, our own. Older scoring scores meadows by the town
+ *  instead (see tally), so a meadow on its own is worth only its wells there, and only with our fields. */
 export function worth(R, i, how) {
-  if (i.kind === "meadow") return 2 * i.towns.filter((t) => R.info.get(t).open === 0).length + i.wells;
-  const full = i.kind === "lane" ? i.tiles * (i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? 2 * (i.tiles + i.markets) : i.tiles;
+  const rule = R.rule || {}, ours = rule.fields !== "original", older = rule.scoring === "older";
+  if (i.kind === "meadow") return (older ? 0 : (ours ? 2 : 3) * i.towns.filter((t) => R.info.get(t).open === 0).length) + (ours ? i.wells : 0);
+  const pair = older && i.kind === "town" && i.tiles === 2;
+  const full = i.kind === "lane" ? i.tiles * (rule.gates !== false && i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? (pair ? 1 : 2) * (i.tiles + i.markets) : i.tiles;
   if (how === "done") return full;
   if (how === "half") return Math.floor(full / 2);
   if (how === "tile") return i.kind === "town" ? i.tiles + i.markets : i.tiles;
@@ -140,7 +178,7 @@ export function worth(R, i, how) {
 function award(p, R, root, points, events, when) {
   const counts = R.men.get(root), top = Math.max(...counts), winners = counts.flatMap((n, s) => (n === top ? [s] : [])), i = R.info.get(root);
   for (const s of winners) p.score[s] += points;
-  p.men = p.men.filter(([t, f, s]) => { if (R.find(t * 8 + f) !== root) return true; p.home[s]++; return false; });
+  p.men = p.men.filter(([t, f, s, keeper]) => { if (R.find(t * 8 + f) !== root) return true; if (keeper) p.keeper[s] = true; else p.home[s]++; return false; });
   if (points > 0) events.push({ kind: "score", what: i.kind, seats: winners, points, when, done: i.kind !== "meadow" && i.open === 0, cells: i.cells.map((t) => [p.laid[t][0], p.laid[t][1]]) });
 }
 /** After a tile is laid: the lanes and towns on it that it finished, and the wells it surrounded, score now. */
@@ -148,32 +186,53 @@ function close(p, t, events) {
   const R = regions(p), [x, y, k] = p.laid[t], roots = [];
   KINDS[k].feats.forEach((F, f) => { if (F.kind === "lane" || F.kind === "town") { const r = R.find(t * 8 + f); if (!roots.includes(r)) roots.push(r); } });
   for (const [dx, dy] of [[0, 0], ...RING]) {
-    const o = tileAt(p, x + dx, y + dy), w = o < 0 ? -1 : KINDS[p.laid[o][2]].feats.findIndex((F) => F.kind === "well");
-    if (w >= 0) roots.push(R.find(o * 8 + w));
+    const o = tileAt(p, x + dx, y + dy);
+    if (o >= 0) KINDS[p.laid[o][2]].feats.forEach((F, w) => { if (F.kind === "well" || F.kind === "orchard") roots.push(R.find(o * 8 + w)); });
   }
   for (const root of roots) { const i = R.info.get(root); if (i.open === 0 && R.men.has(root)) award(p, R, root, worth(R, i, "done"), events, "now"); }
+}
+/** Older scoring, at the end: each finished town pays 4 to whoever has most stewards in all the meadows that touch it. */
+function byTown(p, R, events, when) {
+  const fed = new Map();
+  for (const [root, counts] of R.men) {
+    const i = R.info.get(root);
+    if (i.kind !== "meadow") continue;
+    for (const t of i.towns) if (R.info.get(t).open === 0) {
+      if (!fed.has(t)) fed.set(t, Array(p.seats).fill(0));
+      counts.forEach((n, s) => { fed.get(t)[s] += n; });
+    }
+  }
+  for (const [t, counts] of fed) {
+    const top = Math.max(...counts), winners = counts.flatMap((n, s) => (n === top ? [s] : []));
+    for (const s of winners) p.score[s] += 4;
+    events.push({ kind: "score", what: "meadow", seats: winners, points: 4, when, done: false, cells: R.info.get(t).cells.map((x) => [p.laid[x][0], p.laid[x][1]]) });
+  }
 }
 /** Every claimed feature scores (unfinished ones as `how` says, meadows in full) and every steward comes home. */
 function tally(p, how, events, when) {
   const R = regions(p);
+  if (p.rule.scoring === "older" && when === "end") byTown(p, R, events, when);
   for (const root of R.men.keys()) { const i = R.info.get(root); award(p, R, root, worth(R, i, i.open === 0 ? "done" : how), events, when); }
   p.men = [];
   p.home = Array(p.seats).fill(p.rule.stewards);
+  if (p.keeper) p.keeper = Array(p.seats).fill(true);
 }
 /** Fill the row of tiles to choose from; a tile that fits nowhere is set aside and a spare takes its place (or, with
  *  no spare left, the next from the bag), so that the bag still gives every seat the same number of turns. */
 function refill(p, events) {
   for (;;) {
-    while (p.row.length < p.rule.choice && p.bag.length) p.row.push(p.bag.pop());
-    const bad = p.row.findIndex((k) => !canPlace(p.laid, k));
+    // while the river is being laid, its tiles come one at a time
+    while (p.row.length < (p.river > 0 ? 1 : p.rule.choice) && p.bag.length) p.row.push(p.bag.pop());
+    const bad = p.row.findIndex((k) => !where(p, k).length);
     if (bad < 0) return;
     const [k] = p.row.splice(bad, 1);
     p.gone.push(k);
+    if (isRiver(k)) p.river--;
     events.push({ kind: "discard", tile: k });
     if (p.spare.length) p.row.push(p.spare.pop());
   }
 }
-/** Points every seat but the last in turn order starts with, in a game of one season (seasons have their own fix). */
+/** Points every seat but the last in turn order starts with, in a game of one season with the head start on (seasons have their own fix). */
 export const HEAD = 3;
 /** Hidden tiles that replace tiles set aside. */
 export const SPARE = 6;
@@ -181,44 +240,77 @@ export const tilesLeft = (p) => p.bag.length + p.row.length;
 export const pointsOf = (p, s) => p.score[s];
 
 export const tile = {
-  id: "tile", version: "3",
+  id: "tile", version: "4",
   options: { style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5], normal: 2 }, ...SWITCHES },
   setup(o, dice) {
-    const rule = SETS[o.style] ? { ...SETS[o.style] } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
-    const total = LENGTHS[rule.length][o.seats - 2], first = dice.below(o.seats);
-    const bag = dice.shuffle(Array.from({ length: total }, (_, i) => ORDER[i % ORDER.length])), spare = dice.shuffle(Array.from({ length: SPARE }, (_, i) => ORDER[(total + i) % ORDER.length]));
-    const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, START, 0]], men: [],
-      score: Array.from({ length: o.seats }, (_, s) => (rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
+    const rule = SETS[o.style] ? { ...SETS[o.style], river: false, abbey: false, ...Object.fromEntries(OPEN[o.style].map((k) => [k, o[k] ?? SWITCHES[k].normal])) } : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
+    const M = MIXES[rule.mix], counts = rule.abbey ? withOrchards(M.counts) : M.counts, order = rule.abbey ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first
+    const flow = rule.river ? RIVER_KINDS.slice(1, -1).flatMap(([k, n]) => Array(n).fill(k)) : [], extra = rule.river ? flow.length + 1 : 0;
+    // a bag of whole rounds stays whole rounds with the river in: a few fewer of the usual tiles
+    const base = full ? fullOf(rule.mix) + (rule.river ? 1 : 0) : LENGTHS[rule.length][o.seats - 2] - (extra % o.seats), total = base + extra;
+    // the whole box: every tile but the start, and no spares (a tile that fits nowhere is set aside and the next drawn)
+    const box = full ? counts.flatMap((c, k) => Array(c - (k === M.start && !rule.river ? 1 : 0)).fill(k)) : Array.from({ length: base }, (_, i) => order[i % order.length]);
+    const bag = [...dice.shuffle(box), ...(rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [])], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
+    const start = rule.river ? RIVER_KINDS[0][0] : M.start;
+    const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, start, 0]], men: [],
+      ...(rule.river ? { river: extra, mouth: [0, 1, 0], bend: 0 } : {}), ...(rule.abbey ? { keeper: Array(o.seats).fill(true) } : {}),
+      score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
   },
   turn: (p) => (p.over ? null : p.seat),
   /** Lay one of the row's tiles (pick), at a cell, turned rot times, with a steward on one of its features (put) or none (-1). */
   moves(p) {
-    const R = regions(p), out = [], room = p.home[p.seat] > 0;
+    const R = regions(p), out = [], room = p.home[p.seat] > 0, ab = p.rule.abbey, kin = ab && p.keeper[p.seat];
+    const mv = ab ? (pick, at, rot, put, keeper = false, back = false) => ({ pick, at, rot, put, keeper, back }) : (pick, at, rot, put) => ({ pick, at, rot, put });
     p.row.forEach((k, pick) => {
       if (p.row.indexOf(k) !== pick) return; // the same kind twice in the row is one choice
-      for (const { at, rot } of placements(p.laid, k)) {
-        out.push({ pick, at, rot, put: NONE });
-        if (room) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push({ pick, at, rot, put });
+      for (const { at, rot } of where(p, k)) {
+        out.push(mv(pick, at, rot, NONE));
+        if (room) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push(mv(pick, at, rot, put));
+        if (kin) for (const put of freeOf(p, R, at[0], at[1], k, rot, true)) out.push(mv(pick, at, rot, put, true));
+        if (ab && !kin) out.push(mv(pick, at, rot, NONE, false, true));
       }
     });
     return out;
   },
   /** The quick test of one move, the same answer as finding it in the list. */
   allows(p, m) {
-    if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== "at,pick,put,rot") return false;
+    const ab = p.rule.abbey;
+    if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== (ab ? "at,back,keeper,pick,put,rot" : "at,pick,put,rot")) return false;
     const { pick, at, rot, put } = m, k = p.row[pick];
     if (!Number.isInteger(pick) || k === undefined || p.row.indexOf(k) !== pick || !ROTS[k].includes(rot)) return false;
     if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isInteger) || Math.abs(at[0]) > 4000 || Math.abs(at[1]) > 4000 || !fits(p.laid, at[0], at[1], k, rot)) return false;
+    if (isRiver(k) ? !where(p, k).some((w) => w.at[0] === at[0] && w.at[1] === at[1] && w.rot === rot) : false) return false;
+    if (ab) {
+      if (typeof m.keeper !== "boolean" || typeof m.back !== "boolean" || (m.keeper && m.back)) return false;
+      if (m.back) return put === NONE && !p.keeper[p.seat];
+      if (m.keeper) return Number.isInteger(put) && p.keeper[p.seat] && freeOf(p, regions(p), at[0], at[1], k, rot, true).includes(put);
+    }
     return put === NONE || (Number.isInteger(put) && p.home[p.seat] > 0 && freeOf(p, regions(p), at[0], at[1], k, rot).includes(put));
   },
   apply(before, m) {
     const s = before.seat, k = before.row[m.pick], events = [];
     const p = { ...before, row: before.row.filter((_, i) => i !== m.pick), laid: [...before.laid, [m.at[0], m.at[1], k, m.rot]], men: before.men.map((x) => [...x]), score: [...before.score], home: [...before.home], bag: [...before.bag], spare: [...before.spare], gone: [...before.gone], last: [m.at[0], m.at[1]] };
     const t = p.laid.length - 1;
-    if (m.put >= 0) { p.men.push([t, m.put, s]); p.home[s]--; }
-    events.push({ kind: "lay", seat: s, at: [m.at[0], m.at[1]], tile: k, rot: m.rot, put: m.put, what: m.put >= 0 ? KINDS[k].feats[m.put].kind : "" });
+    if (p.keeper) p.keeper = [...p.keeper];
+    if (m.keeper) { p.men.push([t, m.put, s, 1]); p.keeper[s] = false; } else if (m.put >= 0) { p.men.push([t, m.put, s]); p.home[s]--; }
+    events.push({ kind: "lay", seat: s, at: [m.at[0], m.at[1]], tile: k, rot: m.rot, put: m.put, what: m.put >= 0 ? KINDS[k].feats[m.put].kind : "", ...(p.keeper ? { keeper: m.keeper, back: m.back } : {}) });
+    if (m.back) { // the keeper comes home and its well or orchard scores what it is worth now, for this seat alone
+      const R = regions(p), at = p.men.findIndex((x) => x[2] === s && x[3]), [kt, kf] = p.men[at], i = R.info.get(R.find(kt * 8 + kf)), points = worth(R, i, i.open === 0 ? "done" : "tile");
+      p.men.splice(at, 1);
+      p.keeper[s] = true;
+      p.score[s] += points;
+      events.push({ kind: "score", what: i.kind, seats: [s], points, when: "now", done: i.open === 0, cells: i.cells.map((x) => [p.laid[x][0], p.laid[x][1]]) });
+    }
+    if (isRiver(k)) { // the river's open end moves on, or the pond closes it
+      const inn = p.mouth[2], out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + m.rot) % 4).find((e) => e !== inn);
+      const turn = turnOf(k, m.rot, inn);
+      p.river--;
+      p.bend = turn > 0 ? turn : p.bend;
+      p.mouth = out === undefined ? null : [m.at[0] + DX[out], m.at[1] + DY[out], (out + 2) % 4];
+    }
     close(p, t, events);
     p.seat = (s + 1) % p.seats;
     p.turns++;

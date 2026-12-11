@@ -4,15 +4,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canon, createMatch } from "../src/core/index.js";
-import { KINDS, LENGTHS, MIX, ORDER, ROTS, START, edgeOf, featAt } from "../src/games/tile/tiles.js";
+import { KINDS, LENGTHS, MIX, ORDER, RIVER, RIVER_KINDS, ROTS, START, edgeOf, featAt } from "../src/games/tile/tiles.js";
 import { HEAD, NONE, SPARE, fits, freeOf, regions, shape, spots, tile, worth } from "../src/games/tile/rules.js";
 import { TIERS, choose } from "../src/games/tile/bot.js";
 import { SLOW, botGame, ended, inList, replays, sameEachStep } from "./fixtures/bots.js";
 
 const K = (name) => { const k = KINDS.findIndex((x) => x.name === name); assert.ok(k >= 0, name); return k; };
 const feat = (name, kind, n = 0) => KINDS[K(name)].feats.map((F, f) => [F, f]).filter(([F]) => F.kind === kind)[n][1];
-/** A position to build by hand: a real setup, thawed, with the board, stewards and tiles given. */
-function board(laid, { men = [], row, bag = [], spare = [], seats = 2, style = "classic", seat = 0, home } = {}) {
+/** A position to build by hand: a real setup, thawed, with the board, stewards and tiles given. Custom at its normal
+ *  switches: our own scores, as Traditional played them until version 4. */
+function board(laid, { men = [], row, bag = [], spare = [], seats = 2, style = "custom", seat = 0, home } = {}) {
   const p = structuredClone(createMatch(tile, { seed: "hand", options: { seats, style } }).position);
   return Object.assign(p, { laid, men, row: row ?? p.row, bag, spare, seat, score: Array(seats).fill(0), home: home ?? Array(seats).fill(p.rule.stewards) });
 }
@@ -32,9 +33,10 @@ test("every tile is whole: each port belongs to one feature, and a meadow edge i
       const p3 = [0, 1, 2].map((q) => Kd.port[e * 3 + q]), kinds = p3.map((f) => Kd.feats[f].kind);
       if (Kd.edge[e] === 2) assert.ok(kinds.every((x) => x === "town") && p3[0] === p3[2], `${Kd.name} edge ${e}`);
       else if (Kd.edge[e] === 1) assert.deepEqual(kinds, ["meadow", "lane", "meadow"], `${Kd.name} edge ${e}`);
+      else if (Kd.edge[e] === RIVER) assert.deepEqual(kinds, ["meadow", "river", "meadow"], `${Kd.name} edge ${e}`);
       else assert.ok(kinds.every((x) => x === "meadow") && p3[0] === p3[1] && p3[1] === p3[2], `${Kd.name} edge ${e}`);
     }
-    Kd.feats.forEach((F, f) => { if (F.kind !== "well") assert.ok(Kd.ports[f].length, `${Kd.name}: feature ${f} reaches an edge`); });
+    Kd.feats.forEach((F, f) => { if (F.kind !== "well" && F.kind !== "orchard") assert.ok(Kd.ports[f].length, `${Kd.name}: feature ${f} reaches an edge`); });
     assert.equal(ORDER.filter((x) => x === k).length, Kd.count, `${Kd.name}: the mix order holds the whole mix`);
     assert.ok(ROTS[k].length >= 1 && ROTS[k][0] === 0);
   });
@@ -214,8 +216,9 @@ for (const style of ["classic", "ours", "custom"]) for (const seats of SEATS) {
   test(`bots play complete legal games: ${style}, ${seats} seats`, () => {
     const m = botGame(tile, choose, { seed: `${style}${seats}`, options: { style, seats, ...(style === "custom" ? { choice: 2, seasons: 3, stewards: 5, length: "short", rest: "none" } : {}) }, tiers: TIERS.slice(1) });
     const r = ended(m, seats), p = m.position;
-    assert.equal(p.laid.length - 1 + Math.max(0, p.gone.length - SPARE), p.total, "the whole bag is laid, a spare for each tile set aside");
-    assert.equal(m.list.length % seats, 0, "every seat lays as many tiles");
+    const box = p.rule.length === "full"; // the whole box: no spares, and not whole rounds (version 4)
+    assert.equal(p.laid.length - 1 + Math.max(0, p.gone.length - (box ? 0 : SPARE)), p.total, "the whole bag is laid, a spare for each tile set aside");
+    if (!box) assert.equal(m.list.length % seats, 0, "every seat lays as many tiles");
     assert.ok(p.gone.length * 20 <= p.total, "few tiles set aside");
     assert.ok(p.score.every((v) => Number.isInteger(v) && v >= 0));
     assert.deepEqual(r.winners, p.score.flatMap((v, s) => (v === Math.max(...p.score) ? [s] : [])));
@@ -242,7 +245,13 @@ test("each move keeps the pieces whole; Capo's seasons send every steward home; 
 test("options: each switch is used, and rule sets set their own", () => {
   const at = (options) => createMatch(tile, { seed: "o", options }).position;
   assert.equal(at({ style: "ours", seats: 3 }).row.length, 3);
-  assert.equal(at({ style: "classic", seats: 4 }).total, 76);
+  for (const seats of [2, 3, 4, 5]) assert.equal(at({ style: "classic", seats }).total, 71, "Traditional: the whole box but the start, at every number of seats");
+  const T = at({ style: "classic", seats: 2 });
+  assert.deepEqual([T.home[0], T.spare.length, KINDS[T.laid[0][2]].name, T.bag.includes(K("Town gate"))], [7, 0, "Town edge and lane", false]);
+  assert.equal(T.bag.filter((k) => k === K("Town edge, three lanes meet")).length, 3);
+  assert.equal(at({ style: "custom", seats: 2, mix: "original", length: "full" }).total, 71);
+  assert.equal(at({ style: "custom", seats: 3, length: "full" }).total, MIX - 1);
+  assert.equal(at({ style: "custom", seats: 4 }).total, 76);
   for (const [k, list] of Object.entries(LENGTHS)) list.forEach((n, i) => assert.equal(n % (i + 2), 0, `${k} bag for ${i + 2} seats is whole rounds`));
   assert.equal(at({ style: "custom", seats: 2, choice: 2, length: "long" }).row.length, 2);
   assert.equal(at({ style: "custom", seats: 2, length: "long" }).total, 64);
@@ -345,11 +354,92 @@ test("seasons end with the round, and the seat furthest behind starts the next",
   }
 });
 
-test("in a game of one season, everyone but the last player in turn order starts with 3 points (version 3)", () => {
+test("in a game of one season with the head start on, everyone but the last player starts with 3 points (version 3)", () => {
   assert.equal(HEAD, 3);
   for (const seats of [2, 3, 4, 5]) for (const seed of ["h1", "h2", "h3"]) {
-    const p = createMatch(tile, { seed, options: { style: "classic", seats } }).position, last = (p.first + seats - 1) % seats;
+    const p = createMatch(tile, { seed, options: { style: "custom", seats } }).position, last = (p.first + seats - 1) % seats;
     assert.deepEqual(p.score, Array.from({ length: seats }, (_, s) => (s === last ? 0 : HEAD)), `${seats} seats, ${seed}`);
+    assert.deepEqual(createMatch(tile, { seed, options: { style: "classic", seats } }).position.score, Array(seats).fill(0), "Traditional has none (version 4)");
+    assert.deepEqual(createMatch(tile, { seed, options: { style: "custom", seats, head: false } }).position.score, Array(seats).fill(0));
     assert.deepEqual(createMatch(tile, { seed, options: { style: "ours", seats } }).position.score, Array(seats).fill(0), "Capo's seasons have their own fix");
   }
+});
+
+test("version 4 scores: no double lane between gates, original meadows, and older scoring", () => {
+  const G = K("Town gate"), g = board([[0, 0, G, 0], [0, 1, G, 2]], { style: "custom" });
+  const L = infoOf(g, 0, feat("Town gate", "lane"));
+  assert.equal(worth(regions(g), L, "done"), 4, "our scores: a lane between two gates is worth 2 a tile");
+  g.rule = { ...g.rule, gates: false };
+  assert.equal(worth(regions(g), L, "done"), 2, "without the gate bonus, 1 a tile");
+  // a two-tile town: 2 a tile now, 1 a tile in older scoring
+  const t = board([[0, 0, TL, 0], [0, -1, TL, 2]]), town = infoOf(t, 0, feat("Town edge and lane", "town"));
+  assert.equal(town.open, 0);
+  assert.equal(worth(regions(t), town, "done"), 4);
+  t.rule = { ...t.rule, scoring: "older" };
+  assert.equal(worth(regions(t), town, "done"), 2);
+  // a meadow by a finished town: 2 in ours, 3 in the original; a well in it counts only in ours
+  const m = board([[0, 0, TL, 0], [0, -1, TL, 2]]), below = infoOf(m, 0, feat("Town edge and lane", "meadow", 0));
+  assert.equal(below.towns.length, 1);
+  assert.equal(worth(regions(m), below), 2);
+  m.rule = { ...m.rule, fields: "original" };
+  assert.equal(worth(regions(m), below), 3);
+  m.rule = { ...m.rule, scoring: "older" };
+  assert.equal(worth(regions(m), below), 0, "older scoring pays by the town instead, at the end");
+});
+
+test("older scoring: each finished town pays 4 to whoever leads the meadows around it, at the end", () => {
+  const mf = feat("Town edge and lane", "meadow", 0); // the meadow beside the town, on each of the two tiles: two meadows, one town
+  const p = board([[0, 0, TL, 0], [0, -1, TL, 2]], { men: [[0, mf, 0], [1, mf, 1], [1, mf, 1]], row: [], bag: [] });
+  p.rule = { ...p.rule, scoring: "older" };
+  const before = structuredClone(p);
+  // end the game by laying the last tile anywhere it fits
+  const k = K("Straight lane"), q = Object.assign(before, { row: [k] });
+  const mv = tile.moves(q).find((x) => x.put === NONE);
+  const { position, events } = tile.apply(q, mv);
+  assert.ok(position.over);
+  const fed = events.filter((e) => e.kind === "score" && e.what === "meadow" && e.points === 4);
+  assert.equal(fed.length, 1, "one finished town");
+  assert.deepEqual(fed[0].seats, [1], "seat 1 has two stewards in the meadows round it, seat 0 one");
+});
+
+test("the river: laid first from its source, every tile at its open end, never two bends the same way, the pond last", () => {
+  for (const seats of [2, 3, 4]) for (const style of ["classic", "custom"]) {
+    const m = botGame(tile, choose, { seed: `river${seats}${style}`, options: { style, seats, river: true, ...(style === "custom" ? { length: "short" } : {}) }, tiers: TIERS.slice(1) });
+    ended(m, seats);
+    const p = m.position, river = new Set(RIVER_KINDS.map(([k]) => k));
+    assert.equal(p.laid[0][2], RIVER_KINDS[0][0], "the source starts the countryside");
+    assert.equal(p.laid[11][2], RIVER_KINDS.at(-1)[0], "the pond is the twelfth tile");
+    assert.ok(p.laid.slice(1, 11).every(([, , k]) => river.has(k)) && p.laid.slice(12).every(([, , k]) => !river.has(k)));
+    assert.equal(p.river, 0); assert.equal(p.mouth, null);
+    if (style === "custom") assert.equal(m.list.length % seats, 0, "whole rounds still");
+    // no feature of the river may hold a steward, and the river is one piece
+    const S = shape(p.laid), roots = new Set();
+    p.laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => { if (F.kind === "river") roots.add(S.find(t * 8 + f)); }));
+    assert.equal(roots.size, 1);
+    assert.ok(p.laid.every(([, , k]) => KINDS[k].edge.every((e) => e !== RIVER) || river.has(k)));
+    replays(m, [tile]);
+  }
+  const q = createMatch(tile, { seed: "r", options: { style: "classic", seats: 2, river: true } }).position;
+  assert.equal(q.row.length, 1); assert.equal(q.total, 83);
+  assert.equal(createMatch(tile, { seed: "r", options: { style: "ours", seats: 2, river: true } }).position.rule.river, false, "Capo has no river");
+});
+
+test("orchards and keepers: a keeper only for a well or orchard, called home to score it, one each", () => {
+  const p0 = createMatch(tile, { seed: "k", options: { style: "classic", seats: 2, abbey: true } }).position;
+  assert.ok(p0.bag.some((k) => KINDS[k].feats.some((F) => F.kind === "orchard")));
+  assert.deepEqual(p0.keeper, [true, true]);
+  const m = botGame(tile, choose, { seed: "keepers", options: { style: "classic", seats: 3, abbey: true }, tiers: TIERS.slice(1), each(match) {
+    const p = match.position;
+    for (let s = 0; s < p.seats; s++) {
+      const out = p.men.filter((x) => x[2] === s && x[3]).length;
+      assert.equal(out + (p.keeper[s] ? 1 : 0), 1, "one keeper a seat");
+      assert.equal(p.home[s] + p.men.filter((x) => x[2] === s && !x[3]).length, p.rule.stewards);
+    }
+    for (const [t, f, , kp] of p.men) { const kind = KINDS[p.laid[t][2]].feats[f].kind; assert.ok(kp ? kind === "well" || kind === "orchard" : kind !== "orchard" && kind !== "river"); }
+  } });
+  ended(m, 3);
+  assert.ok(m.list.some((x) => x.keeper) && m.list.some((x) => x.back), "the bots send keepers and call them home");
+  for (const mv of tile.moves(p0)) assert.deepEqual(Object.keys(mv).sort(), ["at", "back", "keeper", "pick", "put", "rot"]);
+  assert.ok(!tile.allows(p0, { ...tile.moves(p0)[0], back: true }), "no keeper out to call home");
+  replays(m, [tile]);
 });

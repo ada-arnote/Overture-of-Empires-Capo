@@ -149,8 +149,8 @@ test("the leader dies: armour turns the first deaths aside, then the arc passes 
 test("the save's label: the tag, the app's file name and its words", () => {
   const off = newWorldGame("PER", "nation", "s"), on = newWorldGame("PER", "nation", "s", { destiny: {} }), armour = newWorldGame("PER", "nation", "s", { destiny: { armour: true } });
   assert.equal(destinyTag(off), "");
-  assert.equal(destinyTag(on), "Destiny");
-  assert.equal(destinyTag(armour), "Destiny, with armour");
+  assert.equal(destinyTag(on), "Destiny: Epic");
+  assert.equal(destinyTag(armour), "Destiny: Epic, with armour");
   assert.equal(SAVE_NAMES.story({ ...on, turn: 12 }, "Peru"), "capo-Peru-destiny-turn-12");
   assert.equal(SAVE_NAMES.story({ ...off, turn: 12 }, "Peru"), "capo-Peru-turn-12");
   assert.equal(storySaveWords("capo-Peru-destiny-turn-12"), "Peru, turn 12, Destiny");
@@ -163,7 +163,7 @@ test("the save's label: the tag, the app's file name and its words", () => {
   assert.equal(keepDestiny({ ...armour.destiny, charges: 7 }).charges, 0);
 });
 
-test("Destiny off plays the very game it played before Destiny; on without armour, the world is the same", async () => {
+test("Destiny off plays the very game it played before Destiny; on, it replays identically", async () => {
   const { worlds, shape, playGame } = await import("../tools/storyrun.mjs");
   const { staged } = await import("../src/story/presets.js");
   const w = worlds(), sh = shape(w.earth, w.disputes, w.cities), sc = staged(w.presets.find((p) => p.id === "late-2026"));
@@ -173,5 +173,6 @@ test("Destiny off plays the very game it played before Destiny; on without armou
   assert.equal(off.hash, 602328567);
   const on = playGame(sc, sh, { ...opts, destiny: "on" }); // replays with Destiny on: the harness runs below
   assert.ok(on.out.destiny.acts >= 1, "the arc moves in a war-going game");
-  assert.deepEqual([on.out.wars, on.out.lost, on.out.treaties], [off.out.wars, off.out.lost, off.out.treaties], "without armour Destiny changes no rule of the world");
+  // from H2 the cards of the arc take some draws, so the world differs from a plain game; it must still replay the same
+  assert.equal(playGame(sc, sh, { ...opts, destiny: "on" }).hash, on.hash, "a Destiny game replays identically");
 });

@@ -204,9 +204,9 @@ const TO = (g, jump) => jumpFrom(g.date, jump);
 const rulesReply = (to) => ({ rules: true, moves: [], events: [], news: [], summary: "", dropped: [], stop: to, people: [], threads: [], ifs: [] });
 
 /** One game: returns its measures and its state hash. */
-export function playGame(sc, sh, { pace, kind, turns, jump, seed, player, destiny = "" }) {
+export function playGame(sc, sh, { pace, kind, turns, jump, seed, player, destiny = "", genre = "epic", reach = "story" }) {
   const probe = newWorldGame("AAA", "nation", seed, { scenario: sc });
-  const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc, ...(destiny ? { destiny: { armour: destiny === "armour" } } : {}) });
+  const me = player || playerFor(sc.id, sh, probe), g = newWorldGame(me, "nation", seed, { scenario: sc, ...(destiny ? { destiny: { armour: destiny === "armour", genre, reach } } : {}) });
   if (pace !== "lively") g.pace = pace;
   if (RULES >= 14) startGrowth(g, geoFor(sh, g), { scenario: sc });
   const began = g.date, rec = { joined: 0, declared: "", built: 0 }, out = { wars: 0, ended: [], moved: 0, warsAll: 0, treaties: 0, lost: 0, met: null, defended: [0, 0], defended2: [0, 0], quiet: 0, loss12: 0, calls: [0, 0], kept: 0, peace: { terms: 0, white: 0, forced: 0, capitulation: 0, agreed: 0, joined: 0 }, owned: 0, gone: 0,
@@ -299,7 +299,7 @@ export function playGame(sc, sh, { pace, kind, turns, jump, seed, player, destin
   out.words = [...out.words];
   out.pwars = out.mine15.size; out.pressed = [...out.mine15.values()].filter((w) => w.pushes > 0).length; delete out.mine15;
   // Destiny: the furthest act, the low point and the comeback reached, heirs, armour spent, the counters at the end
-  if (g.destiny) { const d = g.destiny, at = (k) => ACTS.findIndex(([id]) => id === k); out.destiny = { far: Math.max(...d.acts.map(([k]) => at(k))), low: d.acts.some(([k]) => k === "low"), back: d.acts.some(([k]) => k === "comeback"), acts: d.acts.length - 1, heirs: d.heirs, spent: d.armour - d.charges, c: { ...d.c } }; }
+  if (g.destiny) { const d = g.destiny, at = (k) => ACTS.findIndex(([id]) => id === k); out.destiny = { cast: Object.keys(g.destiny.cast || {}).join("+"), lost: Object.keys(g.destiny.lost || {}).join("+"), ended: g.destiny.ended || "", dcards: (g.cards || []).filter(([id]) => String(id).startsWith("d") && /^d[yg]-/.test(id)).length, far: Math.max(...d.acts.map(([k]) => at(k))), low: d.acts.some(([k]) => k === "low"), back: d.acts.some(([k]) => k === "comeback"), acts: d.acts.length - 1, heirs: d.heirs, spent: d.armour - d.charges, c: { ...d.c } }; }
   return { out, hash: hash32("storyrun", JSON.stringify(g)), player: me };
 }
 
@@ -309,7 +309,7 @@ const fix = (n, d = 1) => (n === null || n === undefined || Number.isNaN(n) ? "-
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null);
 
 /** Play a whole matrix. Returns {rows, replays: [same, of]}. */
-export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS), games = 2, turns = 200, jump = "1m", player = "", destiny = "", log = () => {} } = {}) {
+export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS), games = 2, turns = 200, jump = "1m", player = "", destiny = "", genre = "epic", reach = "story", log = () => {} } = {}) {
   const w = worlds(), rows = [], shapes = new Map();
   let same = 0, of = 0;
   for (const id of ids || startIds(w)) {
@@ -321,7 +321,7 @@ export function storyrun({ ids, paces = ["lively"], kinds = Object.keys(SCRIPTS)
     for (const pace of paces) for (const kind of kinds) {
       const all = [];
       for (let n = 0; n < games; n++) {
-        const opts = { pace, kind, turns, jump, seed: `storyrun ${id} ${pace} ${kind} ${n}`, player, destiny };
+        const opts = { pace, kind, turns, jump, seed: `storyrun ${id} ${pace} ${kind} ${n}`, player, destiny, genre, reach };
         const one = playGame(sc, sh, opts), two = playGame(sc, sh, opts);
         of++; if (one.hash === two.hash) same++;
         all.push(one);
@@ -430,9 +430,9 @@ if (process.argv[1]?.endsWith("storyrun.mjs")) {
     console.log(`Story rules ${RULES}. Late 2026 as Poland, at war with Russia from the first turn, ${n} monthly turns. Polish provinces Russia stands in, game by game: ${list.join(", ")}; mean ${fix(list.reduce((s, x) => s + x, 0) / list.length, 1)}; ${RULES >= 15 ? `1 to 4 (the bar from story rules 15) in ${list.filter((x) => x >= 1 && x <= 4).length} of ${list.length}` : `fewer than four in ${list.filter((x) => x < 4).length} of ${list.length}`}.`);
     process.exit(0);
   }
-  const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player", "--destiny"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
+  const flags = new Set(["--games", "--turns", "--pace", "--script", "--jump", "--json", "--player", "--destiny", "--genre", "--reach"]), ids = argv.filter((a, i) => !a.startsWith("--") && !flags.has(argv[i - 1]));
   const list = (v, all) => (v === "all" ? all : v.split(","));
-  const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), destiny: ["on", "armour"].includes(arg("--destiny", "")) ? arg("--destiny") : "", log: () => {} });
+  const t0 = Date.now(), r = storyrun({ ids: ids.length ? ids : undefined, paces: list(arg("--pace", "lively"), PACES), kinds: list(arg("--script", "all"), Object.keys(SCRIPTS)), games: Number(arg("--games", 2)), turns: Number(arg("--turns", 200)), jump: arg("--jump", "1m"), player: arg("--player", ""), destiny: ["on", "armour"].includes(arg("--destiny", "")) ? arg("--destiny") : "", genre: arg("--genre", "epic"), reach: arg("--reach", "story"), log: () => {} });
   console.log(`Story rules ${RULES}, turns of ${arg("--jump", "1m")}${["on", "armour"].includes(arg("--destiny", "")) ? `, Destiny ${arg("--destiny") === "armour" ? "with armour" : "on"}` : ""}.\n\n${HEAD}\n${r.rows.map(line).join("\n")}\n`);
   if (RULES >= 14) console.log(`${HEAD14}\n${r.rows.map(line14).join("\n")}\n`);
   if (RULES >= 15) console.log(`${HEAD15}\n${r.rows.map(line15).join("\n")}\n`);
