@@ -62,7 +62,7 @@ test("garden page: a kept game reopens with the panel drawn before createTable r
   assert.ok(T.G, "the page made its table");
   const wheel = document.getElementById("wheel"), svg = wheel.kids.find((k) => k.tagName === "SVG");
   assert.ok(svg, "the wheel's dial is drawn");
-  assert.match(wheel.textContent, /links with .* overgrows .* is overgrown by/, "a plant is in hand, so the wheel says what it does");
+  assert.match(wheel.textContent, /is in harmony with .* captures .* is captured by/, "a plant is in hand, so the wheel says what it does");
   const bases = svg.kids.filter((k) => k.tagName === "G").map((g) => g.kids[0].tagName);
   assert.deepEqual(bases, ["RECT", "RECT", "RECT", "RECT", "RECT"], "the dial's five plants stand on the second gardener's square bases");
   assert.match(document.getElementById("status").textContent, /turn/);

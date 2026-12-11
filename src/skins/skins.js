@@ -78,6 +78,9 @@ const TRADITIONAL = {
     "steward on the lane": "thief on the road", "steward on the town": "knight on the city", "steward on the well": "monk on the monastery",
     "steward on the meadow": "farmer on the field", "steward in a meadow": "farmer in a field", "steward to a meadow": "farmer to a field",
     steward: "follower", lane: "road", town: "city", meadow: "field", well: "monastery", "as well": "as well",
+    // ruling 194: our words are now road, field, chapel and banner
+    "steward on the road": "thief on the road", "steward on the chapel": "monk on the monastery", "steward on the field": "farmer on the field",
+    "steward in a field": "farmer in a field", "steward to a field": "farmer to a field", chapel: "monastery", banner: "pennant",
     "market flag": "pennant", market: "pennant", finished: "completed", unfinished: "incomplete", finish: "complete", finishes: "completes",
     "come home": "return", "comes home": "returns", "at home": "in supply", "the first tile": "the starting tile",
     junction: "crossing", lay: "place", lays: "places", laid: "placed", laying: "placing", "final scores": "final scoring",
@@ -86,6 +89,7 @@ const TRADITIONAL = {
   stacking: {
     lodestone: "king", pebble: "pawn", courier: "rook", slinger: "archer", warden: "guard",
     stone: "piece", pouch: "reserve", tier: "level",
+    commander: "king", hand: "reserve", // ruling 194: our words are now commander and hand
     strike: "capture", struck: "captured", sling: "shoot", topple: "knock down", topples: "knocks down", toppled: "knocked down",
     "climb onto": "stack onto", "climbs onto": "stacks onto", trapped: "checkmated", "trap the": "checkmate the",
     "swap sides": "pie-rule swap", "swaps sides": "makes the pie-rule swap",
@@ -96,6 +100,7 @@ const TRADITIONAL = {
     shift: "slide", plant: "stone", "home bed": "home corner", bed: "board", rim: "edge", pouch: "reserve",
     "link with": "connect with", "links with": "connects with",
     overgrow: "capture", overgrows: "captures", overgrown: "captured", overgrew: "captured", overgrowing: "capturing", overgrowth: "capture",
+    bloom: "stone", gate: "home corner", "is in harmony with": "connects with", harmony: "connection", harmonies: "connections", // ruling 194
     gardener: "player", "swap sides": "pie-rule swap", "swaps sides": "makes the pie-rule swap",
   },
 };

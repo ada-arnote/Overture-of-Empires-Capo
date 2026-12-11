@@ -18,12 +18,12 @@ function board(laid, { men = [], row, bag = [], spare = [], seats = 2, style = "
   return Object.assign(p, { laid, men, row: row ?? p.row, bag, spare, seat, score: Array(seats).fill(0), home: home ?? Array(seats).fill(p.rule.stewards) });
 }
 /** The hand-built boards start from a town edge with a lane along it (the first tile until version 2). */
-const TL = K("Town edge and lane");
+const TL = K("Town edge and road");
 const rootOf = (p, t, f) => shape(p.laid).find(t * 8 + f);
 const infoOf = (p, t, f) => shape(p.laid).info.get(rootOf(p, t, f));
 const lay = (p, m) => { assert.ok(tile.allows(p, m), `not allowed: ${canon(m)}`); assert.ok(inList(tile.moves(p), m), `not listed: ${canon(m)}`); return tile.apply(p, m); };
 
-test("every tile is whole: each port belongs to one feature, and a meadow edge is one meadow", () => {
+test("every tile is whole: each port belongs to one feature, and a field edge is one field", () => {
   assert.equal(MIX, 76);
   assert.equal(ORDER.length, MIX);
   KINDS.forEach((Kd, k) => {
@@ -41,8 +41,8 @@ test("every tile is whole: each port belongs to one feature, and a meadow edge i
     assert.ok(ROTS[k].length >= 1 && ROTS[k][0] === 0);
   });
   // tiles that look the same turned are offered once
-  for (const [name, n] of [["Straight lane", 2], ["Four lanes meet", 1], ["Well in a meadow", 1], ["Walled town with a market", 1], ["Two town edges, facing", 2], ["Town across", 2], ["Bending lane", 4]]) assert.equal(ROTS[K(name)].length, n, name);
-  assert.equal(START, K("Straight lane"), "the countryside starts from a plain lane, with no town for the first seat to close (version 2)");
+  for (const [name, n] of [["Straight road", 2], ["Four roads meet", 1], ["Chapel in a field", 1], ["Walled town with a banner", 1], ["Two town edges, facing", 2], ["Town across", 2], ["Bending road", 4]]) assert.equal(ROTS[K(name)].length, n, name);
+  assert.equal(START, K("Straight road"), "the countryside starts from a plain road, with no town for the first seat to close (version 2)");
   // the even order: any bag of 36 or more from it has every kind the full mix has at least twice of
   const short = ORDER.slice(0, LENGTHS.short[0]);
   KINDS.forEach((Kd, k) => { if (Kd.count >= 2) assert.ok(short.includes(k), `${Kd.name} in a short bag`); });
@@ -56,8 +56,8 @@ test("every gap with one or two edges set can be filled by at least three kinds"
   }
 });
 
-test("a straight lane between two junctions finishes, scores 1 a tile, and its steward comes home", () => {
-  const three = K("Three lanes meet");
+test("a straight road between two junctions finishes, scores 1 a tile, and its steward comes home", () => {
+  const three = K("Three roads meet");
   let p = board([[0, 0, TL, 0]], { row: [three], bag: [three, three] });
   // the junction east of the start: its west lane joins the start's lane; a steward goes on it
   const west = KINDS[three].feats.findIndex((F) => F.kind === "lane" && F.edges[0] === 3);
@@ -96,40 +96,40 @@ test("a shared town pays each leader in full; more stewards take it alone; a cla
   assert.deepEqual(r.home, [6, 6]);
 });
 
-test("worth: finished, half, one a tile and nothing, with markets and a lane between two gates", () => {
-  const walled = K("Walled town with a market"), gate = K("Town gate");
+test("worth: finished, half, one a tile and nothing, with banners and a road between two gates", () => {
+  const walled = K("Walled town with a banner"), gate = K("Town gate");
   const p = board([[0, 0, TL, 0], [0, -1, walled, 0]]);
   const R = regions(p), town = infoOf(p, 0, 0);
   assert.equal(town.tiles, 2); assert.equal(town.markets, 1); assert.equal(town.open, 3);
   assert.equal(worth(R, town, "done"), 6); assert.equal(worth(R, town, "half"), 3); assert.equal(worth(R, town, "tile"), 3); assert.equal(worth(R, town, "none"), 0);
-  const lane = infoOf(p, 0, feat("Town edge and lane", "lane"));
+  const lane = infoOf(p, 0, feat("Town edge and road", "lane"));
   assert.equal(lane.open, 2); assert.equal(worth(R, lane, "done"), 1); assert.equal(worth(R, lane, "half"), 0);
   // two gates, one lane between them: closed by its own ends, worth double
   const g = board([[0, 0, gate, 0], [0, 1, gate, 2]]), L = infoOf(g, 0, feat("Town gate", "lane"));
   assert.equal(L.open, 0); assert.equal(L.gates.length, 2); assert.equal(worth(regions(g), L, "done"), 4);
 });
 
-test("a well scores 1 for itself and each tile round it; surrounded, it scores 9 at once", () => {
-  const well = K("Well in a meadow"), w = feat("Well in a meadow", "well");
+test("a chapel scores 1 for itself and each tile round it; surrounded, it scores 9 at once", () => {
+  const well = K("Chapel in a field"), w = feat("Chapel in a field", "well");
   const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1]];
   const p = board([[0, 0, well, 0], ...ring.map(([x, y]) => [x, y, well, 0])], { row: [well], bag: [well], men: [[0, w, 1]], seat: 0, home: [6, 5] });
   const i = infoOf(p, 0, w);
   assert.equal(i.tiles, 8); assert.equal(i.open, 1);
   assert.equal(worth(regions(p), i, "tile"), 8); assert.equal(worth(regions(p), i, "half"), 4);
   const { position: q, events } = lay(p, { pick: 0, at: [-1, 0], rot: 0, put: NONE });
-  assert.deepEqual(q.score, [0, 9], "the well's steward scores, whoever laid the last tile");
+  assert.deepEqual(q.score, [0, 9], "the chapel's steward scores, whoever laid the last tile");
   assert.ok(events.some((e) => e.kind === "score" && e.what === "well" && e.points === 9));
 });
 
-test("a meadow pays 2 for each finished town it touches and 1 for each well in it", () => {
-  const edge = K("Town edge"), well = K("Well in a meadow");
+test("a field pays 2 for each finished town it touches and 1 for each chapel in it", () => {
+  const edge = K("Town edge"), well = K("Chapel in a field");
   const p = board([[0, 0, TL, 0], [0, -1, edge, 2], [1, -1, well, 0]]);
-  const north = infoOf(p, 0, feat("Town edge and lane", "meadow", 0)), south = infoOf(p, 0, feat("Town edge and lane", "meadow", 1));
+  const north = infoOf(p, 0, feat("Town edge and road", "meadow", 0)), south = infoOf(p, 0, feat("Town edge and road", "meadow", 1));
   assert.equal(north.towns.length, 1); assert.equal(south.towns.length, 0);
   assert.equal(worth(regions(p), north), 2);
   assert.equal(worth(regions(p), south), 0);
   const above = infoOf(p, 1, feat("Town edge", "meadow"));
-  assert.equal(above.wells, 1, "the well's meadow joins the meadow of the tile beside it");
+  assert.equal(above.wells, 1, "the chapel's field joins the field of the tile beside it");
   assert.equal(worth(regions(p), above), 3);
   // with meadows off, no steward goes to one
   const off = board([[0, 0, TL, 0]], { style: "ours", row: [well] });
@@ -137,7 +137,7 @@ test("a meadow pays 2 for each finished town it touches and 1 for each well in i
 });
 
 test("a tile that fits nowhere is set aside and the next one drawn; the last tile ends the game", () => {
-  const edge = K("Town edge"), walled = K("Walled town with a market"), straight = K("Straight lane");
+  const edge = K("Town edge"), walled = K("Walled town with a banner"), straight = K("Straight road");
   const p = board([[0, 0, TL, 0]], { row: [edge], bag: [straight, walled] });
   const { position: q, events } = lay(p, { pick: 0, at: [0, -1], rot: 2, put: NONE }); // closes the only town: nothing walled fits now
   assert.ok(events.some((e) => e.kind === "discard" && e.tile === walled));
@@ -145,10 +145,10 @@ test("a tile that fits nowhere is set aside and the next one drawn; the last til
   assert.deepEqual(q.gone, [walled]);
   assert.equal(q.over, null);
   // with a spare in hand, the spare takes the place of the tile set aside and the bag keeps its tiles for the turns to come
-  const bend = K("Bending lane"), withSpare = lay(board([[0, 0, TL, 0]], { row: [edge], bag: [straight, walled], spare: [bend] }), { pick: 0, at: [0, -1], rot: 2, put: NONE }).position;
+  const bend = K("Bending road"), withSpare = lay(board([[0, 0, TL, 0]], { row: [edge], bag: [straight, walled], spare: [bend] }), { pick: 0, at: [0, -1], rot: 2, put: NONE }).position;
   assert.deepEqual([withSpare.row, withSpare.bag, withSpare.spare, withSpare.gone], [[bend], [straight], [], [walled]]);
   // the last tile: claimed features score as the rules say (Traditional: one a tile), then the end
-  const last = board([[0, 0, TL, 0]], { row: [straight], bag: [], men: [[0, feat("Town edge and lane", "town"), 1]], home: [6, 5] });
+  const last = board([[0, 0, TL, 0]], { row: [straight], bag: [], men: [[0, feat("Town edge and road", "town"), 1]], home: [6, 5] });
   const { position: r, events: ev } = lay(last, { pick: 0, at: [1, 0], rot: 1, put: NONE });
   assert.deepEqual(r.score, [0, 1]);
   assert.deepEqual(r.over.winners, [1]);
@@ -247,8 +247,8 @@ test("options: each switch is used, and rule sets set their own", () => {
   assert.equal(at({ style: "ours", seats: 3 }).row.length, 3);
   for (const seats of [2, 3, 4, 5]) assert.equal(at({ style: "classic", seats }).total, 71, "Traditional: the whole box but the start, at every number of seats");
   const T = at({ style: "classic", seats: 2 });
-  assert.deepEqual([T.home[0], T.spare.length, KINDS[T.laid[0][2]].name, T.bag.includes(K("Town gate"))], [7, 0, "Town edge and lane", false]);
-  assert.equal(T.bag.filter((k) => k === K("Town edge, three lanes meet")).length, 3);
+  assert.deepEqual([T.home[0], T.spare.length, KINDS[T.laid[0][2]].name, T.bag.includes(K("Town gate"))], [7, 0, "Town edge and road", false]);
+  assert.equal(T.bag.filter((k) => k === K("Town edge, three roads meet")).length, 3);
   assert.equal(at({ style: "custom", seats: 2, mix: "original", length: "full" }).total, 71);
   assert.equal(at({ style: "custom", seats: 3, length: "full" }).total, MIX - 1);
   assert.equal(at({ style: "custom", seats: 4 }).total, 76);
@@ -263,12 +263,12 @@ test("options: each switch is used, and rule sets set their own", () => {
 // p11: the trap warning, the meadows overlay, the bots' reasons, the hard bot and the tabletop's models
 test("the trap warning names a steward no tile left can free, and only then", async () => {
   const { traps } = await import("../src/games/tile/hints.js");
-  const lane = feat("Straight lane", "lane"), move = { pick: 0, at: [1, 0], rot: 1, put: lane };
-  const stuckBag = board([[0, 0, TL, 0]], { row: [K("Straight lane")], bag: [K("Walled town with a market")] });
-  assert.deepEqual(traps(tile, stuckBag, move), [{ kind: "lane", tiles: 2, fresh: true }], "only a walled town is left, and it fits no lane end");
+  const lane = feat("Straight road", "lane"), move = { pick: 0, at: [1, 0], rot: 1, put: lane };
+  const stuckBag = board([[0, 0, TL, 0]], { row: [K("Straight road")], bag: [K("Walled town with a banner")] });
+  assert.deepEqual(traps(tile, stuckBag, move), [{ kind: "lane", tiles: 2, fresh: true }], "only a walled town is left, and it fits no road end");
   assert.deepEqual(traps(tile, stuckBag, { ...move, put: NONE }), [], "no steward, no warning");
-  const openBag = board([[0, 0, TL, 0]], { row: [K("Straight lane")], bag: [K("Straight lane"), K("Bending lane")] });
-  assert.deepEqual(traps(tile, openBag, move), [], "a lane tile is left for each end");
+  const openBag = board([[0, 0, TL, 0]], { row: [K("Straight road")], bag: [K("Straight road"), K("Bending road")] });
+  assert.deepEqual(traps(tile, openBag, move), [], "a road tile is left for each end");
 });
 
 test("the trap warning is never wrong: a feature found stuck is never finished", async (t) => {
@@ -289,9 +289,9 @@ test("the trap warning is never wrong: a feature found stuck is never finished",
   assert.ok(found > 0, "the bot games found some stuck features to check");
 });
 
-test("the meadows overlay: every meadow on every tile is mapped, with its worth and leaders", async () => {
+test("the fields overlay: every field on every tile is mapped, with its worth and leaders", async () => {
   const { meadows } = await import("../src/games/tile/hints.js");
-  const m = botGame(tile, choose, { seed: "meadow map", options: { seats: 3 }, cap: 40 });
+  const m = botGame(tile, choose, { seed: "field map", options: { seats: 3 }, cap: 40 });
   const p = m.position, R = regions(p), M = meadows(p, worth);
   p.laid.forEach(([, , k], tt) => KINDS[k].feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
@@ -302,7 +302,7 @@ test("the meadows overlay: every meadow on every tile is mapped, with its worth 
     const counts = R.men.get(root) || Array(p.seats).fill(0), top = Math.max(...counts);
     assert.deepEqual(M.list[n].leaders, top ? counts.flatMap((c, s) => (c === top ? [s] : [])) : []);
   }));
-  assert.equal(new Set(M.list.map((x) => x.root)).size, M.list.length, "one entry a meadow");
+  assert.equal(new Set(M.list.map((x) => x.root)).size, M.list.length, "one entry a field");
 });
 
 test("every bot move can say why in one plain sentence; the hard bot plays legal games", async () => {
@@ -365,20 +365,20 @@ test("in a game of one season with the head start on, everyone but the last play
   }
 });
 
-test("version 4 scores: no double lane between gates, original meadows, and older scoring", () => {
+test("version 4 scores: no double road between gates, original fields, and older scoring", () => {
   const G = K("Town gate"), g = board([[0, 0, G, 0], [0, 1, G, 2]], { style: "custom" });
   const L = infoOf(g, 0, feat("Town gate", "lane"));
-  assert.equal(worth(regions(g), L, "done"), 4, "our scores: a lane between two gates is worth 2 a tile");
+  assert.equal(worth(regions(g), L, "done"), 4, "our scores: a road between two gates is worth 2 a tile");
   g.rule = { ...g.rule, gates: false };
   assert.equal(worth(regions(g), L, "done"), 2, "without the gate bonus, 1 a tile");
   // a two-tile town: 2 a tile now, 1 a tile in older scoring
-  const t = board([[0, 0, TL, 0], [0, -1, TL, 2]]), town = infoOf(t, 0, feat("Town edge and lane", "town"));
+  const t = board([[0, 0, TL, 0], [0, -1, TL, 2]]), town = infoOf(t, 0, feat("Town edge and road", "town"));
   assert.equal(town.open, 0);
   assert.equal(worth(regions(t), town, "done"), 4);
   t.rule = { ...t.rule, scoring: "older" };
   assert.equal(worth(regions(t), town, "done"), 2);
   // a meadow by a finished town: 2 in ours, 3 in the original; a well in it counts only in ours
-  const m = board([[0, 0, TL, 0], [0, -1, TL, 2]]), below = infoOf(m, 0, feat("Town edge and lane", "meadow", 0));
+  const m = board([[0, 0, TL, 0], [0, -1, TL, 2]]), below = infoOf(m, 0, feat("Town edge and road", "meadow", 0));
   assert.equal(below.towns.length, 1);
   assert.equal(worth(regions(m), below), 2);
   m.rule = { ...m.rule, fields: "original" };
@@ -387,19 +387,19 @@ test("version 4 scores: no double lane between gates, original meadows, and olde
   assert.equal(worth(regions(m), below), 0, "older scoring pays by the town instead, at the end");
 });
 
-test("older scoring: each finished town pays 4 to whoever leads the meadows around it, at the end", () => {
-  const mf = feat("Town edge and lane", "meadow", 0); // the meadow beside the town, on each of the two tiles: two meadows, one town
+test("older scoring: each finished town pays 4 to whoever leads the fields around it, at the end", () => {
+  const mf = feat("Town edge and road", "meadow", 0); // the meadow beside the town, on each of the two tiles: two meadows, one town
   const p = board([[0, 0, TL, 0], [0, -1, TL, 2]], { men: [[0, mf, 0], [1, mf, 1], [1, mf, 1]], row: [], bag: [] });
   p.rule = { ...p.rule, scoring: "older" };
   const before = structuredClone(p);
   // end the game by laying the last tile anywhere it fits
-  const k = K("Straight lane"), q = Object.assign(before, { row: [k] });
+  const k = K("Straight road"), q = Object.assign(before, { row: [k] });
   const mv = tile.moves(q).find((x) => x.put === NONE);
   const { position, events } = tile.apply(q, mv);
   assert.ok(position.over);
   const fed = events.filter((e) => e.kind === "score" && e.what === "meadow" && e.points === 4);
   assert.equal(fed.length, 1, "one finished town");
-  assert.deepEqual(fed[0].seats, [1], "seat 1 has two stewards in the meadows round it, seat 0 one");
+  assert.deepEqual(fed[0].seats, [1], "seat 1 has two stewards in the fields round it, seat 0 one");
 });
 
 test("the river: laid first from its source, every tile at its open end, never two bends the same way, the pond last", () => {
@@ -424,7 +424,7 @@ test("the river: laid first from its source, every tile at its open end, never t
   assert.equal(createMatch(tile, { seed: "r", options: { style: "ours", seats: 2, river: true } }).position.rule.river, false, "Capo has no river");
 });
 
-test("orchards and keepers: a keeper only for a well or orchard, called home to score it, one each", () => {
+test("orchards and keepers: a keeper only for a chapel or orchard, called home to score it, one each", () => {
   const p0 = createMatch(tile, { seed: "k", options: { style: "classic", seats: 2, abbey: true } }).position;
   assert.ok(p0.bag.some((k) => KINDS[k].feats.some((F) => F.kind === "orchard")));
   assert.deepEqual(p0.keeper, [true, true]);
