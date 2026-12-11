@@ -55,7 +55,7 @@ function gotLine(T, p, g) {
 /** The moves open from what is chosen, for the phase the turn is in. */
 function offers(T) {
   const p = T.match.position, all = legal(T);
-  if (p.phase === "claim") return { all, sources: keys(all, "at"), now: all.filter((m) => m.at === source), targets: [] };
+  if (["claim", "block", "capital"].includes(p.phase)) return { all, sources: keys(all, "at"), now: all.filter((m) => m.at === source), targets: [] };
   if (p.phase === "place" || p.phase === "setup") { const put = all.filter((m) => m.do === "place"); return { all, sources: keys(put, "at"), now: put.filter((m) => m.at === source), targets: [] }; }
   if (p.phase === "place") return { all, sources: keys(all, "at"), now: all.filter((m) => m.at === source), targets: [] };
   if (p.phase === "occupy") return { all, sources: [], now: all, targets: [] };
@@ -69,8 +69,8 @@ function tap(T, i) {
   const p = T.match.position, o = offers(T);
   if (i >= p.owner.length) { source = target = null; return T.refresh(); }
   if (p.phase === "occupy") return toast("Choose how many more move in.");
-  if (p.phase === "claim" || p.phase === "place" || p.phase === "setup") {
-    if (!o.sources.includes(i)) return toast(p.phase === "claim" ? "That province is taken." : o.sources.length ? "Choose one of your own provinces." : "Hand in a set of territory cards first.");
+  if (["claim", "block", "capital"].includes(p.phase) || p.phase === "place" || p.phase === "setup") {
+    if (!o.sources.includes(i)) return toast(p.phase === "claim" ? "That province is taken." : p.phase === "block" ? "Choose a province of the still army." : p.phase === "capital" ? "Choose one of your own provinces." : o.sources.length ? "Choose one of your own provinces." : "Hand in a set of territory cards first.");
     source = i;
     return T.refresh();
   }
@@ -333,7 +333,8 @@ const T = createTable({
     { key: "cards", label: "Territory cards", normal: SWITCHES.cards.normal, values: [["rising", "Worth more each time"], ["standard", "4, 6, 8, 10, 12, 15, then 5 more; 2 on a province of yours"], ["flat", "Always the same"], ["none", "None"]] },
     { key: "armies", label: "Starting armies", normal: SWITCHES.armies.normal, values: [["share", "As many as your provinces, at least 6 more"], ["box", "40, 35, 30, 25 or 20 by players"]] },
     { key: "advance", label: "After a win", normal: SWITCHES.advance.normal, values: [["one", "1 moves in, more by choice"], ["dice", "At least as many as the dice thrown"]] },
-    { key: "third", label: "Two players", normal: SWITCHES.third.normal, values: [["none", "Just the two"], ["army", "A still third army holds a third of the land"]] },
+    { key: "third", label: "Two players", normal: SWITCHES.third.normal, values: [["none", "Just the two"], ["army", "A still third army holds a third of the land"], ["placed", "A still third army, its armies placed by the players"]] },
+    { key: "capital", label: "Capitals", normal: SWITCHES.capital.normal, values: [["ours", "More than half, with armies and a die"], ["standard", "Chosen; hold every one, nothing more"]] },
     { key: "setup", label: "Setting up", normal: SWITCHES.setup.normal, values: [["five", "Claims back and forth, armies five at a time"], ["one", "Round the table, one at a time"]] },
     { key: "first", label: "First player", normal: SWITCHES.first.normal, values: [["seat", "The first seat"], ["drawn", "Drawn by lot"]] },
     { key: "missions", label: "Secret goals", normal: SWITCHES.missions.normal, values: [["ours", "Ours, counted at the start of a turn"], ["standard", "The genre's missions, won the moment they are done"]] },
@@ -358,6 +359,9 @@ const T = createTable({
     if (e.kind === "stand") return `${who} is down to ${at(e.at)}, their last province: nobody can attack it.`;
     if (e.kind === "spoils") return `${who} holds ${e.n} territory cards and hands in at once.`;
     if (e.kind === "claim") return `${who} claims ${at(e.at)}.`;
+    if (e.kind === "block") return `${who} places 1 of the still army's at ${at(e.at)}.`;
+    if (e.kind === "capital") return `${who} has chosen a capital.`;
+    if (e.kind === "capitals") return `The capitals: ${e.at.map((c, k) => `${NAMES[k]}, ${at(c)}`).join("; ")}.`;
     if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => suitName(suitOf(p, c))).join(", ")}` : "a set"} for ${e.n}${e.at !== undefined ? `, and 2 go onto ${nameOf(p, e.at)}` : ""}.`; // p65: the set, and what it brought
     if (e.kind === "fort") return `${who} builds a fort at ${at(e.at)}.`;
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
@@ -402,7 +406,7 @@ const T = createTable({
       picture, lines, labels, lands: b.region, fine: { cells: b.fine, of: b.of, mid: b.mid }, cells: [], rough: [], sea: [...b.mid.map(() => false), true],
       ground: (i, st) => { const land = groundOf(st, "banners", "continents", LAND); return i >= b.n ? groundOf(st, "banners", "sea", SEA) : land[b.region[i] % land.length]; }, // styles hook: Traditional gives each continent its own flat colour
       owner: () => [...T.match.position.owner, NONE],
-      pieces: () => [...T.match.position.owner.map((seat, at) => ({ kind: "army", at, seat, rgb: RGB[seat], count: T.match.position.str[at], now: seat === T.match.turn, fort: !!T.match.position.forts?.[at], cap: !!T.match.position.caps?.includes(at), leader: !!T.match.position.leaders?.includes(at) })),
+      pieces: () => [...T.match.position.owner.map((seat, at) => ({ kind: "army", at, seat, rgb: RGB[seat], count: T.match.position.str[at], now: seat === T.match.turn, fort: !!T.match.position.forts?.[at], cap: T.match.position.phase !== "capital" && !!T.match.position.caps?.includes(at), leader: !!T.match.position.leaders?.includes(at) })),
         // the last dice thrown lie on the table beside the fight, as models on the rules' own faces (the tilted looks show them; the panel's dice stay for every look); p122: they tumble in as the throw is told
         ...fightDice(shown, RGB)],
       tap: (i) => tap(T, i),
@@ -416,11 +420,11 @@ const T = createTable({
     if (target !== null && !o.targets.includes(target)) { target = null; o = offers(T); }
     const who = T.solo() ? "" : `${NAMES[p.seat]}: `, m = o.now[0], fight = p.phase === "attack" && m && rolls(p, m), sums = fight ? [] : keys(o.now, "n");
     if (shown && fight && target !== shown.to) { shown = null; showDice(T); } // the last fight's dice do not sit under the next one
-    $("status").textContent = skinned(who + cap(p.phase === "claim" ? "claim a province" : p.phase === "place" || p.phase === "setup" ? `place ${p.left}` : p.phase === "occupy" ? `${nameOf(p, p.pend.to)} is yours` : target !== null && fight ? `attack ${nameOf(p, target)}` : target !== null ? `regroup to ${nameOf(p, target)}` : "attack, regroup once, or end your turn"));
+    $("status").textContent = skinned(who + cap(p.phase === "claim" ? "claim a province" : p.phase === "block" ? "place 1 of the still army's" : p.phase === "capital" ? "choose your capital" : p.phase === "place" || p.phase === "setup" ? `place ${p.left}` : p.phase === "occupy" ? `${nameOf(p, p.pend.to)} is yours` : target !== null && fight ? `attack ${nameOf(p, target)}` : target !== null ? `regroup to ${nameOf(p, target)}` : "attack, regroup once, or end your turn"));
     const g = muster(p, p.seat);
     cards(T);
     const must = p.phase === "place" && p.hands[p.seat].length >= HAND && setsOf(p, p.seat).length > 0;
-    $("info").textContent = skinned(must ? "You hold five territory cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : gotLine(T, p, g)) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
+    $("info").textContent = skinned(must ? "You hold five territory cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "block" ? (source === null ? `Now 1 of the still army's ${p.still} left, on any province it holds: put it in the other player's way.` : about(p, source)) : p.phase === "capital" ? (source === null ? "Choose one of your own provinces as your capital. No one sees the others' until all have chosen." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : gotLine(T, p, g)) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
       : p.phase === "occupy" ? (p.pend.least ? `One has moved in. At least ${p.pend.least} more follow, as many as the dice you threw. How many more?` : "One has moved in. How many more?")
         : fight ? `${p.str[source] - 1} against ${p.str[target]}. If you keep rolling, ${percent(odds(p, source, target))} in 100 to take it, at a likely cost of ${Math.round(toll(p, source, target) / 1000)}.`
           : target !== null ? "Moving ends your turn." : source !== null ? about(p, source) : "Choose a province of yours, then where to: on the map or in the lists.");
@@ -444,7 +448,7 @@ const T = createTable({
       $("more").disabled = much >= sums.length - 1;
       $("much").setAttribute("aria-valuetext", String(sums[much] ?? ""));
       $("do").disabled = !m;
-      $("do").textContent = skinned(!m ? (["place", "setup", "claim"].includes(p.phase) ? "Choose a province" : "Choose an attack") : p.phase === "claim" ? "Claim it" : p.phase === "place" || p.phase === "setup" ? `Place ${sums[much]}` : p.phase === "occupy" ? (sums[much] ? `Move in ${sums[much]} more` : "Leave it at one") : fight ? "Roll it out" : `Regroup ${sums[much]}, end turn`);
+      $("do").textContent = skinned(!m ? (["place", "setup", "claim", "block", "capital"].includes(p.phase) ? "Choose a province" : "Choose an attack") : p.phase === "claim" ? "Claim it" : p.phase === "block" ? "Place it there" : p.phase === "capital" ? "Make it my capital" : p.phase === "place" || p.phase === "setup" ? `Place ${sums[much]}` : p.phase === "occupy" ? (sums[much] ? `Move in ${sums[much]} more` : "Leave it at one") : fight ? "Roll it out" : `Regroup ${sums[much]}, end turn`);
     };
     $("much").oninput = () => { much = Number($("much").value); say(); };
     // the stepper and the number box: every amount can be chosen exactly; a number out of range is brought inside it
@@ -466,13 +470,13 @@ const T = createTable({
     $("once").onclick = () => send("once");
     $("end").onclick = () => { if (T.ready() && T.match.position.phase === "attack") T.play({ do: "end" }); };
     const hit = o.targets.filter((i) => p.owner[i] !== p.seat);
-    T.board.light(p.phase === "place" || p.phase === "setup" || p.phase === "claim" ? [] : target !== null ? [target] : hit, { ring: source ?? (p.phase === "occupy" ? p.pend.to : -1), aim: target ?? -1, dots: [], arrow: source !== null && target !== null ? [source, target] : null });
+    T.board.light(p.phase === "place" || p.phase === "setup" || ["claim", "block", "capital"].includes(p.phase) ? [] : target !== null ? [target] : hit, { ring: source ?? (p.phase === "occupy" ? p.pend.to : -1), aim: target ?? -1, dots: [], arrow: source !== null && target !== null ? [source, target] : null });
   },
   changed(T) {
     const p = T.match.position;
     much = -1;
     if (p.phase !== "attack") target = null;
-    if (p.phase === "claim") source = null;
+    if (["claim", "block", "capital"].includes(p.phase)) source = null;
     if (p.phase === "attack" && target !== null && p.owner[target] === p.seat) { source = p.str[target] > 1 ? target : source; target = null; } // go on from where you won
     if (!T.human()) source = target = null;
   },
@@ -495,6 +499,7 @@ const T = createTable({
       "Each turn: hand in territory cards if you like, place new strength, attack as often as you like, then regroup once or end your turn.",
       `You place ${r?.muster === "plus" ? "3, and 1 for every three provinces you hold" : "1 for every three provinces you hold, at least 3"}, and more for every region you hold whole. Gold lines mark the regions; the number by a region's name is what it pays${p && boardOf(p).pay ? ", the same in every game" : ": a third of its provinces and half of those on its borders"}.`,
       ...(r?.armies === "box" && r.start !== "far" ? [`You start with ${p ? BOX[p.seats] : "40, 35, 30, 25 or 20"} armies${p ? "" : " at 2 to 6 players"}, one on each province you are dealt among them.`] : []),
+      ...(r?.third === "placed" && p?.seats === 2 && r.start !== "far" ? [`Two players: a third army holds a third of the land, starting with 1 on each of its provinces. Each time you have placed 2 of your own armies while setting up, you place 1 of its armies on any province it holds, until its ${BOX[2]} are out. It never attacks, places or moves; you win by putting the other player out or by holding all the land.`] : []),
       ...(r?.third === "army" && p?.seats === 2 && r.start !== "far" ? [`Two players: a third army holds a third of the land with ${BOX[2]} armies spread over it. It never attacks, places or moves; you win by putting the other player out or by holding all the land.`] : []),
       `To attack, ${wording().tap} a province of yours with 2 or more, then one beside it. Dashed lines over water are crossings.`,
       `You throw a die for each of your strength but one, ${d.a} at most. The defender throws one for each of theirs, ${d.d} at most. Highest meets highest: the lower one loses 1. ${d.tie === "both" ? "If they tie, both lose 1." : "Ties go to the defender."}`,
@@ -506,7 +511,7 @@ const T = createTable({
       "Rolls (the button by the dice, L, or Regions and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",
       ...(r?.luck === "bag" ? [`Dice luck, an open bag: every die is drawn from a bag of throws that starts with ${BAG.each} of each face, so over a game each face comes up about as often as the others. What is left in the bag is shown under the dice. When fewer than ${BAG.low} are left, a fresh set of ${6 * BAG.each} goes in. The chances shown are worked out for fair dice, so the bag can shift them a little.`] : []),
       `Take a province in your turn and you draw a territory card. Three alike, or one of each, can be handed in for more to place. Crowns stand for any. ${r?.cards === "standard" ? "Sets bring 4, 6, 8, 10, 12 and 15 in the order anyone hands them in, then 5 more each. If a card shows a province of yours, 2 more go straight onto it, once a set." : "One more for each card that shows a province of yours."} With five cards you must hand in a set.${r?.last === "stands" ? "" : ` Put a player out and you take theirs${r?.spoils === "wait" ? "" : "; if that makes five or more, hand in at once and place what they bring"}.`}`,
-      ...EXPANSIONS.filter((x) => !p || (x === "forts" ? p.forts : x === "leaders" ? p.leaders : x === "capitals" ? p.caps : x === "secrets" ? p.goals : p.event !== undefined)).map((x) => `${NICE[x][0]}: ${NICE[x][1]}`),
+      ...EXPANSIONS.filter((x) => !p || (x === "forts" ? p.forts : x === "leaders" ? p.leaders : x === "capitals" ? p.caps : x === "secrets" ? p.goals : p.event !== undefined)).map((x) => `${NICE[x][0]}: ${x === "capitals" && r?.capital === "standard" ? "When the armies are out, each player chooses one of their own provinces as a capital, unseen until all have chosen. Hold every capital, your own among them, and you win at once. Losing yours does not put you out; take it back. Capitals bring no armies and no dice." : NICE[x][1]}`),
       "The leader, marked with a crown beside the name, is the player with the most provinces once that is at least 40% of the land or half again the next player's. The bots weigh attacks on the leader more, and a bot beside the leader neither finishes off nor picks on a much weaker player.",
       `No gifts: no move hands strength, land or territory cards to another player by choice.${r?.last === "stands" ? "" : " Territory cards pass only when a player is put out."}`,
       `A soldier is 1 to 4, a horse 5 to 9, a gun 10 or more. ${wording().zoom}`,

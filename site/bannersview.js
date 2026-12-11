@@ -154,7 +154,7 @@ export function storyOf(m) {
     if (before.round !== after.round || after.over) land.push({ round: before.round, land: Array.from({ length: seats }, (_, s) => cellsOf(after, s)) });
     for (let s = 0; s < seats; s++) { const n = cellsOf(after, s); if (n > peak.n) peak = { seat: s, n, round: after.round }; }
     b.lands.forEach((_, k) => {
-      const w = after.phase === "claim" || after.phase === "setup" ? NONE : wholeBy(after, k), r = runs[k];
+      const w = ["claim", "setup", "block", "capital"].includes(after.phase) ? NONE : wholeBy(after, k), r = runs[k];
       if (w === r.seat) return;
       if (r.seat !== NONE) held.push({ k, seat: r.seat, from: r.from, to: after.round });
       runs[k] = { seat: w, from: after.round };

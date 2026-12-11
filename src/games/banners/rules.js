@@ -21,7 +21,8 @@ export const SWITCHES = {
   cards: { values: ["rising", "flat", "none", "standard"], normal: "rising" }, // standard: 4, 6, 8, 10, 12, 15, then 5 more each set, and 2 placed on one province of the set you hold
   armies: { values: ["share", "box"], normal: "share" }, // share: one on each dealt province and as many again (at least 6); box: 40, 35, 30, 25 or 20 in all at 2 to 6 seats (BOX)
   advance: { values: ["one", "dice"], normal: "one" }, // one: a taken province gets 1, then more by choice; dice: at least as many as the dice of the last throw
-  third: { values: ["none", "army"], normal: "none" }, // army: at two seats, dealt, a third army that never moves holds a third of the land, with as many armies as a seat
+  third: { values: ["none", "army", "placed"], normal: "none" }, // placed: the official two-player setup, the still army starting with 1 a province and each player then placing 1 of its armies after their own 2
+  capital: { values: ["ours", "standard"], normal: "ours" }, // with the capitals expansion; standard: chosen by each player, hold every one to win, no other effect // army: at two seats, dealt, a third army that never moves holds a third of the land, with as many armies as a seat
   setup: { values: ["five", "one"], normal: "five" }, // five: claims go back and forth, armies go down five at a time; one: claims and armies go round the table in order, one at a time
   first: { values: ["seat", "drawn"], normal: "seat" }, // drawn: who goes first is drawn by lot, and play goes round from them
   missions: { values: ["ours", "standard"], normal: "ours" }, // with the secret goals expansion; standard: the genre's deck of missions (MISSIONS), won the moment it is done
@@ -53,6 +54,10 @@ export const TRAIL = 2;
 // Its first turn is now open at two seats too: lean, made for two bare seats, gave the second seat 66% beside the third army. Capo is unchanged. Custom gains the cards value "standard" and the armies, advance and third switches.
 /** All the armies a seat starts with under `armies: "box"`, by seats; the dealt provinces' one each among them. */
 export const BOX = [0, 0, 40, 35, 30, 25, 20];
+// From version 15, Traditional's add-ons follow the genre one to one (ruling 200). Two players: the still army starts with 1 on each
+// of its provinces, and each player places 1 of its armies, where they like on its land, after each 2 of their own. Capitals: each
+// player chooses one of their own, unseen until all have chosen; hold every capital, your own among them, to win; a lost capital
+// does not put you out, and capitals bring no armies or dice. Capo is unchanged; Custom gains the capital switch and third "placed".
 // From version 14, Traditional closes what was left (ruling 198): the land is still dealt (claiming it in turn, which some editions
 // make the main rule, gave the second player half the games at three to five seats with our bots), armies are placed one at a time
 // round the table, who goes first is drawn by lot, cards taken
@@ -63,8 +68,8 @@ export const BOX = [0, 0, 40, 35, 30, 25, 20];
  * is not at the table, or is your own, is the land share instead; when another player puts your colour out, so is yours. */
 export const MISSIONS = { pairs: [[1, 3], [1, 5], [0, 4], [0, 3], [2, 4, 1], [2, 5, 1]], share: 24 / 42, deep: 18 / 42, colours: 6 };
 const SETS = {
-  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "standard", armies: "box", advance: "dice", third: "army", setup: "one", first: "drawn", missions: "standard", goal: 100, rounds: 0, neutral: 2, order: "fixed", opening: "open", spoils: "trade", score: "land", luck: "fair", last: "out" },
-  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", armies: "share", advance: "one", third: "none", setup: "five", first: "seat", missions: "ours", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands", trail: TRAIL },
+  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "standard", armies: "box", advance: "dice", third: "placed", setup: "one", first: "drawn", missions: "standard", capital: "standard", goal: 100, rounds: 0, neutral: 2, order: "fixed", opening: "open", spoils: "trade", score: "land", luck: "fair", last: "out" },
+  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", armies: "share", advance: "one", third: "none", setup: "five", first: "seat", missions: "ours", capital: "ours", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands", trail: TRAIL },
 };
 export const EXPANSIONS = ["forts", "leaders", "capitals", "secrets", "events"];
 const off = { values: [false, true], normal: false };
@@ -112,12 +117,12 @@ export function muster(p, seat) {
 /** What a seat scores for what it holds now, under scored rounds: 1 for every three provinces, each whole land's bonus, 2 for each capital. */
 export function gain(p, seat) {
   const b = boardOf(p);
-  return Math.floor(cellsOf(p, seat) / PER) + wholeOf(p, seat).reduce((n, k) => n + bonusOf(b, k), 0) + (p.caps ? 2 * capsHeld(p, seat) : 0);
+  return Math.floor(cellsOf(p, seat) / PER) + wholeOf(p, seat).reduce((n, k) => n + bonusOf(b, k), 0) + (p.caps && p.rule.capital !== "standard" ? 2 * capsHeld(p, seat) : 0);
 }
 /** How a fight stands: the dice rule with leaders and forts counted in. */
 export function terms(p, from, to) {
   const d = DICE[p.rule.dice], o = p.owner[to];
-  return { a: d.a, d: d.d + (p.forts?.[to] ? 1 : 0), tie: d.tie, up: p.leaders && p.leaders[p.seat] === from ? 1 : 0, down: (p.leaders && o !== NONE && p.leaders[o] === to ? 1 : 0) + (p.caps && o !== NONE && p.caps[o] === to ? 1 : 0) };
+  return { a: d.a, d: d.d + (p.forts?.[to] ? 1 : 0), tie: d.tie, up: p.leaders && p.leaders[p.seat] === from ? 1 : 0, down: (p.leaders && o !== NONE && p.leaders[o] === to ? 1 : 0) + (p.caps && p.rule.capital !== "standard" && o !== NONE && p.caps[o] === to ? 1 : 0) };
 }
 /** The chance, in millionths, of taking a place by rolling until it is settled. `att` is the strength able to attack. */
 export const odds = (p, from, to, att = p.str[from] - 1) => chanceOf(att, p.str[to], terms(p, from, to));
@@ -173,7 +178,7 @@ function begin(p, events) {
   // scored rounds: what you still hold when your turn comes round again counts, so every seat is scored after the others have answered
   if (p.points && !first) { const n = gain(p, s); p.points[s] += n; events.push({ kind: "score", seat: s, n, all: p.points[s] }); }
   // what you hold at the start of your own turn counts, so the others have had a round to answer
-  if (p.round > 2 && p.caps && p.owner[p.caps[s]] === s && capsHeld(p, s) >= capsToWin(p)) finish(p, [s], "held the capitals", events);
+  if ((p.round > 2 || p.rule.capital === "standard") && p.caps && p.owner[p.caps[s]] === s && capsHeld(p, s) >= capsToWin(p)) finish(p, [s], "held the capitals", events);
   else if ((p.round > 2 || p.rule.missions === "standard") && reached(p, s)) finish(p, [s], "reached a secret goal", events);
 }
 function finish(p, winners, why, events) {
@@ -193,7 +198,7 @@ export function reached(p, seat) {
   return (g.kind === "share" || p.outBy[g.seat] !== NONE) && cellsOf(p, seat) >= share;
 }
 /** How many capitals win: more than half, your own among them. */
-export const capsToWin = (p) => Math.floor(p.seats / 2) + 1;
+export const capsToWin = (p) => (p.rule.capital === "standard" ? p.seats : Math.floor(p.seats / 2) + 1);
 export const capsHeld = (p, seat) => p.caps.filter((c) => p.owner[c] === seat).length;
 
 /** Won already? Changes p. */
@@ -202,6 +207,7 @@ function settle(p, events) {
   if (live.length === 1) finish(p, live, "the only one left", events);
   else if (cellsOf(p, s) >= goalOf(p)) finish(p, [s], "held enough of the land", events);
   else if (p.rule.missions === "standard" && reached(p, s)) finish(p, [s], "reached a secret goal", events);
+  else if (p.rule.capital === "standard" && p.caps && capsHeld(p, s) >= capsToWin(p)) finish(p, [s], "held the capitals", events);
 }
 
 /** A new turn: the weather, if it is being played with. It changes every turn, so a storm closes the water to the seat
@@ -274,11 +280,16 @@ function opening(p, dice, events) {
   }
   if (p.reserve.some((r) => r > 0)) {
     do p.seat = (p.seat + 1) % p.seats; while (!p.reserve[p.seat]);
-    p.left = Math.min(p.rule.setup === "one" ? 1 : 5, p.reserve[p.seat]);
+    p.left = Math.min(p.still !== undefined ? 2 : p.rule.setup === "one" ? 1 : 5, p.reserve[p.seat]);
     return;
   }
   p.seat = p.first ?? 0;
+  if (p.caps && p.rule.capital === "standard") { p.phase = "capital"; p.caps = p.caps.map(() => NONE); return; } // chosen round the table, unseen until all have
   if (p.caps) p.caps = p.caps.map((c, s) => { const mine = mineOf(p, s); return mine.reduce((a, b) => (p.str[b] > p.str[a] ? b : a)); });
+  ready(p, events);
+}
+/** Setting up is over: the first turn begins. Changes p. */
+function ready(p, events) {
   if (p.leaders) p.leaders = p.leaders.map((_, s) => { const mine = mineOf(p, s); return mine.reduce((a, b) => (p.str[b] > p.str[a] ? b : a)); });
   events.push({ kind: "ready" });
   begin(p, events);
@@ -346,7 +357,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "14",
+  id: "banners", version: "15",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -356,7 +367,7 @@ export const banners = {
   setup(o, dice) {
     const key = dice.below(0x40000000), map = mapOf(o), b = boardOf({ key, map }), all = b.near.map((_, i) => i);
     const rule = SETS[o.style] ? { ...SETS[o.style] } : { ...Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]])), trail: TRAIL };
-    const third = rule.third === "army" && o.seats === 2 && rule.start !== "far", each = Math.floor(b.n / (o.seats + (third ? 1 : 0)));
+    const third = rule.third !== "none" && o.seats === 2 && rule.start !== "far", each = Math.floor(b.n / (o.seats + (third ? 1 : 0)));
     const p = { classic: true, style: o.style, rule, key, map, seats: o.seats, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(rule.neutral), hands: Array.from({ length: o.seats }, () => []), deck: [], spent: [], traded: 0, reserve: Array(o.seats).fill(0), outBy: Array(o.seats).fill(NONE), seat: 0, step: 0, round: 1, rounds: rule.rounds, phase: "place", left: 0, took: 0, pend: null, over: null, forts: null, leaders: null, back: Array(o.seats).fill(0), caps: null, goals: null, points: rule.score === "rounds" && rule.rounds ? Array(o.seats).fill(0) : null, bag: rule.luck === "bag" ? Array(6).fill(BAG.each) : null };
     if (rule.cards !== "none") p.deck = dice.shuffle([...all, b.n, b.n + 1]);
     if (o.forts) p.forts = all.map(() => 0);
@@ -389,7 +400,8 @@ export const banners = {
     dealt.slice(0, each * o.seats).forEach((i, k) => { p.owner[i] = k % o.seats; p.str[i] = 1; });
     if (third) { // the third army: the next share of the land, with a seat's armies in all spread as evenly as they go
       const still = dice.shuffle(dealt.slice(each * o.seats, each * (o.seats + 1))), many = BOX[2], low = Math.floor(many / still.length);
-      still.forEach((i, k) => { p.str[i] = low + (k < many - low * still.length ? 1 : 0); });
+      if (rule.third === "placed") { still.forEach((i) => { p.str[i] = 1; }); p.still = many - still.length; } // the rest placed by the players
+      else still.forEach((i, k) => { p.str[i] = low + (k < many - low * still.length ? 1 : 0); });
     }
     p.phase = "setup";
     p.seat = (o.seats - 1 + (p.first ?? 0)) % o.seats;
@@ -401,6 +413,8 @@ export const banners = {
   moves(p) {
     const s = p.seat, out = [], mine = mineOf(p, s);
     if (p.phase === "claim") return p.owner.flatMap((o, at) => (o === NONE ? [{ do: "claim", at }] : []));
+    if (p.phase === "block") return p.owner.flatMap((o, at) => (o === NONE ? [{ do: "block", at }] : []));
+    if (p.phase === "capital") return mine.map((at) => ({ do: "capital", at }));
     if (p.phase === "occupy") return [0, ...amounts(p.str[p.pend.from] - 1)].filter((n) => n >= (p.pend.least ?? 0)).map((n) => ({ do: "occupy", n }));
     const place = () => mine.flatMap((at) => amounts(p.left).map((n) => ({ do: "place", at, n })));
     if (p.phase === "setup") return place();
@@ -427,11 +441,22 @@ export const banners = {
       p.str[m.at] = 1;
       events.push({ kind: "claim", seat: s, at: m.at });
       opening(p, dice, events);
+    } else if (m.do === "block") { // two players: 1 of the still army's, after your own
+      p.str[m.at]++;
+      p.still--;
+      events.push({ kind: "block", seat: s, at: m.at });
+      p.phase = "setup";
+      opening(p, dice, events);
+    } else if (m.do === "capital") {
+      p.caps[s] = m.at;
+      events.push({ kind: "capital", seat: s });
+      if (p.caps.includes(NONE)) p.seat = (s + 1) % p.seats;
+      else { p.seat = p.first ?? 0; events.push({ kind: "capitals", at: [...p.caps] }); ready(p, events); }
     } else if (m.do === "place") {
       p.str[m.at] += m.n;
       p.left -= m.n;
       events.push({ kind: "place", seat: s, at: m.at, n: m.n });
-      if (p.phase === "setup") { p.reserve[s] -= m.n; if (!p.left) opening(p, dice, events); } else if (!p.left) { p.phase = "attack"; settle(p, events); }
+      if (p.phase === "setup") { p.reserve[s] -= m.n; if (!p.left) { if (p.still > 0) p.phase = "block"; else opening(p, dice, events); } } else if (!p.left) { p.phase = "attack"; settle(p, events); }
     } else if (m.do === "trade") {
       const n = setWorth(p, s, m.cards), at = heldOf(p, s, m.cards);
       p.hands[s] = p.hands[s].filter((c) => !m.cards.includes(c));

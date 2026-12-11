@@ -85,6 +85,18 @@ function place(p, dice, noise, ranks) {
   if (p.phase === "place" && p.forts && p.left >= FORT + 3 && !p.forts[at] && risk(p, at, 0) > 500000) return { do: "fort", at };
   return { do: "place", at, n: p.left };
 }
+/** Two players: put the still army's next one where it stands most in the other player's way, beside the most of their land in
+ * a region they hold the most of. */
+function block(p) {
+  const b = boardOf(p), them = (p.seat + 1) % p.seats, share = (k) => p.owner.filter((o, c) => o === them && b.region[c] === k).length / b.sizes[k];
+  const v = (i) => b.near[i].filter((m) => p.owner[m] === them).length * (1 + share(b.region[i])) - p.str[i] / 8;
+  return { do: "block", at: p.owner.reduce((a, o, i) => (o === NONE && (a < 0 || v(i) > v(a)) ? i : a), -1) };
+}
+/** A capital as far from danger as you have: the fewest other players beside it, then the most armies. */
+function capital(p) {
+  const s = p.seat, v = (i) => -10 * boardOf(p).near[i].filter((m) => p.owner[m] !== s && p.owner[m] !== NONE).length + p.str[i];
+  return { do: "capital", at: mineOf(p, s).reduce((a, i) => (v(i) > v(a) ? i : a)) };
+}
 /** Claim beside what you hold, and finish lands. */
 function claim(p, dice) {
   const b = boardOf(p), s = p.seat, free = p.owner.flatMap((o, i) => (o === NONE ? [i] : []));
@@ -149,6 +161,8 @@ function* plan(p, dice, tier) {
   const gentle = tier === "gentle", noise = tier === "easy" || gentle ? 160 : 6, floor = gentle ? 700000 : tier === "easy" ? 420000 : 600000;
   if (gentle && p.phase === "attack" && (p.round < 2 || p.took)) return move(p) || { do: "end" };
   if (p.phase === "claim") return claim(p, dice);
+  if (p.phase === "block") return block(p);
+  if (p.phase === "capital") return capital(p);
   if (p.phase === "place") {
     const sets = setsOf(p, p.seat);
     if (sets.length) return { do: "trade", cards: sets.reduce((a, c) => (setWorth(p, p.seat, c) > setWorth(p, p.seat, a) ? c : a)) };
@@ -182,7 +196,7 @@ function march(q, s, from, force, deep) {
 const scratch = (p) => ({ ...p, owner: [...p.owner], str: [...p.str] });
 function* hard(p, dice) {
   const s = p.seat, q = scratch(p), mine = mineOf(p);
-  if (p.phase === "claim" || p.phase === "setup" || (p.phase === "place" && setsOf(p, s).length)) return yield* plan(p, dice, "normal");
+  if (["claim", "setup", "block", "capital"].includes(p.phase) || (p.phase === "place" && setsOf(p, s).length)) return yield* plan(p, dice, "normal");
   if (p.phase === "place") {
     const usual = place(p, dice, 6);
     if (usual.do !== "place") return usual;

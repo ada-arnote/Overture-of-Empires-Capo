@@ -37,7 +37,7 @@ function sound(m) {
   });
   if (p.over) return;
   assert.ok(p.owner.includes(p.seat) || p.phase === "claim", "the seat to move still holds land");
-  assert.ok(["claim", "setup", "place", "attack", "occupy"].includes(p.phase));
+  assert.ok(["claim", "setup", "block", "capital", "place", "attack", "occupy"].includes(p.phase));
   assert.ok(Number.isInteger(p.left) && p.left >= 0);
   if (p.phase === "occupy") assert.ok(p.owner[p.pend.from] === p.seat && p.owner[p.pend.to] === p.seat);
 }
@@ -531,7 +531,7 @@ test("Traditional 13: the standard set scale with 2 on a held province, 40 to 20
     const p = start(seats, "classic", `box ${seats}`).position, all = (s) => p.str.reduce((n, v, i) => n + (p.owner[i] === s ? v : 0), 0) + p.reserve[s];
     assert.equal(BOX[seats], [0, 0, 40, 35, 30, 25, 20][seats]);
     for (let s = 0; s < seats; s++) assert.equal(all(s), BOX[seats], `${seats} seats, seat ${s}`);
-    if (seats === 2) { const still = p.owner.flatMap((o, i) => (o === NONE ? [p.str[i]] : [])); assert.equal(still.length, 14); assert.equal(still.reduce((x, y) => x + y, 0), BOX[2]); assert.ok(Math.max(...still) - Math.min(...still) <= 1); }
+    if (seats === 2) { const still = p.owner.flatMap((o, i) => (o === NONE ? [p.str[i]] : [])); assert.equal(still.length, 14); assert.equal(still.reduce((x, y) => x + y, 0) + p.still, BOX[2], "with what the players place for it (Traditional 15)"); assert.ok(Math.max(...still) - Math.min(...still) <= 1); }
   }
   assert.equal(start(2, "ours").position.owner.filter((o) => o !== NONE).length, 2, "Capo still starts alone");
   // dice-many move in: after a three-dice win, at least 3 move in (1 and 2 more)
@@ -599,4 +599,44 @@ test("Traditional 14: armies one at a time round the table from a drawn first pl
   done.goals = [{ kind: "share", many: 1 }, { kind: "share", many: 99 }]; done.rule = { ...done.rule, goal: 100 };
   done.phase = "place"; done.left = 1;
   assert.deepEqual(banners.apply(done, { do: "place", at: A, n: 1 }).position.over?.winners, [0], "and the moment it is done");
+});
+test("Traditional 15: two players place the still army's armies, 1 after each 2 of their own; capitals are chosen, all must be held, and bring nothing else", async () => {
+  const { BOX, capsHeld, capsToWin } = await import("../src/games/banners/rules.js");
+  for (const seed of ["a", "b", "c"]) {
+    const m = start(2, "classic", seed), still = () => m.position.owner.reduce((n, o, i) => n + (o === NONE ? m.position.str[i] : 0), 0);
+    assert.ok(m.position.owner.includes(NONE) && m.position.owner.every((o, i) => o !== NONE || m.position.str[i] === 1), "it starts with 1 on each of its provinces");
+    assert.equal(m.position.left, 2, "two of your own a turn");
+    let own = 0;
+    while (m.position.phase === "setup" || m.position.phase === "block") {
+      const p = m.position;
+      if (p.phase === "block") { assert.equal(own, 2, "after two of your own"); own = 0; const mv = banners.moves(p); assert.ok(mv.every((x) => p.owner[x.at] === NONE)); m.play(mv[0]); continue; }
+      own += 1; m.play({ do: "place", at: banners.moves(p)[0].at, n: 1 });
+      if (m.position.phase === "setup" && m.position.seat !== p.seat) assert.fail("the seat changes only after the still army's turn");
+    }
+    assert.equal(still(), BOX[2], "all its armies are out");
+    for (const s of [0, 1]) assert.equal(m.position.str.reduce((n, v, i) => n + (m.position.owner[i] === s ? v : 0), 0), BOX[2]);
+    assert.equal(m.position.phase, "place");
+  }
+  // capitals: chosen round the table from the first player, among your own provinces
+  const m = createMatch(banners, { seed: "caps", options: { seats: 3, style: "classic", capitals: true } });
+  while (m.position.phase === "setup") m.play(banners.moves(m.position)[0]);
+  assert.equal(m.position.phase, "capital"); assert.equal(m.position.seat, m.position.first);
+  for (let k = 0; k < 3; k++) {
+    const p = m.position;
+    assert.equal(p.seat, (p.first + k) % 3);
+    assert.ok(banners.moves(p).every((x) => x.do === "capital" && p.owner[x.at] === p.seat));
+    m.play(banners.moves(p)[0]);
+  }
+  assert.equal(m.position.phase, "place"); assert.ok(m.position.caps.every((c, s) => m.position.owner[c] === s));
+  assert.equal(capsToWin(m.position), 3, "every capital");
+  // holding every one wins at once, in round 1; the capital brings no armies and no die
+  const p = made([[A, 0, 40], [B, 1, 1], [far, 0, 3], [far2, 2, 3]], { seats: 3, style: "classic", capitals: true, caps: [A, B, far] });
+  assert.equal(muster(p, 0).all, muster({ ...p, caps: null }, 0).all, "no armies for capitals");
+  assert.equal(gain({ ...p, rule: { ...p.rule, capital: "ours" } }, 0) - gain(p, 0), 2 * capsHeld(p, 0), "no points either; Capo's capitals score 2");
+  assert.deepEqual(odds(p, A, B), odds({ ...p, caps: null }, A, B), "no die for the defender");
+  let q, tries = 0;
+  do q = win(p, A, B, `cap ${tries++}`).position; while (q.owner[B] !== 0 && tries < 50);
+  assert.deepEqual(q.over?.winners, [0], "won the moment the last one falls");
+  const lost = made([[A, 1, 3], [B, 1, 1], [far, 0, 40], [far2, 2, 3]], { seats: 3, style: "classic", capitals: true, caps: [A, B, far2] });
+  assert.equal(banners.apply(lost, { do: "end" }).position.over, null, "a lost capital does not put you out");
 });
