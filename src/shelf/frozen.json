@@ -88,12 +88,12 @@
   "sha256": "0c8841bd43037df00c7c3341293236e6d5c3b27078955090da20d7d084f00c3d"
  },
  "garden/v2/bot.js": {
-  "from": "stage-0:src/games/garden/bot.js",
-  "sha256": "52596a304fc742aabdffa5c301eee7dd7d334cdfc315c333d3306c9089eb24b0"
+  "from": "cb554f3:src/games/garden/bot.js",
+  "sha256": "8c70daee4f02a3dd339373e364b00faee84941a1631eb0a78b5bf49193a6c8f3"
  },
  "garden/v2/rules.js": {
-  "from": "stage-0:src/games/garden/rules.js",
-  "sha256": "f47985e7ab83f06e2ae0735417112fc065531567dd2eab0f2330f21b7fbad865"
+  "from": "cb554f3:src/games/garden/rules.js",
+  "sha256": "5a36534d26794e39c9719f7399b637d169e4c436e8d31a6c23774e319a1ecb87"
  },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
@@ -232,19 +232,19 @@
   "sha256": "620e3042b930ef5eb350d6eaf50f97a658187982516fe90aa9d745b8e12d0dfc"
  },
  "tile/v3/bot.js": {
-  "from": "stage-0:src/games/tile/bot.js",
-  "sha256": "c8d6ecde28fe53f8a9c75ef0d7165a056cd36bce2ffbf042b0492c2079e7cc35"
+  "from": "c41d7c0:src/games/tile/bot.js",
+  "sha256": "e24376b166d9ab6dc3978677e625bc5b5fdd9b63cd7fd3725019eeecddb8bb9f"
  },
  "tile/v3/hints.js": {
-  "from": "stage-0:src/games/tile/hints.js",
-  "sha256": "49584f763330b9ddff9ab7339fcf5c63a9f37c6b640983b77d6dc397d00a92fd"
+  "from": "c41d7c0:src/games/tile/hints.js",
+  "sha256": "72ba1339b4caccf388de0f97532bf7b7030220bad9aa8599f720c759facc87b5"
  },
  "tile/v3/rules.js": {
-  "from": "stage-0:src/games/tile/rules.js",
-  "sha256": "58138bf69981a4905ebb099a168fe047fd633f5a3450fcec10d6465048273634"
+  "from": "c41d7c0:src/games/tile/rules.js",
+  "sha256": "c3ffedb5128c11da6566b5feb41b5984b732ae994da9dc35d61f82bccc5b9150"
  },
  "tile/v3/tiles.js": {
-  "from": "stage-0:src/games/tile/tiles.js",
-  "sha256": "681e9d06e648cd63328b0225f93bea9287d9dfb9ae181e51aeeb5b843caa28a7"
+  "from": "c41d7c0:src/games/tile/tiles.js",
+  "sha256": "e7b17ad4bcf5d66caaf20e2753f11c673052e1a536854326fa7a866e548c4e1c"
  }
 }

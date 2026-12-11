@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of tile rules version 3 from stage-0 (src/games/tile/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of tile rules version 3 from c41d7c0 (src/games/tile/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // Hedge and Highway (working name): lay the countryside one square tile at a time, send stewards to its lanes,
 // towns, meadows and wells, and score what they hold. A finished lane or town scores at once and its stewards come
 // home; what is left scores at the end. Our own tiles, mix, scores and names.
