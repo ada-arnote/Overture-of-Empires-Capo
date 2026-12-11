@@ -17,7 +17,7 @@ const start = (seats = 2, style = "ours", seed = "b") => createMatch(banners, { 
 /** A bare board in the attack phase: hand out places as [province, seat, strength]. Everything else is neutral, strength 1. */
 function made(list, { seats = 2, style = "ours", ...over } = {}) {
   const p = structuredClone(start(seats, style).position), n = b.near.length; // every rule set on the world of 57 (Traditional's own is the atlas)
-  Object.assign(p, { map: "world", owner: Array(n).fill(NONE), str: Array(n).fill(1), seat: 0, step: 0, round: 1, phase: "attack", left: 0, took: 0, pend: null, over: null, hands: p.hands.map(() => []), outBy: Array(seats).fill(NONE) });
+  Object.assign(p, { map: "world", owner: Array(n).fill(NONE), str: Array(n).fill(1), seat: 0, first: 0, step: 0, round: 1, phase: "attack", left: 0, took: 0, pend: null, over: null, hands: p.hands.map(() => []), outBy: Array(seats).fill(NONE) });
   for (const [i, s, n] of list) { p.owner[i] = s; p.str[i] = n; }
   return Object.assign(p, over);
 }
@@ -289,11 +289,11 @@ test("land bonuses on every map: a third of the size and half the border provinc
 test("a knockout hands over the cards; at five or more Traditional must hand in at once and place it, then attacks on", () => {
   const set = [0, 3, 6]; // three of one suit
   for (const style of ["classic", "ours"]) for (const moveIn of [true, false]) {
-    const p = made([[A, 0, moveIn ? 40 : 2], [B, 1, 1], [far, 2, 3], [far2, 2, 3]], { seats: 3, style, hands: [[...set], [1, 4], []] });
+    const p = made([[A, 0, moveIn ? 40 : 2], [B, 1, 1], [far, 2, 3], [far2, 2, 3]], { seats: 3, style, hands: [[...set], [1, 4, ...(style === "classic" ? [7] : [])], []] }); // Traditional's standard cards: from six
     p.rule = { ...p.rule, last: "out" }; // Capo's cards after a knockout, as Custom plays them with Capo's other rules
     let q, events, tries = 0;
     do ({ position: q, events } = win(p, A, B, `ko ${tries++}`)); while (q.owner[B] !== 0 && tries < 50); // 2 against 1 can fail: try other dice
-    assert.equal(q.owner[B], 0); assert.equal(q.outBy[1], 0); assert.equal(q.hands[0].length, HAND);
+    assert.equal(q.owner[B], 0); assert.equal(q.outBy[1], 0); assert.equal(q.hands[0].length, HAND + (style === "classic" ? 1 : 0));
     assert.equal(q.phase, moveIn ? "occupy" : style === "classic" ? "place" : "attack");
     if (moveIn) ({ position: q, events } = banners.apply(q, { do: "occupy", n: 0 }));
     if (q.rule.spoils === "wait") { assert.equal(q.phase, "attack"); assert.ok(!events.some((e) => e.kind === "spoils")); continue; }
@@ -543,4 +543,60 @@ test("Traditional 13: the standard set scale with 2 on a held province, 40 to 20
   assert.equal(goalOf(g), 42);
   assert.deepEqual(a.sizes, [9, 4, 7, 6, 12, 4]);
   assert.deepEqual(a.lands.map((_, k) => bonusOf(a, k)), [5, 2, 5, 3, 7, 2]);
+});
+
+// ruling 198: from rules 14 Traditional closes what was left. Capo is unchanged.
+test("Traditional 14: armies one at a time round the table from a drawn first player (claims too, in Custom), cards from six after a knockout, the genre's missions", async () => {
+  const { MISSIONS, reached } = await import("../src/games/banners/rules.js");
+  const firsts = new Set();
+  for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+    const m = createMatch(banners, { seed, options: { seats: 4, style: "custom", start: "claimed", setup: "one", first: "drawn" } }), f = m.position.first, order = [], n = m.position.owner.length;
+    firsts.add(f);
+    assert.equal(m.position.phase, "claim");
+    while (m.position.phase === "claim") { order.push(m.position.seat); m.play(banners.moves(m.position)[0]); }
+    order.forEach((s, k) => assert.equal(s, (f + k) % 4, "claims go round in order"));
+    assert.equal(m.position.seat, (f + n) % 4, "armies go on from whoever claimed last");
+    assert.equal(m.position.left, 1, "one army at a time");
+    while (m.position.phase === "setup") m.play(banners.moves(m.position)[0]);
+    assert.equal(m.position.seat, f, "the first player moves first");
+  }
+  assert.ok(firsts.size > 1, "who goes first is drawn");
+  for (const seed of ["a", "b", "c"]) { // Traditional: the land dealt, then armies one at a time from the first player
+    const m = start(4, "classic", seed), f = m.position.first;
+    assert.equal(m.position.phase, "setup"); assert.equal(m.position.left, 1); assert.equal(m.position.seat, f, "the first player places first");
+    while (m.position.phase === "setup") m.play(banners.moves(m.position)[0]);
+    assert.equal(m.position.seat, f, "and moves first");
+  }
+  assert.equal(start(3, "ours").position.first, undefined, "Capo keeps its order");
+  // a knockout with five cards in hand waits for the next turn; six must be handed in at once (the knockout test covers six)
+  const p = made([[A, 0, 2], [B, 1, 1], [far, 2, 3]], { seats: 3, style: "classic", hands: [[0, 3, 6], [1, 4], []] });
+  let q, tries = 0;
+  do q = win(p, A, B, `five ${tries++}`).position; while (q.owner[B] !== 0 && tries < 50);
+  assert.equal(q.hands[0].length, HAND); assert.equal(q.phase, "attack");
+  // the missions: the genre's deck, a colour that is yours or not at the table is the land share, won the moment it is done
+  const share = Math.round(42 * MISSIONS.share);
+  for (const seed of ["m1", "m2", "m3", "m4", "m5", "m6"]) {
+    const g = createMatch(banners, { seed, options: { seats: 3, style: "classic", secrets: true } }).position.goals;
+    g.forEach((x, s) => {
+      assert.ok(["lands", "share", "strong", "rival"].includes(x.kind));
+      if (x.kind === "rival") assert.ok(x.seat < 3 && x.seat !== s && x.fall === share);
+      if (x.kind === "share") assert.equal(x.many, share);
+      if (x.kind === "strong") assert.deepEqual([x.many, x.deep], [18, 2]);
+    });
+  }
+  const t = made([], { style: "classic" });
+  t.owner = t.owner.map((_, i) => (i < 20 ? 0 : 1)); t.str = t.str.map(() => 2);
+  assert.ok(reached({ ...t, goals: [{ kind: "strong", many: 18, deep: 2 }] }, 0));
+  assert.ok(!reached({ ...t, goals: [{ kind: "strong", many: 18, deep: 3 }] }, 0));
+  assert.ok(!reached({ ...t, goals: [{ kind: "rival", seat: 1, fall: 20 }] }, 0), "the colour is still at the table");
+  assert.ok(reached({ ...t, outBy: [NONE, 2], goals: [{ kind: "rival", seat: 1, fall: 20 }] }, 0), "put out by another: the land share");
+  const w = wholeOf(t, 0);
+  if (w.length) {
+    assert.ok(reached({ ...t, goals: [{ kind: "lands", lands: [w[0]] }] }, 0));
+    assert.equal(reached({ ...t, goals: [{ kind: "lands", lands: [w[0]], plus: 1 }] }, 0), w.length > 1);
+  }
+  const done = made([[A, 0, 3], [B, 1, 1], [far, 1, 3]], { style: "classic" });
+  done.goals = [{ kind: "share", many: 1 }, { kind: "share", many: 99 }]; done.rule = { ...done.rule, goal: 100 };
+  done.phase = "place"; done.left = 1;
+  assert.deepEqual(banners.apply(done, { do: "place", at: A, n: 1 }).position.over?.winners, [0], "and the moment it is done");
 });

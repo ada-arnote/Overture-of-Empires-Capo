@@ -22,6 +22,9 @@ export const SWITCHES = {
   armies: { values: ["share", "box"], normal: "share" }, // share: one on each dealt province and as many again (at least 6); box: 40, 35, 30, 25 or 20 in all at 2 to 6 seats (BOX)
   advance: { values: ["one", "dice"], normal: "one" }, // one: a taken province gets 1, then more by choice; dice: at least as many as the dice of the last throw
   third: { values: ["none", "army"], normal: "none" }, // army: at two seats, dealt, a third army that never moves holds a third of the land, with as many armies as a seat
+  setup: { values: ["five", "one"], normal: "five" }, // five: claims go back and forth, armies go down five at a time; one: claims and armies go round the table in order, one at a time
+  first: { values: ["seat", "drawn"], normal: "seat" }, // drawn: who goes first is drawn by lot, and play goes round from them
+  missions: { values: ["ours", "standard"], normal: "ours" }, // with the secret goals expansion; standard: the genre's deck of missions (MISSIONS), won the moment it is done
   goal: { values: [65, 80, 100], normal: 80 },
   rounds: { values: [10, 12, 20, 40, 0], normal: 40 }, // 0: no limit, play until one side wins (a safety stop at SAFETY rounds)
   order: { values: ["fixed", "rotate"], normal: "fixed" }, // rotate: the first seat moves on each round
@@ -50,9 +53,18 @@ export const TRAIL = 2;
 // Its first turn is now open at two seats too: lean, made for two bare seats, gave the second seat 66% beside the third army. Capo is unchanged. Custom gains the cards value "standard" and the armies, advance and third switches.
 /** All the armies a seat starts with under `armies: "box"`, by seats; the dealt provinces' one each among them. */
 export const BOX = [0, 0, 40, 35, 30, 25, 20];
+// From version 14, Traditional closes what was left (ruling 198): the land is still dealt (claiming it in turn, which some editions
+// make the main rule, gave the second player half the games at three to five seats with our bots), armies are placed one at a time
+// round the table, who goes first is drawn by lot, cards taken
+// from a player put out are handed in only from six, and the secret goals expansion deals the genre's missions (MISSIONS).
+// Capo is unchanged. Custom gains the setup, first and missions switches.
+/** The genre's missions on any board of six or more regions, by size from the largest (0) down: whole regions in twos, or two and
+ * one more of your choice (plus), a share of the land, a share held two deep, and one for every seat's colour of six. A colour that
+ * is not at the table, or is your own, is the land share instead; when another player puts your colour out, so is yours. */
+export const MISSIONS = { pairs: [[1, 3], [1, 5], [0, 4], [0, 3], [2, 4, 1], [2, 5, 1]], share: 24 / 42, deep: 18 / 42, colours: 6 };
 const SETS = {
-  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "standard", armies: "box", advance: "dice", third: "army", goal: 100, rounds: 0, neutral: 2, order: "fixed", opening: "open", spoils: "trade", score: "land", luck: "fair", last: "out" },
-  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", armies: "share", advance: "one", third: "none", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands", trail: TRAIL },
+  classic: { start: "dealt", dice: "standard", muster: "floor", cards: "standard", armies: "box", advance: "dice", third: "army", setup: "one", first: "drawn", missions: "standard", goal: 100, rounds: 0, neutral: 2, order: "fixed", opening: "open", spoils: "trade", score: "land", luck: "fair", last: "out" },
+  ours: { start: "far", dice: "even", muster: "plus", cards: "flat", armies: "share", advance: "one", third: "none", setup: "five", first: "seat", missions: "ours", goal: 65, rounds: 10, neutral: 3, order: "fixed", opening: "grade", spoils: "wait", score: "rounds", luck: "fair", last: "stands", trail: TRAIL },
 };
 export const EXPANSIONS = ["forts", "leaders", "capitals", "secrets", "events"];
 const off = { values: [false, true], normal: false };
@@ -162,7 +174,7 @@ function begin(p, events) {
   if (p.points && !first) { const n = gain(p, s); p.points[s] += n; events.push({ kind: "score", seat: s, n, all: p.points[s] }); }
   // what you hold at the start of your own turn counts, so the others have had a round to answer
   if (p.round > 2 && p.caps && p.owner[p.caps[s]] === s && capsHeld(p, s) >= capsToWin(p)) finish(p, [s], "held the capitals", events);
-  else if (p.round > 2 && reached(p, s)) finish(p, [s], "reached a secret goal", events);
+  else if ((p.round > 2 || p.rule.missions === "standard") && reached(p, s)) finish(p, [s], "reached a secret goal", events);
 }
 function finish(p, winners, why, events) {
   p.over = { winners, why };
@@ -174,10 +186,10 @@ function finish(p, winners, why, events) {
 export function reached(p, seat) {
   const g = p.goals?.[seat];
   if (!g) return false;
-  if (g.kind === "lands") { const w = wholeOf(p, seat); return g.lands.every((k) => w.includes(k)); }
-  if (g.kind === "strong") return p.owner.filter((o, i) => o === seat && p.str[i] >= 3).length >= g.many;
+  if (g.kind === "lands") { const w = wholeOf(p, seat); return g.lands.every((k) => w.includes(k)) && w.length >= g.lands.length + (g.plus ?? 0); }
+  if (g.kind === "strong") return p.owner.filter((o, i) => o === seat && p.str[i] >= (g.deep ?? 3)).length >= g.many;
   if (g.kind === "rival" && g.seat !== seat && p.outBy[g.seat] === seat) return true;
-  const share = g.kind === "share" ? g.many : Math.ceil((p.owner.length * 45) / 100);
+  const share = g.kind === "share" ? g.many : g.fall ?? Math.ceil((p.owner.length * 45) / 100);
   return (g.kind === "share" || p.outBy[g.seat] !== NONE) && cellsOf(p, seat) >= share;
 }
 /** How many capitals win: more than half, your own among them. */
@@ -189,6 +201,7 @@ function settle(p, events) {
   const s = p.seat, live = living(p);
   if (live.length === 1) finish(p, live, "the only one left", events);
   else if (cellsOf(p, s) >= goalOf(p)) finish(p, [s], "held enough of the land", events);
+  else if (p.rule.missions === "standard" && reached(p, s)) finish(p, [s], "reached a secret goal", events);
 }
 
 /** A new turn: the weather, if it is being played with. It changes every turn, so a storm closes the water to the seat
@@ -239,7 +252,7 @@ function pass(p, dice, events) {
       }
       fresh = true;
     }
-    p.seat = (p.step + (p.rule.order === "rotate" ? p.round - 1 : 0)) % p.seats;
+    p.seat = (p.step + (p.first ?? 0) + (p.rule.order === "rotate" ? p.round - 1 : 0)) % p.seats;
   } while (!p.owner.includes(p.seat));
   if (p.round > 1) weather(p, dice, events, fresh);
   begin(p, events);
@@ -252,19 +265,19 @@ function opening(p, dice, events) {
   if (p.phase === "claim") {
     if (p.owner.includes(NONE)) { // back and forth, so that nobody always has the last word
       const c = p.owner.filter((o) => o !== NONE).length, k = c % p.seats;
-      p.seat = Math.floor(c / p.seats) % 2 ? p.seats - 1 - k : k;
+      p.seat = ((p.rule.setup === "one" ? k : Math.floor(c / p.seats) % 2 ? p.seats - 1 - k : k) + (p.first ?? 0)) % p.seats;
       return;
     }
     p.phase = "setup";
-    p.seat = p.seats - 1;
+    if (p.rule.setup !== "one") p.seat = (p.seats - 1 + (p.first ?? 0)) % p.seats; // one: on from whoever claimed last
     if (p.rule.armies === "box") p.reserve = p.reserve.map((_, s) => Math.max(0, BOX[p.seats] - cellsOf(p, s)));
   }
   if (p.reserve.some((r) => r > 0)) {
     do p.seat = (p.seat + 1) % p.seats; while (!p.reserve[p.seat]);
-    p.left = Math.min(5, p.reserve[p.seat]);
+    p.left = Math.min(p.rule.setup === "one" ? 1 : 5, p.reserve[p.seat]);
     return;
   }
-  p.seat = 0;
+  p.seat = p.first ?? 0;
   if (p.caps) p.caps = p.caps.map((c, s) => { const mine = mineOf(p, s); return mine.reduce((a, b) => (p.str[b] > p.str[a] ? b : a)); });
   if (p.leaders) p.leaders = p.leaders.map((_, s) => { const mine = mineOf(p, s); return mine.reduce((a, b) => (p.str[b] > p.str[a] ? b : a)); });
   events.push({ kind: "ready" });
@@ -281,7 +294,7 @@ function out(p, was, by, events) {
 }
 /** After a knockout, under the trade rule: holding five cards or more with a set to hand in, hand in now and place it before attacking on. Changes p. */
 function spoils(p, events) {
-  if (p.over || p.rule.spoils !== "trade" || p.hands[p.seat].length < HAND || !setsOf(p, p.seat).length) return;
+  if (p.over || p.rule.spoils !== "trade" || p.hands[p.seat].length < HAND + (p.rule.cards === "standard" ? 1 : 0) || !setsOf(p, p.seat).length) return; // standard: from six, down to four
   p.phase = "place";
   events.push({ kind: "spoils", seat: p.seat, n: p.hands[p.seat].length });
 }
@@ -333,7 +346,7 @@ function fight(p, m, dice, events) {
 export const amounts = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);
 
 export const banners = {
-  id: "banners", version: "13",
+  id: "banners", version: "14",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, seats: { values: [2, 3, 4, 5, 6], normal: 4 }, map: { values: MAPS, normal: "world" },
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
@@ -343,18 +356,23 @@ export const banners = {
   setup(o, dice) {
     const key = dice.below(0x40000000), map = mapOf(o), b = boardOf({ key, map }), all = b.near.map((_, i) => i);
     const rule = SETS[o.style] ? { ...SETS[o.style] } : { ...Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]])), trail: TRAIL };
-    const third = rule.third === "army" && o.seats === 2 && rule.start === "dealt", each = Math.floor(b.n / (o.seats + (third ? 1 : 0)));
+    const third = rule.third === "army" && o.seats === 2 && rule.start !== "far", each = Math.floor(b.n / (o.seats + (third ? 1 : 0)));
     const p = { classic: true, style: o.style, rule, key, map, seats: o.seats, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(rule.neutral), hands: Array.from({ length: o.seats }, () => []), deck: [], spent: [], traded: 0, reserve: Array(o.seats).fill(0), outBy: Array(o.seats).fill(NONE), seat: 0, step: 0, round: 1, rounds: rule.rounds, phase: "place", left: 0, took: 0, pend: null, over: null, forts: null, leaders: null, back: Array(o.seats).fill(0), caps: null, goals: null, points: rule.score === "rounds" && rule.rounds ? Array(o.seats).fill(0) : null, bag: rule.luck === "bag" ? Array(6).fill(BAG.each) : null };
     if (rule.cards !== "none") p.deck = dice.shuffle([...all, b.n, b.n + 1]);
     if (o.forts) p.forts = all.map(() => 0);
     if (o.leaders) p.leaders = Array(o.seats).fill(NONE);
     if (o.capitals) p.caps = Array(o.seats).fill(0);
     if (o.events) p.event = "calm";
-    if (o.secrets) {
+    if (o.secrets && rule.missions === "standard" && b.lands.length >= 6) {
+      const big = b.lands.map((_, k) => k).sort((x, y) => b.sizes[y] - b.sizes[x] || x - y), share = Math.round(b.n * MISSIONS.share);
+      const deck = dice.shuffle([...MISSIONS.pairs.map(([x, y, plus]) => ({ kind: "lands", lands: [big[x], big[y]], ...(plus ? { plus } : {}) })), { kind: "share", many: share }, { kind: "strong", many: Math.round(b.n * MISSIONS.deep), deep: 2 }, ...Array.from({ length: MISSIONS.colours }, (_, c) => ({ kind: "rival", seat: c, fall: share }))]);
+      p.goals = deck.slice(0, o.seats).map((g, s) => (g.kind === "rival" && (g.seat >= o.seats || g.seat === s) ? { kind: "share", many: share } : g));
+    } else if (o.secrets) {
       const lands = b.lands.map((_, k) => k), pairs = lands.flatMap((x) => lands.filter((y) => y > x && b.sizes[x] + b.sizes[y] >= b.n / 6 && b.sizes[x] + b.sizes[y] <= b.n / 3.4).map((y) => [x, y]));
       const all = dice.shuffle([...dice.shuffle(pairs).slice(0, 5).map((x) => ({ kind: "lands", lands: x })), { kind: "share", many: Math.ceil((b.n * 45) / 100) }, { kind: "strong", many: Math.ceil((b.n * 30) / 100) }, ...Array.from({ length: o.seats > 2 && rule.last !== "stands" ? o.seats : 0 }, (_, s) => ({ kind: "rival", seat: s }))]);
       p.goals = Array.from({ length: o.seats }, (_, s) => { const k = all.findIndex((g) => g.kind !== "rival" || g.seat !== s); return all.splice(k, 1)[0]; });
     }
+    if (rule.first === "drawn") p.first = p.seat = dice.below(o.seats);
     if (rule.start === "far") {
       const at = dice.shuffle(b.starts[o.seats]);
       at.forEach((a, s) => { p.owner[a] = s; p.str[a] = 4; });
@@ -366,7 +384,7 @@ export const banners = {
     }
     p.reserve = Array(o.seats).fill(rule.armies === "box" ? BOX[o.seats] - each : Math.max(6, each));
     applyMarks(p, o.marks); // legacy hook
-    if (rule.start === "claimed") { p.phase = "claim"; p.str = p.str.map(() => 0); return p; }
+    if (rule.start === "claimed" && !third) { p.phase = "claim"; p.str = p.str.map(() => 0); p.seat = p.first ?? 0; return p; }
     const dealt = dice.shuffle(all);
     dealt.slice(0, each * o.seats).forEach((i, k) => { p.owner[i] = k % o.seats; p.str[i] = 1; });
     if (third) { // the third army: the next share of the land, with a seat's armies in all spread as evenly as they go
@@ -374,7 +392,7 @@ export const banners = {
       still.forEach((i, k) => { p.str[i] = low + (k < many - low * still.length ? 1 : 0); });
     }
     p.phase = "setup";
-    p.seat = o.seats - 1;
+    p.seat = (o.seats - 1 + (p.first ?? 0)) % o.seats;
     opening(p, dice, []);
     return p;
   },

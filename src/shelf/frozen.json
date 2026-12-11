@@ -39,6 +39,18 @@
   "from": "ea56374:src/games/atlas.js",
   "sha256": "bea377027676b9301a80e04c49034b06373415777bacd14d4ee98ae96ce780de"
  },
+ "banners/v13/bot.js": {
+  "from": "119380d:src/games/banners/bot.js",
+  "sha256": "18aa922fe712c74f7fd76c3c86feaff17928f31285d08873c3da6de4ec728a68"
+ },
+ "banners/v13/lead.js": {
+  "from": "119380d:src/games/banners/lead.js",
+  "sha256": "55625a4dff3f128277fcaa69fe15a4386fb1863a61b2fda4b7f74dc16d915885"
+ },
+ "banners/v13/rules.js": {
+  "from": "119380d:src/games/banners/rules.js",
+  "sha256": "859c4098965dfed2ebeffee288730ff317b364c634765465d81e3c02906d5917"
+ },
  "banners/v8/bot.js": {
   "from": "v0.10.13:src/games/banners/bot.js",
   "sha256": "8da60623ed5829f067a5c359df216061dbb52aa60c8500556df89127d460dd2f"
