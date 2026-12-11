@@ -102,6 +102,8 @@ vec3 face(vec2 p,int id,float foot){
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
+  float zo=1.-smoothstep(9.,22.,uCell*uS); // p148: zoomed out, the board turns to a paper map: colour eased toward the page, a fibre to the paper, ink a little stronger
+  if(zo>0.){ float l=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(c,vec3(l),.25)*vec3(1.02,.98,.9),zo*.6); c*=1.+zo*.09*(nz(p*.9)-.5)+zo*.05*(nz(p*vec2(.07,.9))-.5); }
   c*=1.+.07*uSurf.x*(grain(p*1.5)-.5); // paper
   if(uMore.y>0.) c*=1.+uMore.y*(.06*sin(p.y*.55+nz(p*vec2(.018,.06))*14.)-.03*nz(p*vec2(.05,.5))); // wood grain
   float wet=b.b; c=mix(c,c*c*1.15,wet*.55); // fresh ink is deeper

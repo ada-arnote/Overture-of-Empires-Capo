@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZpKHuamYP8MwcJN/B9DgTi8ge9m9A9JWMdRzxrTiMMQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SFEfAT58Xod5vp2nh25nCek3AZgnydsQzCfHa0BqXk4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://capo-rooms.ada-arnote.workers.dev wss://capo-rooms.ada-arnote.workers.dev stun://stun.cloudflare.com:3478; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Concerto of Conquest · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -7966,6 +7966,8 @@ vec3 face(vec2 p,int id,float foot){
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
+  float zo=1.-smoothstep(9.,22.,uCell*uS); // p148: zoomed out, the board turns to a paper map: colour eased toward the page, a fibre to the paper, ink a little stronger
+  if(zo>0.){ float l=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(c,vec3(l),.25)*vec3(1.02,.98,.9),zo*.6); c*=1.+zo*.09*(nz(p*.9)-.5)+zo*.05*(nz(p*vec2(.07,.9))-.5); }
   c*=1.+.07*uSurf.x*(grain(p*1.5)-.5); // paper
   if(uMore.y>0.) c*=1.+uMore.y*(.06*sin(p.y*.55+nz(p*vec2(.018,.06))*14.)-.03*nz(p*vec2(.05,.5))); // wood grain
   float wet=b.b; c=mix(c,c*c*1.15,wet*.55); // fresh ink is deeper
@@ -9724,7 +9726,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "cf4b5ffb";
+const BUILD = "48f654a6";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
