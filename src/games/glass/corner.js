@@ -253,6 +253,7 @@ export function shownPoints(p, s) {
   let n = (p.army === s ? 2 : 0) + (p.longest === s ? 2 : 0) + (p.sea ? p.bonus[s] : 0);
   p.built.forEach((o, c) => { if (o === s) n += p.city[c] ? 2 : 1; });
   if (p.cities) n += 2 * p.capital.filter((c) => c !== NONE && p.built[c] === s).length + p.cvp[s] + (p.trader.seat === s ? 1 : 0); // capitals, open point cards, the trader
+  if (p.tvp) n += p.tvp[s]; // the traders add-on's points (traders.js)
   return n;
 }
 /** All of a seat's points, with the point cards it holds hidden. */
@@ -481,10 +482,10 @@ function harvest(p, n, events) {
   p.land.forEach((l, i) => {
     if (!l || p.num[i] !== n || p.good[i] === DESERT || p.robber === i) return;
     hexes.push(i);
-    if (p.good[i] === GOLD) { for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) p.owed[p.built[c]] += p.city[c] ? 2 : 1; return; } // chosen after
+    if (p.good[i] === GOLD) { for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) p.owed[p.built[c]] += p.city[c] && !p.plague ? 2 : 1; return; } // chosen after
     for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) {
-      const o = p.built[c], g = p.good[i], ware = p.cities && p.city[c] ? MAKES[g] : NONE;
-      if (ware !== NONE) { want[o][g]++; want[o][ware]++; } else want[o][g] += p.city[c] ? 2 : 1; // cities: a town makes a ware where it can
+      const o = p.built[c], g = p.good[i], ware = p.cities && p.city[c] && !p.plague ? MAKES[g] : NONE;
+      if (ware !== NONE) { want[o][g]++; want[o][ware]++; } else want[o][g] += p.city[c] && !p.plague ? 2 : 1; // cities: a town makes a ware where it can; traders: a town gives one in a plague
     }
   });
   const got = p.hands.map(() => zeroOf(p)), short = [];

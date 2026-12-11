@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pastorale of Plenty (working name). Hexes yield goods when their number is rolled. Build routes from hex to hex,
 // depots and towns in the hexes they reach, trade, and race to a points total.
-// Traditional (rules version 12, ruling 200 adds the cities add-on, 11 the seafaring add-on; 10 was ruling 198, 9 added free trading, 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
+// Traditional (rules version 13, ruling 200 adds the traders add-on's variants, 12 the cities add-on, 11 the seafaring add-on; 10 was ruling 198, 9 added free trading, 8 was ruling 175) is the original's own game on corners and edges, in corner.js: this file hands
 // it the work whenever a position says `corner`. The expansions (ships, harbours, seasons) belong to the hex-centre game only;
-// Traditional has its own options: `deal`, how its island is laid, `sea`, the seafaring add-on and its scenario, and `cities`, the cities add-on in cities.js (both off by default). Custom is every switch of the hex-centre game by hand; its normal switches are
+// Traditional has its own options: `deal`, how its island is laid, `sea`, the seafaring add-on and its scenario, `cities`, the cities add-on in cities.js, and `friendly`, `events` and `master`, the traders add-on's variants in traders.js (all off by default). Custom is every switch of the hex-centre game by hand; its normal switches are
 // what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
 // awards; a lean opening; offers that stand, at one for one or up to three for one, and one counter-offer to each).
 // Capo adds a market with falling prices and public charters.
@@ -11,6 +11,7 @@ import { hexBoard, joined } from "../hex.js";
 import { DEALS, LAYOUTS, cornerApply, cornerMoves, cornerPoints, setupCorner } from "./corner.js";
 import { SEAWAYS } from "./sea.js";
 import { citiesApply, citiesMoves, setupCities } from "./cities.js";
+import { setupTraders, tradersApply, tradersMoves, tradersOn } from "./traders.js";
 
 export const NONE = -1, GOODS = ["Grain", "Stone", "Clay", "Timber"], WASTE = -1;
 export const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
@@ -270,7 +271,7 @@ function island(rule, dice, seats) {
 }
 
 export const glass = {
-  id: "glass", version: "12",
+  id: "glass", version: "13",
   /** A plan (or, in Traditional, a development card) comes off a deck shuffled at setup, with no dice thrown: once seen, it is not taken back. */
   draws: (m) => m.do === "plan" || m.do === "card",
   options: {
@@ -278,10 +279,14 @@ export const glass = {
     deal: { values: DEALS, normal: "random" }, // Traditional's island: at random, our fixed beginner island, or numbers in a spiral
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
+    friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {
-    if (o.style === "classic") return o.cities === "on" ? setupCities(setupCorner(o, dice), dice) : setupCorner(o, dice);
+    if (o.style === "classic") {
+      const p = o.cities === "on" ? setupCities(setupCorner(o, dice), dice) : setupCorner(o, dice);
+      return tradersOn(o) ? setupTraders(p, o, dice) : p;
+    }
     const rule = SETS[o.style] ? SETS[o.style](o) : Object.fromEntries(Object.keys(SWITCHES).map((k) => [k, o[k]]));
     const isle = island(rule, dice, o.seats), first = dice.below(o.seats), n = isle.land.length, zero = () => Array(n).fill(0);
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, ...isle, gate: rule.gate ? isle.gate : NONE, ships: o.ships, harbours: o.harbours,
@@ -295,6 +300,7 @@ export const glass = {
   turn: (p) => (p.over ? null : p.seat),
 
   moves(p) {
+    if (p.traders) return tradersMoves(p);
     if (p.cities) return citiesMoves(p);
     if (p.corner) return cornerMoves(p);
     const s = p.seat, h = p.hands[s], out = [];
@@ -345,6 +351,7 @@ export const glass = {
   },
 
   apply(before, m, dice) {
+    if (before.traders) return tradersApply(before, m, dice);
     if (before.cities) return citiesApply(before, m, dice);
     if (before.corner) return cornerApply(before, m, dice);
     const p = copy(before), s = p.seat, events = [];

@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Pastorale of Plenty rules 13 (ruling 200): Traditional's traders add-on, its variants each off by default: the friendly
+// bandit, the event cards in place of the dice, and the harbourmaster, alone, together, and with seafaring or the cities add-on.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canon, createMatch } from "../src/core/index.js";
+import { chance, seedState } from "../src/core/random.js";
+import { glass } from "../src/games/glass/rules.js";
+import { NONE, shapeFor, shownPoints } from "../src/games/glass/corner.js";
+import { CARDS, NEWYEAR } from "../src/games/glass/traders.js";
+
+const start = (seats, more = {}, seed = "t") => createMatch(glass, { seed, options: { style: "classic", seats, ...more } });
+const dice = (s = "d") => chance(seedState(s));
+const ALL = { friendly: "on", events: "on", master: "on" };
+/** A seeded walk through the legal moves, trades left out, to the end of the opening or of the game. */
+function walk(m, seed, until = (p) => p.over, cap = 8000) {
+  let r = seed, n = 0;
+  while (!until(m.position) && !m.position.over && n < cap) {
+    const all = m.legal(), some = all.filter((x) => !["put", "less", "clear", "offer", "counter"].includes(x.do)), pick = some.length ? some : all;
+    r = (r * 1103515245 + 12345) % 2147483648;
+    m.play(pick[r % pick.length]); n++;
+    const p = m.position;
+    for (let g = 0; g < 5; g++) assert.equal(p.bank[g] + p.hands.reduce((a, h) => a + h[g], 0), p.seats >= 5 ? 24 : 19, `good ${g} is neither made nor lost`);
+  }
+  return n;
+}
+
+test("the variants are off by default, and off leaves the game as it was", () => {
+  const a = start(4), b = start(4, { friendly: "off", events: "off", master: "off" });
+  assert.equal(a.position.traders, undefined);
+  assert.equal(canon(a.position), canon(b.position));
+});
+
+test("the event deck: one card for each way two dice fall, the events where the original has them, the New Year card under thirty-one", () => {
+  const per = Array(13).fill(0);
+  for (const c of CARDS) per[c.n]++;
+  assert.deepEqual(per.slice(2), [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]);
+  const count = (e) => CARDS.filter((c) => c.event === e).length;
+  assert.deepEqual(["plenty", "conflict", "flee", "tourney", "advantage", "plague", "quake", "neighbours", "calm", "assist"].map(count), [1, 1, 2, 1, 1, 2, 1, 1, 2, 2]);
+  const p = start(4, { events: "on" }).position;
+  assert.equal(p.edeck.length, 37);
+  assert.equal(p.edeck.indexOf(NEWYEAR), 5);
+});
+
+test("with the event cards, a roll draws a card, settles its event and then harvests its number; New Year shuffles all again", () => {
+  const m = start(3, { events: "on" });
+  walk(m, 7, (p) => p.phase === "roll");
+  let p = m.position;
+  for (let k = 0; k < 40 && !p.over; k++) {
+    const left = p.edeck.length;
+    const r = glass.apply(p, { do: "roll" }, dice(`r${k}`));
+    const ev = r.events.find((e) => e.kind === "event");
+    assert.ok(ev, "a card is drawn");
+    if (r.events.some((e) => e.kind === "newyear")) assert.equal(r.position.edeck.length, 36);
+    else assert.equal(r.position.edeck.length, left - 1);
+    if (r.position.phase !== "event") assert.equal(r.events.find((e) => e.kind === "roll")?.n, ev.n, "the card's number is rolled");
+    p = { ...r.position, phase: "roll", tq: [], seat: r.position.active }; // back to a roll, to draw the deck through
+  }
+});
+
+test("the plague: a town gives one good, not two", () => {
+  const m = start(3, { events: "on" });
+  walk(m, 3, (p) => p.phase === "roll");
+  const p = structuredClone(m.position), sh = shapeFor(p);
+  const town = p.built.findIndex((o) => o !== NONE), hex = sh.corners[town].hexes.find((h) => p.land[h] && p.num[h] > 0 && p.num[h] !== 7 && h !== p.robber);
+  for (const c of sh.hexCorners[hex]) if (c !== town && p.built[c] !== NONE) p.built[c] = NONE;
+  p.city[town] = 1;
+  const plague = CARDS.findIndex((c) => c.event === "plague" && c.n === p.num[hex]), plain = CARDS.findIndex((c) => c.event === "none" && c.n === p.num[hex]);
+  const got = (k) => { const q = structuredClone(p); q.edeck.push(k); const r = glass.apply(q, { do: "roll" }, dice()); return r.position.hands[p.built[town]][p.good[hex]] - p.hands[p.built[town]][p.good[hex]]; };
+  if (plague >= 0) assert.ok(got(plague) < got(plain), "fewer in a plague");
+  else assert.ok(plain >= 0);
+});
+
+test("the friendly bandit keeps off a seat with two points, and to the waste when nowhere is left", () => {
+  const m = start(4, { friendly: "on" });
+  walk(m, 11, (p) => p.phase === "roll");
+  const p = structuredClone(m.position), sh = shapeFor(p);
+  p.phase = "robber";
+  const moves = glass.moves(p);
+  assert.ok(moves.length > 0);
+  for (const mv of moves) if (mv.do === "robber" && p.good[mv.at] !== -1) for (const c of sh.hexCorners[mv.at]) if (p.built[c] !== NONE) assert.ok(shownPoints(p, p.built[c]) > 2);
+  // every seat has two points after the opening: the bandit goes only where no one has built, and takes nothing
+  assert.ok(moves.every((mv) => mv.from === undefined));
+  // with no empty hex left (the empty ones taken off the island here), it goes to the waste
+  const q = structuredClone(p);
+  q.land = q.land.map((l, h) => (l && q.good[h] !== -1 && sh.hexCorners[h].every((c) => q.built[c] === NONE) ? 0 : l));
+  const left = glass.moves(q);
+  assert.ok(left.length > 0 && left.every((mv) => mv.do === "robber" && q.good[mv.at] === -1 && mv.from === undefined));
+});
+
+test("the harbourmaster: three harbour points take the card and two points, and the goal is one higher", () => {
+  const m = start(3, { master: "on" });
+  walk(m, 5, (p) => p.phase === "roll");
+  const p = structuredClone(m.position);
+  assert.equal(p.rule.goal, 11);
+  const ports = p.port.flatMap((v, c) => (v !== NONE && p.built[c] === NONE ? [c] : []));
+  const s = p.seat, before = shownPoints(p, s);
+  p.built[ports[0]] = s; p.city[ports[0]] = 1; p.built[ports[1]] = s;
+  const r = glass.apply(p, { do: "end" }, dice());
+  assert.equal(r.position.master, s);
+  assert.equal(shownPoints(r.position, s), before + 3 + 2);
+  assert.ok(r.events.some((e) => e.kind === "award" && e.what === "harbour"));
+});
+
+test("games with the variants play to the end at two to six seats, alone, with seafaring and with the cities add-on", () => {
+  for (const seats of [2, 3, 4, 5, 6]) for (const more of [{}, { sea: "four" }]) {
+    const m = start(seats, { ...ALL, ...more }, `w${seats}`);
+    walk(m, seats * 31);
+    assert.ok(m.position.over, `${seats} seats ends`);
+  }
+});

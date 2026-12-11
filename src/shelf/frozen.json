@@ -147,6 +147,14 @@
   "from": "f01d8a1:src/games/glass/rules.js",
   "sha256": "ede34f970a9205b9deb70f59e99d78d164623ef1a1145b61288ebea60ec54eee"
  },
+ "glass/v12/bot.js": {
+  "from": "cdd3286:src/games/glass/bot.js",
+  "sha256": "b16be5e73460488d23f3c6f95d46ad3e8fe96ecb6aa7b5a1940ab951973cfcc1"
+ },
+ "glass/v12/rules.js": {
+  "from": "cdd3286:src/games/glass/rules.js",
+  "sha256": "cd5e15fbcd8779acc260da97af2757ea0eb30dc304e1714a02f0025791c16fdc"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"
