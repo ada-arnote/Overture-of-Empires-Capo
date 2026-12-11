@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Bots for Pastorale of Plenty with the exploring add-on (explore.js). They play it legally rather than well: they build a village
+// where the numbers are best, upgrade one to a harbour village, lay a road toward a free corner, buy a settler and a ship when a free
+// coast is in reach, make up a lack from gold or three alike, and sail: a settler ship toward the nearest corner it may land on, an
+// empty ship toward the nearest hex still face down (or toward a settler waiting in a basin). They never offer a trade and turn down
+// any offer, and never spend Wool to sail farther.
+import { NONE, PRICE, piecesLeft, shapeFor } from "./corner.js";
+import { HARBOUR, coastal, exploreMoves, hiddenAt, landingAt, mineOf, pipsAt, reach, roadSpots, seaDist, seaRoute, settlersOut, shipSpots, shipsAt, villageSpots } from "./explore.js";
+
+const total = (h) => h.reduce((n, v) => n + v, 0);
+const best = (list, f) => list.reduce((a, m) => (a === undefined || f(m) > f(a) ? m : a), undefined);
+
+/** Corners a settler may land on now, and the sea edges beside them. */
+function landings(p, s) {
+  if (piecesLeft(p, s).settlement <= 0) return [];
+  const sh = shapeFor(p), out = [];
+  for (let c = 0; c < p.built.length; c++) if (landingAt(p, c) && sh.corners[c].edges.some((e) => seaRoute(p, e))) out.push(c);
+  return out;
+}
+/** Edges (not full) where a ship could stand to land on one of these corners. */
+const landEdges = (p, cs) => { const sh = shapeFor(p), n = shipsAt(p); return [...new Set(cs.flatMap((c) => sh.corners[c].edges))].filter((e) => seaRoute(p, e) && (n.get(e) ?? 0) < 2); };
+/** Edges where a ship turns hexes over. */
+const faceDown = (p) => { const sh = shapeFor(p), n = shipsAt(p); return sh.edges.flatMap((e, k) => (seaRoute(p, k) && (n.get(k) ?? 0) < 2 && e.ends.some((c) => hiddenAt(p, c)) ? [k] : [])); };
+
+/** The ship step toward where its work is: a loaded ship to a landing, an empty one to a hex face down, or to a settler in a basin. */
+function shipStep(p, s) {
+  const x = p.ex, cs = landings(p, s), sh = shapeFor(p);
+  const toLand = seaDist(p, landEdges(p, cs)), toHex = seaDist(p, faceDown(p));
+  const basins = cs.length ? p.built.flatMap((o, c) => (o === s && p.city[c] && x.basin[c] ? sh.corners[c].edges.filter((e) => seaRoute(p, e)) : [])) : [];
+  const toBasin = seaDist(p, basins);
+  const mine = mineOf(p, s).filter((ship) => !ship.done && ship.mp > 0 && (x.cur === NONE || x.cur === ship.id)).sort((a, b) => b.cargo - a.cargo || a.id - b.id);
+  for (const ship of mine) {
+    const map = ship.cargo ? toLand : toHex.size ? toHex : toBasin, d0 = map.get(ship.at);
+    if (d0 === undefined) continue;
+    const step = best(reach(p, ship).filter((r) => map.has(r.to) && map.get(r.to) < d0), (r) => -map.get(r.to) * 100 - r.cost);
+    if (step) return { do: "xmove", ship: ship.id, to: step.to, cost: step.cost };
+  }
+  return undefined;
+}
+
+/** What a seat would build, in order, with its price, and what stands in the way: the moves that do it come from the list. */
+function wishes(p, s) {
+  const left = piecesLeft(p, s), x = p.ex, mine = mineOf(p, s), cs = landings(p, s), out = [];
+  if (left.settlement > 0 && villageSpots(p, s).length) out.push({ kind: "settlement", cost: PRICE.settlement });
+  if (left.city > 0 && p.built.some((o, c) => o === s && !p.city[c] && coastal(p, c))) out.push({ kind: "xharbour", cost: HARBOUR });
+  if (left.road > 0 && !villageSpots(p, s).length && roadSpots(p, s).some((e) => roadWorth(p, s, e) > 0)) out.push({ kind: "road", cost: PRICE.road });
+  if (cs.length && settlersOut(p, s) < 2 && (p.built.some((o, c) => o === s && p.city[c] && !x.basin[c]) || mine.some((sh) => !sh.cargo))) out.push({ kind: "xsettler", cost: PRICE.settlement });
+  if (mine.length < 2 && (cs.length || faceDown(p).length) && shipSpots(p, s).length) out.push({ kind: "xship", cost: PRICE.ship });
+  return out;
+}
+/** A road is worth laying when it ends at a corner with room beside land. */
+function roadWorth(p, s, e) {
+  const sh = shapeFor(p);
+  return Math.max(...sh.edges[e].ends.map((c) => (p.built[c] === NONE && landingAt(p, c) ? pipsAt(p, c) : 0)));
+}
+function pickFor(p, s, kind, all) {
+  const list = all.filter((m) => m.do === kind && m.off === undefined);
+  if (!list.length) return undefined;
+  if (kind === "settlement" || kind === "xharbour") return best(list, (m) => pipsAt(p, m.at));
+  if (kind === "road") return best(list, (m) => roadWorth(p, s, m.at));
+  if (kind === "xsettler") return list.find((m) => m.ship !== undefined) ?? list[0];
+  return list[0];
+}
+
+export function* exploreThinking(p, dice, tier = "normal") {
+  const all = exploreMoves(p), s = p.seat, h = p.hands[s], x = p.ex;
+  if (tier === "random") { yield; return dice.pick(all); }
+  yield;
+  const has = (f) => all.find(f);
+  if (p.phase === "roll") return all[0];
+  if (p.phase === "answer") return has((m) => m.do === "refuse");
+  if (p.phase === "discard") return best(all, (m) => h[m.good] * 10 - m.good);
+  const land = best(all.filter((m) => m.do === "xland"), (m) => pipsAt(p, m.at));
+  if (land) return land;
+  const cs = landings(p, s);
+  if (p.phase === "main" || p.phase === "sail") {
+    const load = has((m) => m.do === "xload"), unload = has((m) => m.do === "xunload");
+    if (load && cs.length) return load;
+    if (unload && !cs.length) return unload;
+  }
+  if (p.phase === "sail") {
+    const step = shipStep(p, s);
+    if (step && all.some((m) => m.do === "xmove" && m.ship === step.ship && m.to === step.to)) return step;
+    return x.cur !== NONE ? { do: "xstop" } : { do: "end" };
+  }
+  const list = wishes(p, s);
+  for (const w of list) { const m = pickFor(p, s, w.kind, all); if (m) return m; }
+  if (p.phase === "main") {
+    // a lack made up from gold or from three alike that the wish does not need; a full hand turns three alike into gold
+    for (const w of list) {
+      const lackOf = w.cost.map((c, g) => Math.max(0, c - h[g])), need = lackOf.reduce((n, v) => n + v, 0);
+      const spare = h.map((v, g) => Math.floor(Math.max(0, v - w.cost[g]) / 3)), gold = Math.min(Math.floor(x.gold[s] / 2), 2 - x.bought);
+      if (!need || need > gold + spare.reduce((n, v) => n + v, 0)) continue;
+      const g = lackOf.findIndex((v) => v > 0);
+      const buy = has((m) => m.do === "xbuy" && m.good === g);
+      if (buy) return buy;
+      const from = spare.findIndex((v) => v > 0), swap = has((m) => m.do === "swap" && m.give === from && m.get === g);
+      if (swap) return swap;
+    }
+    if (total(h) > 7) {
+      const g = h.findIndex((v, k) => v >= 3 && (!list.length || v - list[0].cost[k] >= 3));
+      const gold = has((m) => m.do === "xgold" && m.give === g);
+      if (gold) return gold;
+    }
+    if (mineOf(p, s).length && shipStep(p, s) && has((m) => m.do === "xsail")) return { do: "xsail" };
+  }
+  return { do: "end" };
+}

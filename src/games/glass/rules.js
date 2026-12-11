@@ -12,6 +12,7 @@ import { DEALS, LAYOUTS, cornerApply, cornerMoves, cornerPoints, setupCorner } f
 import { SEAWAYS } from "./sea.js";
 import { citiesApply, citiesMoves, setupCities } from "./cities.js";
 import { setupTraders, tradersApply, tradersMoves, tradersOn } from "./traders.js";
+import { exploreApply, exploreMoves, exploreOn, setupExplore } from "./explore.js";
 
 export const NONE = -1, GOODS = ["Grain", "Stone", "Clay", "Timber"], WASTE = -1;
 export const COST = { route: [0, 0, 2, 2], depot: [2, 2, 2, 0], town: [0, 4, 0, 4], plan: [1, 2, 0, 2], ship: [0, 2, 0, 2], harbour: [2, 0, 4, 0] }; // a depot gathers from seven hexes, so things cost more
@@ -280,9 +281,11 @@ export const glass = {
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
     friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, caravans: { values: ["off", "on"], normal: "off" }, barbarians: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
+    explore: { values: ["off", "landfall"], normal: "off" }, // the exploring add-on (explore.js): off, or a scenario; with it on, sea, cities and the traders' scenarios are ignored
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {
+    if (exploreOn(o)) return setupExplore(o, dice); // the exploring add-on (explore.js) has its own board and rules
     if (o.style === "classic") {
       const p = o.cities === "on" ? setupCities(setupCorner(o, dice), dice) : setupCorner(o, dice);
       return tradersOn(o) ? setupTraders(p, o, dice) : p;
@@ -300,6 +303,7 @@ export const glass = {
   turn: (p) => (p.over ? null : p.seat),
 
   moves(p) {
+    if (p.ex) return exploreMoves(p);
     if (p.traders) return tradersMoves(p);
     if (p.cities) return citiesMoves(p);
     if (p.corner) return cornerMoves(p);
@@ -351,6 +355,7 @@ export const glass = {
   },
 
   apply(before, m, dice) {
+    if (before.ex) return exploreApply(before, m, dice);
     if (before.traders) return tradersApply(before, m, dice);
     if (before.cities) return citiesApply(before, m, dice);
     if (before.corner) return cornerApply(before, m, dice);

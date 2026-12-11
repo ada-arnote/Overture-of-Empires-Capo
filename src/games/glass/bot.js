@@ -7,6 +7,7 @@
 import { steps } from "../areas.js";
 import { citiesThinking } from "./citiesbot.js";
 import { tradersThinking } from "./tradersbot.js";
+import { exploreThinking } from "./explorebot.js";
 import { cornerThinking } from "./cornerbot.js";
 import { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } from "./rules.js";
 
@@ -154,6 +155,7 @@ function* plan(p, dice, tier) {
 }
 
 export function* thinking(p, dice, tier = "normal") {
+  if (p.ex) return yield* exploreThinking(p, dice, tier); // Traditional with the exploring add-on (explorebot.js)
   if (p.traders) return yield* tradersThinking(p, dice, tier); // Traditional with the traders add-on's variants (tradersbot.js)
   if (p.cities) return yield* citiesThinking(p, dice, tier); // Traditional with the cities add-on (citiesbot.js)
   if (p.corner) return yield* cornerThinking(p, dice, tier); // Traditional, on corners and edges (cornerbot.js)

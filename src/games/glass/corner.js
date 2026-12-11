@@ -380,7 +380,7 @@ const blank = (p) => ({ give: zeroOf(p), get: zeroOf(p) });
 export const sideOf = (a, s) => (s === a.from ? { give: a.give, get: a.get } : { give: a.get, get: a.give });
 /** The steps that change a draft offer, from the drafter's side: one more or one fewer of a good, given or asked for, or start again.
  *  A good is never on both sides; no more can be given than is held, nor asked for than the game has of it. h: the drafter's hand. */
-function draftMoves(p, d, h) {
+export function draftMoves(p, d, h) {
   const out = [];
   for (let good = 0; good < width(p); good++) {
     const most = good < 5 ? LAYOUTS[p.layout].bank : WARE_BANK;

@@ -179,7 +179,7 @@ test("Capo and Custom play as at rules 7, and a game begun under 7 opens and pla
   assert.ok(!old.position.corner, "Traditional under 7 is the hex game");
   for (let k = 0; k < 40; k++) old.play(old.legal()[0]);
   assert.equal(openSave(old.save(), [glass, v7]).match.game.version, "7");
-  assert.deepEqual(Object.keys(glass.options).filter((k) => !["deal", "sea", "cities", "friendly", "events", "master", "duo", "fish", "rivers", "caravans", "barbarians"].includes(k)), Object.keys(v7.options), "the same options but Traditional's deal (version 9), seafaring (11), cities (12) and the traders' variants (13), the game for two (14) and the fishermen (15), so a table not yet begun moves up");
+  assert.deepEqual(Object.keys(glass.options).filter((k) => !["deal", "sea", "cities", "friendly", "events", "master", "duo", "fish", "rivers", "caravans", "barbarians", "explore"].includes(k)), Object.keys(v7.options), "the same options but Traditional's deal (version 9), seafaring (11), cities (12) and the traders' variants (13), the game for two (14) and the fishermen (15), so a table not yet begun moves up");
   for (const [k, o] of Object.entries(v7.options)) assert.deepEqual([o.values, o.normal], [glass.options[k].values, glass.options[k].normal], k);
 });
 
