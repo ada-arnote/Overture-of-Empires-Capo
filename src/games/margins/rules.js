@@ -26,6 +26,13 @@
 // fleet there is on one coast, the one it came by. An army may move port to port across water when fleets at sea,
 // each ordered { kind: "convoy", from, to }, link the two; a fleet dislodged on the way, the army stays.
 // A home port may build a fleet as well as an army ({ kind: "build", fleet: true, coast } on a headland).
+// Rules 7 (ruling 198), Traditional: seven nations play a wider world (world.js): 34 supply cities, 22 of them home
+// cities (three each, four for one nation, which also starts a second fleet), a win at 18. The Deep Water there reaches
+// every headland between its two bays, so a fleet sailing from the Deep onto one names its coast:
+//   { do: "order", at, kind: "move", to, coast } (and a retreat likewise), wherever it could land on either.
+// Letters: free text between players, { do: "letter", to, text } (to -1: everyone), up to LETTERS a season of LETTER
+// characters, sent in the talk without ending it; lettersFor(p, s) is what a seat may read. Bots never read them and
+// the ledger never marks them. A disband in civil disorder takes the unit farthest from home, then a fleet, then by name.
 // Moves that stand off stay; a dislodged unit retreats or disbands in its own step, the retreats:
 //   retreat  { do: "order", at, kind: "retreat", to }   to an empty neighbour, not whence the attack came, nor a stand-off
 //   disband  { do: "order", at, kind: "disband" }       (and any unit with no retreat ordered, or two retreating to one place)
@@ -47,10 +54,11 @@ import { bySea, mapOf } from "./map.js";
 import { resolve } from "./resolve.js";
 import { adjudicate, retreatsOf } from "./units.js";
 import { adjudicate as adjudicateSea, retreatsOf as retreatsAtSea } from "./fleets.js";
-import { linksOf, seaPath, stepsOf, watersOf } from "./waters.js";
+import { coastsTo, linksOf, seaPath, stepsOf, watersAt, watersOf } from "./waters.js";
+import { WORLD, worldOf } from "./world.js";
 
 export { mapOf, bySea } from "./map.js";
-export const VERSION = "6";
+export const VERSION = "7";
 export const NONE = -1;
 export const YEARS = { classic: 0, ours: 4 }; // 0: no limit (Traditional plays until a majority or an agreed draw)
 export const HALVES = ["Spring", "Autumn"];
@@ -58,8 +66,9 @@ export const KINDS = ["hold", "move", "support", "transport"];
 export const STAGES = ["talk", "answer", "write", "retreat", "adjust"];
 export const PRESS = ["full", "public", "none"];
 export const WORDS = 6; // promises and asks one seat may make in a season
+export const LETTERS = 6, LETTER = 280; // letters one seat may write in a season, and the most characters in one
 
-export const boardOf = (p) => (p.sea ? watersOf(p.seats) : mapOf(p.seats));
+export const boardOf = (p) => (p.world ? worldOf() : p.sea ? watersOf(p.seats) : mapOf(p.seats));
 export const nameOf = (p, i) => boardOf(p).names[i];
 /** The provinces a seat holds: with the land game, where its units stand. */
 export const mineOf = (p, s) => p.owner.flatMap((o, i) => (o === s ? [i] : []));
@@ -71,18 +80,22 @@ export const alive = (p, s) => p.owner.includes(s) || (!!p.units && p.centre.inc
 /** Supply: what a seat may keep through winter. 1 for each province, 2 more for each port; with the land game, one unit a centre. */
 export const supplyOf = (p, s) => (p.units ? portsOf(p, s) : mineOf(p, s).length + 2 * portsOf(p, s));
 /** What is counted to win: ports, or with the land game supply cities; and how many there are. */
-export const centresIn = (p) => (p.units ? CENTRES * p.seats : boardOf(p).ports);
+export const centresIn = (p) => (p.units ? boardOf(p).centres ?? CENTRES * p.seats : boardOf(p).ports);
 export const toWin = (p) => Math.floor(centresIn(p) / 2) + 1;
 // the land game's centres, by place in each march of 8 (map.js PLAN): ports 0, 1, 2 and the home, 4
 export const CENTRES = 4, HOMES = [4, 1, 0], NEUTRAL = 2;
 /** Is a province a supply city in the land game? */
-export const isCentre = (b, i) => !b.sea?.[i] && (b.port[i] || i % 8 === 4);
+export const isCentre = (b, i) => (b.centre ? !!b.centre[i] : !b.sea?.[i] && (b.port[i] || i % 8 === 4));
 /** Whose home city a province is, or -1. Give the board where i may be water. */
-export const homeOf = (i, b) => (HOMES.includes(i % 8) && !b?.sea?.[i] ? Math.floor(i / 8) : NONE);
+export const homeOf = (i, b) => (b?.home ? b.home[i] ?? NONE : HOMES.includes(i % 8) && !b?.sea?.[i] ? Math.floor(i / 8) : NONE);
 /** A seat's home cities it still owns and that stand empty: where it may build. */
-export const freeHomes = (p, s) => p.centre.flatMap((o, i) => (o === s && homeOf(i) === s && p.owner[i] < 0 ? [i] : []));
+export const freeHomes = (p, s) => { const b = boardOf(p); return p.centre.flatMap((o, i) => (o === s && homeOf(i, b) === s && p.owner[i] < 0 ? [i] : [])); };
 /** The units a seat lost this season that may retreat, and where each may go. */
-export const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: p.sea ? retreatsAtSea(boardOf(p), p.owner, d, p.standoff).map((x) => x.to) : retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
+export const retreatsFor = (p, s) => p.dislodged.filter((d) => d.seat === s).map((d) => ({ ...d, to: p.sea ? [...new Set(retreatsAtSea(boardOf(p), p.owner, d, p.standoff).map((x) => x.to))] : retreatsOf(boardOf(p), p.owner, d, p.standoff) }));
+/** The retreat orders open to a dislodged unit d (from retreatsFor): one a place, or one a coast where it may land on either. */
+export const retreatOrders = (p, d) => d.to.flatMap((to) => { const c = p.sea ? coastsTo(boardOf(p), d.at, d.fleet, d.coast, to) : []; return c.length ? c.map((coast) => ({ at: d.at, kind: "retreat", to, coast })) : [{ at: d.at, kind: "retreat", to }]; });
+/** Is the letter-for-letter order o (with do) one of the list? */
+const sameOrder = (x, o) => { const k = Object.keys(o).filter((q) => q !== "do"); return k.length === Object.keys(x).length && k.every((q) => x[q] === o[q]); };
 /** Is the unit at i a fleet? */
 export const isFleet = (p, i) => !!p.fleet?.[i];
 export const seasonText = (p) => `${HALVES[p.half]}, year ${p.year}${p.years ? ` of ${p.years}` : ""}`;
@@ -90,6 +103,8 @@ export const seasonText = (p) => `${HALVES[p.half]}, year ${p.year}${p.years ? `
 export const drawAgreed = (p) => !!p.vote && Array.from({ length: p.seats }, (_, s) => s).every((s) => !alive(p, s) || p.vote[s]);
 /** The ledger as one seat may see it: public pledges, and private promises it made or was made. */
 export const ledgerFor = (p, s) => p.ledger.filter((e) => e.to < 0 || e.by === s || e.to === s);
+/** The letters one seat may read: those to everyone, and those it wrote or was sent (rules 7). */
+export const lettersFor = (p, s) => (p.letters || []).filter((e) => e.to < 0 || e.by === s || e.to === s);
 /** A seat's word: the promises it broke, counted against it (0 or less); a promise kept adds nothing, so pledging what one does anyway buys no tie-break. */
 export const wordOf = (p, s) => p.ledger.reduce((n, e) => n - (e.by === s && e.mark === "broken" ? 1 : 0), 0);
 
@@ -138,7 +153,7 @@ function unitOk(p, o) {
   if (!o || !isInt(o.at) || o.at < 0 || o.at >= b.n || p.orders[s].some((x) => x.at === o.at)) return false;
   if (p.stage === "write") {
     if (p.owner[o.at] !== s) return false;
-    if (p.sea) return keys === (o.kind === "hold" ? "at,do,kind" : o.kind === "move" ? "at,do,kind,to" : "at,do,from,kind,to") && ordersAt(p, o.at).some((x) => x.kind === o.kind && x.to === o.to && x.from === o.from);
+    if (p.sea) return ["hold", "move", "support", "convoy"].includes(o.kind) && ordersAt(p, o.at).some((x) => sameOrder(x, o));
     if (o.kind === "hold") return keys === "at,do,kind";
     if (o.kind === "move") return keys === "at,do,kind,to" && isInt(o.to) && b.near[o.at].includes(o.to);
     if (o.kind === "support") return keys === "at,do,from,kind,to" && isInt(o.to) && isInt(o.from) && b.near[o.at].includes(o.to) && o.from >= 0 && o.from < b.n && p.owner[o.from] >= 0 && o.from !== o.at && (o.from === o.to || b.near[o.from].includes(o.to));
@@ -148,7 +163,7 @@ function unitOk(p, o) {
     const d = retreatsFor(p, s).find((x) => x.at === o.at);
     if (!d) return false;
     if (o.kind === "disband") return keys === "at,do,kind";
-    return o.kind === "retreat" && keys === "at,do,kind,to" && d.to.includes(o.to);
+    return o.kind === "retreat" && retreatOrders(p, d).some((x) => sameOrder(x, o));
   }
   if (p.stage === "adjust") {
     const need = p.need[s], made = p.orders[s].length;
@@ -163,7 +178,7 @@ function unitOk(p, o) {
 function unitMoves(p, s) {
   const written = new Set(p.orders[s].map((o) => o.at)), out = [];
   if (p.stage === "write") for (const at of mineOf(p, s)) { if (!written.has(at)) out.push(...ordersAt(p, at)); }
-  else if (p.stage === "retreat") for (const d of retreatsFor(p, s)) { if (!written.has(d.at)) out.push({ at: d.at, kind: "disband" }, ...d.to.map((to) => ({ at: d.at, kind: "retreat", to }))); }
+  else if (p.stage === "retreat") for (const d of retreatsFor(p, s)) { if (!written.has(d.at)) out.push({ at: d.at, kind: "disband" }, ...retreatOrders(p, d)); }
   else if (p.stage === "adjust") {
     const need = p.need[s], made = p.orders[s].length;
     if (need > made) for (const at of freeHomes(p, s)) if (!written.has(at)) out.push(...(p.sea ? buildsAt(p, at) : [{ at, kind: "build" }]));
@@ -183,15 +198,15 @@ function convoyedFrom(p, b, a) {
 const goesTo = (p, b, i) => [...stepsOf(b, i, !!p.fleet[i], p.coast[i]).map((x) => x.to), ...convoyedFrom(p, b, i)];
 function seaOrdersAt(p, at) {
   const b = boardOf(p), out = [{ at, kind: "hold" }], goes = new Map(), reach = (i) => goes.get(i) || goes.set(i, goesTo(p, b, i)).get(i);
-  for (const to of reach(at)) out.push({ at, kind: "move", to });
-  for (const { to } of stepsOf(b, at, !!p.fleet[at], p.coast[at])) {
+  for (const to of new Set(reach(at))) { const c = coastsTo(b, at, !!p.fleet[at], p.coast[at], to); if (c.length) for (const coast of c) out.push({ at, kind: "move", to, coast }); else out.push({ at, kind: "move", to }); }
+  for (const to of new Set(stepsOf(b, at, !!p.fleet[at], p.coast[at]).map((x) => x.to))) {
     if (p.owner[to] >= 0) out.push({ at, kind: "support", from: to, to });
     for (let from = 0; from < b.n; from++) if (from !== at && from !== to && p.owner[from] >= 0 && reach(from).includes(to)) out.push({ at, kind: "support", from, to });
   }
   if (p.fleet[at] && b.sea[at]) { // a convoy: any army in port carried across water joined to this fleet's through fleets
     const seen = new Set([at]), list = [at];
     for (let k = 0; k < list.length; k++) for (const z of b.near[list[k]]) if (b.sea[z] && !seen.has(z) && p.owner[z] >= 0 && p.fleet[z]) { seen.add(z); list.push(z); }
-    const touches = (i) => b.coasts[i].some((z) => seen.has(z));
+    const touches = (i) => watersAt(b, i).some((z) => seen.has(z));
     for (let a = 0; a < b.provinces; a++) {
       if (p.owner[a] < 0 || p.fleet[a] || !b.port[a] || !touches(a)) continue;
       for (let c = 0; c < b.provinces; c++) if (c !== a && b.port[c] && !b.near[a].includes(c) && touches(c)) out.push({ at, kind: "convoy", from: a, to: c });
@@ -248,6 +263,20 @@ function wordOk(p, m) {
   if (p.talk[s].some((w) => w.say === m.do && w.to === m.to && wordKey(w) === wordKey(m))) return false;
   const list = m.do === "ask" ? formsOf(p, m.to, s) : formsOf(p, s, m.to);
   return list.some((f) => wordKey(f) === wordKey(m));
+}
+
+/**
+ * A letter (rules 7): free text from the seat in turn to one seat, or to everyone (-1), in the talk; with the press
+ * option "public", to everyone only. At most LETTERS a season, of 1 to LETTER characters. Letters bind no one: they
+ * never enter the ledger, and the bots neither write nor read them (the page offers them between players).
+ */
+function letterOk(p, m) {
+  const s = p.seat;
+  if (!p.letters || p.stage !== "talk" || Object.keys(m).sort().join() !== "do,text,to" || typeof m.text !== "string" || !isInt(m.to)) return false;
+  const text = m.text.trim();
+  if (!text || text.length > LETTER || m.to === s || m.to < -1 || m.to >= p.seats || (m.to >= 0 && !alive(p, m.to))) return false;
+  if (p.press === "public" && m.to !== -1) return false;
+  return p.letters.filter((e) => e.by === s && e.year === p.year && e.half === p.half).length < LETTERS;
 }
 
 /** The seats whose bargains seat t has still to answer: each asked t for something this season. */
@@ -431,7 +460,7 @@ function retreated(p, events) {
   const b = boardOf(p), sent = p.dislodged.map((d) => { const o = p.orders[d.seat].find((x) => x.at === d.at); return o?.kind === "retreat" ? o.to : NONE; });
   p.dislodged.forEach((d, k) => {
     const to = sent[k], open = p.sea ? retreatsAtSea(b, p.owner, d, p.standoff) : retreatsOf(b, p.owner, d, p.standoff);
-    if (to >= 0 && sent.filter((x) => x === to).length === 1) { p.owner[to] = d.seat; p.str[to] = 1; if (p.sea) { p.fleet[to] = d.fleet; p.coast[to] = open.find((x) => x.to === to)?.coast ?? -1; } events.push({ kind: "retreat", seat: d.seat, at: d.at, to }); return; }
+    if (to >= 0 && sent.filter((x) => x === to).length === 1) { p.owner[to] = d.seat; p.str[to] = 1; if (p.sea) { p.fleet[to] = d.fleet; p.coast[to] = p.orders[d.seat].find((x) => x.at === d.at)?.coast ?? open.find((x) => x.to === to)?.coast ?? -1; } events.push({ kind: "retreat", seat: d.seat, at: d.at, to }); return; }
     const o = p.orders[d.seat].find((x) => x.at === d.at);
     events.push({ kind: "disband", seat: d.seat, at: d.at, why: to >= 0 ? "clash" : o ? "ordered" : open.length ? "unordered" : "nowhere" });
   });
@@ -464,17 +493,22 @@ function afterMoves(p, events) {
 
 /** How far a province is from a seat's nearest home city, in steps over land. */
 function fromHome(b, s, i) {
-  const d = Array(b.n).fill(-1), list = HOMES.map((k) => 8 * s + k);
+  const d = Array(b.n).fill(-1), list = b.home ? b.home.flatMap((o, h) => (o === s ? [h] : [])) : HOMES.map((k) => 8 * s + k);
   for (const h of list) d[h] = 0;
-  const by = (j) => (b.sea ? [...b.near[j], ...b.coasts[j]] : b.near[j]); // with the sea, water counts as a step from its shores
+  const by = (j) => linksOf(b, j); // with the sea, water counts as a step from its shores
   for (let k = 0; k < list.length; k++) for (const j of by(list[k])) if (d[j] < 0) { d[j] = d[list[k]] + 1; list.push(j); }
   return d[i];
 }
-/** The unit a nation disbands when it does not choose: the farthest from its home cities (of equal ones, the first counting from its own march). */
+/**
+ * The unit a nation disbands when it does not choose: the farthest from its home cities, counting steps through any
+ * province, land or water. Of equal ones, from rules 7, a fleet before an army, then the first by name in the
+ * alphabet (as the classic rules have it); before, the first counting from its own march.
+ */
 export function farthest(p, s) {
-  const b = boardOf(p);
+  const b = boardOf(p), far = (i) => fromHome(b, s, i), fleet = (i) => (isFleet(p, i) ? 1 : 0);
+  const before = (i, j) => far(i) !== far(j) ? far(i) > far(j) : fleet(i) !== fleet(j) ? fleet(i) > fleet(j) : b.names[i] < b.names[j];
   let best = NONE;
-  for (let k = 0; k < b.n; k++) { const i = (k + 8 * s) % b.n; if (p.owner[i] === s && (best < 0 || fromHome(b, s, i) > fromHome(b, s, best))) best = i; }
+  for (let i = 0; i < b.n; i++) if (p.owner[i] === s && (best < 0 || before(i, best))) best = i;
   return best;
 }
 
@@ -507,13 +541,15 @@ export const margins = {
     // key: drawn from the seed, for the bots' own choices; the land and the starts are the same in every game
     // cast: each seat's character, for a bot that sits there (forms.js CAST), drawn without repeats
     if (o.seats > 5 && o.style !== "classic") throw new RangeError("Capo is for three to five nations; seven play only the Traditional rules");
-    const b = o.style === "classic" ? watersOf(o.seats) : mapOf(o.seats), p = { key: dice.below(0x40000000), cast: castOf(dice, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
+    const b = o.style === "classic" ? (o.seats === WORLD ? worldOf() : watersOf(o.seats)) : mapOf(o.seats), p = { key: dice.below(0x40000000), cast: castOf(dice, o.seats), style: o.style, classic: o.style === "classic", seats: o.seats, years: o.years || YEARS[o.style], year: 1, half: 0, round: 1, owner: Array(b.n).fill(NONE), str: Array(b.n).fill(0), orders: Array.from({ length: o.seats }, () => []), done: Array(o.seats).fill(false), seat: 0, points: o.style === "ours" ? Array(o.seats).fill(0) : null, over: null, stage: "talk", talk: Array.from({ length: o.seats }, () => []), replies: [], pledges: [], ledger: [] };
     p.press = o.press;
     if (o.style === "classic") {
       // the land game: a unit on each home city; every port and every home a supply city, the homes' owned from the start
       // from rules 6, with the sea: an army in the home and the headland, a fleet in the middle port
-      Object.assign(p, { units: true, sea: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [], vote: Array(o.seats).fill(false), still: 0, fleet: Array(b.n).fill(0), coast: Array(b.n).fill(NONE) });
-      for (let i = 0; i < b.n; i++) if (homeOf(i, b) >= 0) { p.centre[i] = homeOf(i, b); p.owner[i] = homeOf(i, b); p.str[i] = 1; p.fleet[i] = i % 8 === 1 ? 1 : 0; }
+      // from rules 7, seven nations play the world of world.js, and players may write letters (free text) to each other
+      if (o.seats === WORLD) p.world = true;
+      Object.assign(p, { letters: [], units: true, sea: true, centre: Array(b.n).fill(NONE), dislodged: [], standoff: [], need: null, gone: [], vote: Array(o.seats).fill(false), still: 0, fleet: Array(b.n).fill(0), coast: Array(b.n).fill(NONE) });
+      for (let i = 0; i < b.n; i++) if (homeOf(i, b) >= 0) { p.centre[i] = homeOf(i, b); p.owner[i] = homeOf(i, b); p.str[i] = 1; p.fleet[i] = (b.fleetStart ? b.fleetStart[i] : i % 8 === 1) ? 1 : 0; }
     } else b.starts.forEach((list, s) => { for (const [at, n] of list) { p.owner[at] = s; p.str[at] = n; } });
     if (p.press === "none") toWrite(p, []);
     return p;
@@ -531,6 +567,7 @@ export const margins = {
     if (p.over || !m || typeof m !== "object") return false;
     if (m.do === "done") return Object.keys(m).length === 1 && p.stage !== "answer";
     if (m.do === "promise" || m.do === "ask") return wordOk(p, m);
+    if (m.do === "letter") return letterOk(p, m);
     if (m.do === "draw") return Object.keys(m).length === 1 && !!p.units && p.stage === "write" && !p.vote[p.seat];
     if (m.do === "answer") return p.stage === "answer" && Object.keys(m).sort().join() === "do,from,yes" && typeof m.yes === "boolean" && pending(p, p.seat).includes(m.from);
     return m.do === "order" && orderOk(p, m);
@@ -538,6 +575,7 @@ export const margins = {
   apply(before, m) {
     const p = copy(before), events = [], s = p.seat;
     if (m.do === "promise" || m.do === "ask") { const { do: say, ...w } = m; p.talk[s].push({ say, ...w }); return { position: p, events }; } // said in private until the answers
+    if (m.do === "letter") { p.letters = [...p.letters, { by: s, to: m.to, text: m.text.trim(), year: p.year, half: p.half }]; return { position: p, events }; } // read at once by whom it is to
     if (m.do === "draw") { p.vote[s] = true; return { position: p, events }; } // sealed with the sheet, like an order
     if (m.do === "answer") {
       p.replies.push({ from: m.from, to: s, yes: m.yes });
@@ -618,9 +656,9 @@ export function unitReason(r, name, who) {
 
 /** An order as written, in a few words. */
 export function orderText(o, name, who) {
-  if (o.kind === "move" && o.n === undefined) return `Move to ${name(o.to)}`;
+  if (o.kind === "move" && o.n === undefined) return `Move to ${name(o.to)}${o.coast !== undefined ? ` on ${name(o.coast)}` : ""}`;
   if (o.kind === "support" && o.from !== undefined) return o.from === o.to ? `Support the hold of ${name(o.to)}` : `Support ${name(o.from)} to ${name(o.to)}`;
-  if (o.kind === "retreat") return `Retreat to ${name(o.to)}`;
+  if (o.kind === "retreat") return `Retreat to ${name(o.to)}${o.coast !== undefined ? ` on ${name(o.coast)}` : ""}`;
   if (o.kind === "disband") return "Disband";
   if (o.kind === "convoy") return `Carry ${name(o.from)} to ${name(o.to)}`;
   if (o.kind === "build") return o.fleet ? `Build a fleet in ${name(o.at)}${o.coast !== undefined ? ` on ${name(o.coast)}` : ""}` : `Build in ${name(o.at)}`;

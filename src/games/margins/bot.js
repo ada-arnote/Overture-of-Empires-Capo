@@ -19,7 +19,7 @@
 import { chance, seedState } from "../../core/index.js";
 import { CAST } from "./forms.js";
 import { NONE, WORDS, alive, boardOf, bySea, freeHomes, homeOf, isCentre, mineOf, offerOf, ordersAt, pending, portsOf, retreatsFor, strengthOf, toWin } from "./rules.js";
-import { linksOf, stepsOf } from "./waters.js";
+import { coastsTo, linksOf, stepsOf } from "./waters.js";
 
 export const TIERS = ["easy", "normal", "hard"];
 export const STILL = 2, TIRED = 15;
@@ -189,7 +189,7 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
   const rank = dice.shuffle(b.names.map((_, i) => i)), tie = (x, y) => rank.indexOf(x) - rank.indexOf(y), mine = mineOf(p, seat).sort(tie);
   const lead = leaders(p, seat), used = new Set(), bound = new Set(), sheet = [];
   // with the sea (rules 6) each unit reaches by its own kind, a fleet by water; the bot never convoys
-  const steps = p.sea ? (i) => stepsOf(b, i, !!p.fleet[i], p.coast[i]).map((x) => x.to) : (i) => b.near[i];
+  const steps = p.sea ? (i) => [...new Set(stepsOf(b, i, !!p.fleet[i], p.coast[i]).map((x) => x.to))] : (i) => b.near[i];
   const into = p.sea ? new Map() : null;
   if (p.sea) p.owner.forEach((o, j) => { if (o >= 0) for (const t of steps(j)) (into.get(t) || into.set(t, []).get(t)).push(j); });
   const around = p.sea ? (t) => into.get(t) || [] : (t) => b.near[t], link = (j) => linksOf(b, j);
@@ -238,15 +238,18 @@ export function planUnits(p, seat, tier = "normal", mind = {}) {
       if (to !== undefined && front[to] < front[i]) { used.add(i); taken.add(to); sheet.push({ at: i, kind: "move", to }); }
     }
   }
+  // from rules 7, a fleet that may land on either coast of a headland names one: the first
+  if (p.sea) for (const o of sheet) if (o.kind === "move") { const c = coastsTo(b, o.at, !!p.fleet[o.at], p.coast[o.at], o.to); if (c.length) o.coast = c[0]; }
   return sheet.sort((x, y) => x.at - y.at);
 }
 
 /** Where a bot sends a dislodged unit: a centre not its own, then an empty centre of its own, then nearest home; else it disbands. */
 function retreatOf(p, seat, d) {
   const b = boardOf(p), dice = diceFor(p, seat, "retreat"), rank = dice.shuffle(b.names.map((_, i) => i));
-  const score = (t) => (isCentre(b, t) && p.centre[t] !== seat ? (p.half === 1 ? 40 : 10) : 0) + (isCentre(b, t) && p.centre[t] === seat ? 20 : 0) + (homeOf(t) === seat ? 5 : 0) - rank.indexOf(t) / 100;
+  const score = (t) => (isCentre(b, t) && p.centre[t] !== seat ? (p.half === 1 ? 40 : 10) : 0) + (isCentre(b, t) && p.centre[t] === seat ? 20 : 0) + (homeOf(t, b) === seat ? 5 : 0) - rank.indexOf(t) / 100;
   const to = [...d.to].sort((x, y) => score(y) - score(x))[0];
-  return to === undefined ? { do: "order", at: d.at, kind: "disband" } : { do: "order", at: d.at, kind: "retreat", to };
+  const c = to === undefined || !p.sea ? [] : coastsTo(b, d.at, d.fleet, d.coast, to);
+  return to === undefined ? { do: "order", at: d.at, kind: "disband" } : { do: "order", at: d.at, kind: "retreat", to, ...(c.length ? { coast: c[0] } : {}) };
 }
 
 /** Does a sheet already keep a promise? For a support or a transport: is there a province with nothing to do that could give it. */

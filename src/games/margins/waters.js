@@ -30,7 +30,9 @@ function overlap(a0, a1, b0, b1, U) {
  * water and shores a fleet there can reach. A bay's ring is -1, the Deep's -2.
  */
 /** A node's neighbours both ways: on the sea board a port's bays are in coasts, not near; on land just near. */
-export const linksOf = (b, i) => (b.coasts ? [...b.near[i], ...b.coasts[i]] : b.near[i]);
+export const linksOf = (b, i) => (b.coasts ? [...b.near[i], ...watersAt(b, i)] : b.near[i]);
+/** The water a port touches: its bays, and on a board where the Deep laps a headland (b.out, world.js), the Deep. */
+export const watersAt = (b, i) => (b.out?.[i] ? [...b.coasts[i], b.deep] : b.coasts[i]);
 
 export function watersOf(seats) {
   if (made.has(seats)) return made.get(seats);
@@ -67,12 +69,15 @@ export const twoCoasts = (b, i) => (b.coasts[i] || []).length > 1;
 export function stepsOf(b, at, fleet, coast = -1) {
   const on = (q, c) => ({ to: q, coast: twoCoasts(b, q) ? c : -1 });
   if (!fleet) return at < b.provinces ? b.near[at].map((to) => ({ to, coast: -1 })) : [];
-  if (b.sea[at]) return b.near[at].map((q) => (b.sea[q] ? { to: q, coast: -1 } : on(q, at)));
+  // water that laps a headland off both its bays (the Deep on a b.out board) reaches it on either coast: one step each
+  if (b.sea[at]) return b.near[at].flatMap((q) => (b.sea[q] ? [{ to: q, coast: -1 }] : b.coasts[q].includes(at) ? [on(q, at)] : b.coasts[q].map((c) => on(q, c))));
   if (!b.port[at]) return [];
   const c = coast >= 0 ? coast : b.coasts[at][0];
-  return [{ to: c, coast: -1 }, ...b.near[at].filter((q) => b.port[q] && b.coasts[q].includes(c)).map((q) => on(q, c))];
+  return [{ to: c, coast: -1 }, ...(b.out?.[at] ? [{ to: b.deep, coast: -1 }] : []), ...b.near[at].filter((q) => b.port[q] && b.coasts[q].includes(c)).map((q) => on(q, c))];
 }
 
+/** The coasts a unit at `at` may reach `to` on, when it may reach it on more than one: then its order must name one. */
+export const coastsTo = (b, at, fleet, coast, to) => { const list = stepsOf(b, at, fleet, coast).filter((x) => x.to === to).map((x) => x.coast); return list.length > 1 ? list : []; };
 /** May a unit at `at` reach `to` in one step (on any coast)? */
 export const reaches = (b, at, fleet, coast, to) => stepsOf(b, at, fleet, coast).some((x) => x.to === to);
 
@@ -82,11 +87,11 @@ export const reaches = (b, at, fleet, coast, to) => stepsOf(b, at, fleet, coast)
  */
 export function seaPath(b, a, c, open) {
   if (!b.port[a] || !b.port[c] || a === c) return false;
-  const seen = new Set(), todo = b.coasts[a].filter(open);
+  const seen = new Set(), todo = watersAt(b, a).filter(open), ends = watersAt(b, c);
   for (const z of todo) seen.add(z);
   while (todo.length) {
     const z = todo.pop();
-    if (b.coasts[c].includes(z)) return true;
+    if (ends.includes(z)) return true;
     for (const y of b.near[z]) if (b.sea[y] && !seen.has(y) && open(y)) { seen.add(y); todo.push(y); }
   }
   return false;

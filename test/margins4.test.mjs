@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { canon, chance, createMatch, seedState } from "../src/core/index.js";
 import { mapOf } from "../src/games/margins/map.js";
 import { adjudicate, retreatsOf } from "../src/games/margins/units.js";
-import { CENTRES, NONE, VERSION, YEARS, alive, centresIn, farthest, freeHomes, homeOf, isCentre, margins, mineOf, ordersAt, portsOf, retreatsFor, toWin, unitReason } from "../src/games/margins/rules.js";
+import { CENTRES, LETTER, LETTERS, NONE, VERSION, YEARS, alive, boardOf, lettersFor, centresIn, farthest, freeHomes, homeOf, isCentre, margins, mineOf, ordersAt, portsOf, retreatsFor, toWin, unitReason } from "../src/games/margins/rules.js";
 import { TIRED, choose, planUnits, stillFor, tiredFor, wantsDraw } from "../src/games/margins/bot.js";
 import { judge } from "../src/games/margins/forms.js";
 import { ABBR, notation } from "../src/games/margins/notation.js";
@@ -27,7 +27,7 @@ const quiet = (m) => { while (m.turn !== null && m.position.stage === "talk") m.
 const season = (m, sheets = {}) => { quiet(m); while (m.turn !== null && m.position.stage === "write") { const s = m.turn; for (const o of sheets[s] || []) m.play({ do: "order", ...o }); m.play({ do: "done" }); } };
 
 test("the map's centres: four a march, three of them home, one neutral; a unit on each home centre", () => {
-  assert.equal(VERSION, "6");
+  assert.equal(VERSION, "7");
   const m = start(4), p = m.position;
   assert.equal(p.units, true);
   assert.equal(centresIn(p), 16);
@@ -342,7 +342,7 @@ test("notation: the hobby's short form, with three letters of our own names", ()
 /** Bots to the end, every move checked against the full list. */
 function botGame(seats, tiers, seed, more = {}) {
   const m = start(seats, seed, more), d = chance(seedState(`bots/${seed}`));
-  while (m.turn !== null && m.list.length < 4000) {
+  while (m.turn !== null && m.list.length < 8000) {
     const move = choose(m.position, d, tiers[m.turn % tiers.length]);
     assert.ok(move.do === "promise" || move.do === "ask" ? margins.allows(m.position, move) : m.isLegal(move), `not legal: ${canon(move)} in ${m.position.stage}`);
     m.play(move);
@@ -420,4 +420,79 @@ test("the sea (rules 6): a convoy carries an army across; breaking a convoying f
   const m = botGame(7, ["normal", "hard", "easy"], "sea/7", {});
   assert.equal(m.turn, null);
   replays(m, [margins]);
+});
+
+test("rules 7: seven nations play a world of 34 supply cities, 22 at home, a win at 18; version 6 keeps the ring on the shelf", async () => {
+  const p = start(7).position, b = boardOf(p);
+  assert.equal(p.world, true);
+  assert.equal(centresIn(p), 34);
+  assert.equal(toWin(p), 18);
+  const homes = Array.from({ length: 7 }, (_, s) => b.home.filter((o) => o === s).length);
+  assert.deepEqual(homes, [3, 3, 3, 3, 3, 3, 4]);
+  assert.equal(b.centre.filter(Boolean).length - homes.reduce((x, y) => x + y), 12);
+  for (let s = 0; s < 7; s++) assert.equal(mineOf(p, s).length, homes[s]); // a unit on each home city
+  assert.equal(p.fleet[50], 1); // the fourth home: a port, with a fleet
+  assert.deepEqual([homeOf(50, b), isCentre(b, 50), isCentre(b, 7), isCentre(b, 55)], [6, true, true, false]);
+  assert.equal(start(5).position.world, undefined); // three to five keep the sea board of rules 6
+  const v6 = gameAt("margins", "6");
+  assert.ok(v6 && v6.version === "6");
+  const old = createMatch(v6, { seed: "old", options: { seats: 7, style: "classic" } }).position;
+  assert.equal(old.world, undefined);
+  assert.equal(old.letters, undefined);
+  assert.equal((await import("../src/shelf/margins/v6/rules.js")).centresIn(old), 28);
+});
+
+test("rules 7: the Deep laps every headland, so a fleet sailing in names its coast; it lands there and moves on from it", async () => {
+  const { adjudicate: atSea } = await import("../src/games/margins/fleets.js");
+  const { stepsOf } = await import("../src/games/margins/waters.js");
+  const m = start(7, "coast", { press: "none" }), b = boardOf(m.position), deep = b.deep, [c1, c2] = b.coasts[0];
+  assert.deepEqual(stepsOf(b, deep, 1).filter((x) => x.to === 0).map((x) => x.coast), [c1, c2]);
+  assert.ok(stepsOf(b, 0, 1, c2).some((x) => x.to === deep)); // and out again, from either coast
+  const p = structuredClone(m.position);
+  p.owner[0] = NONE; p.owner[deep] = 0; p.fleet[deep] = 1;
+  const moves = ordersAt(p, deep).filter((o) => o.kind === "move" && o.to === 0);
+  assert.deepEqual(moves.map((o) => o.coast), [c1, c2]);
+  assert.equal(margins.allows(p, { do: "order", at: deep, kind: "move", to: 0 }), false); // the coast must be named
+  assert.equal(margins.allows(p, { do: "order", at: deep, kind: "move", to: 0, coast: c2 }), true);
+  assert.equal(ordersAt(p, deep).filter((o) => o.kind === "support" && o.to === 0 && o.from === 0).length, 0); // nobody there
+  assert.equal(ordersAt(p, 1).filter((o) => o.kind === "support" && o.from === deep && o.to === 0).length, 1); // a support names no coast
+  const u = Array(b.n).fill(NONE), f = Array(b.n).fill(0);
+  u[deep] = 0; f[deep] = 1;
+  const r = atSea(b, u, f, Array(b.n).fill(NONE), { 0: [{ at: deep, kind: "move", to: 0, coast: c2 }] });
+  assert.deepEqual([r.unit[0], r.coast[0]], [0, c2]);
+  // an army convoyed from the Deep's side: a fleet in the Deep carries it from one headland to another
+  const u2 = Array(b.n).fill(NONE), f2 = Array(b.n).fill(0);
+  u2[0] = 0; u2[deep] = 0; f2[deep] = 1;
+  const r2 = atSea(b, u2, f2, Array(b.n).fill(NONE), { 0: [mv(0, 24), { at: deep, kind: "convoy", from: 0, to: 24 }] });
+  assert.equal(r2.unit[24], 0);
+});
+
+test("rules 7: letters, free text between players: to one or to all, read only by whom they are to, never in the ledger", () => {
+  let p = start(7, "letters").position;
+  const say = (q, to, text) => ({ do: "letter", to, text });
+  assert.equal(margins.allows(p, say(p, 1, "Meet me at the Deep?")), true);
+  assert.equal(margins.allows(p, say(p, 0, "to myself")), false);
+  assert.equal(margins.allows(p, say(p, 1, "   ")), false);
+  assert.equal(margins.allows(p, say(p, 1, "x".repeat(LETTER + 1))), false);
+  assert.equal(margins.allows(p, { do: "letter", to: 1, text: "hi", extra: 1 }), false);
+  assert.ok(!margins.moves(p).some((x) => x.do === "letter")); // never offered to the bots
+  p = margins.apply(p, say(p, 1, " Meet me at the Deep? ")).position;
+  p = margins.apply(p, say(p, -1, "Peace to all.")).position;
+  assert.equal(p.seat, 0); // a letter does not end the talk
+  assert.deepEqual(lettersFor(p, 1).map((e) => e.text), ["Meet me at the Deep?", "Peace to all."]);
+  assert.deepEqual(lettersFor(p, 2).map((e) => e.text), ["Peace to all."]);
+  assert.equal(p.ledger.length, 0);
+  for (let k = 2; k < LETTERS; k++) p = margins.apply(p, say(p, 2, `note ${k}`)).position;
+  assert.equal(margins.allows(p, say(p, 2, "one too many")), false);
+  const pub = start(4, "pub", { press: "public" }).position;
+  assert.deepEqual([margins.allows(pub, say(pub, 1, "psst")), margins.allows(pub, say(pub, -1, "hear ye"))], [false, true]);
+  assert.equal(createMatch(margins, { seed: "o", options: { seats: 3, style: "ours" } }).position.letters, undefined); // Traditional only
+});
+
+test("rules 7: a disband not chosen goes farthest from home; of equal ones a fleet first, then the first by name", () => {
+  const p = structuredClone(start(7, "far", { press: "none" }).position), one = (units) => { const q = structuredClone(p); q.owner.fill(NONE); q.fleet.fill(0); for (const [i, fl] of units) { q.owner[i] = 0; q.fleet[i] = fl; } return farthest(q, 0); };
+  const b = boardOf(p);
+  assert.ok(b.names[26] < b.names[25]);
+  assert.equal(one([[25, 0], [26, 0]]), 26);
+  assert.equal(one([[25, 1], [26, 0]]), 25);
 });
