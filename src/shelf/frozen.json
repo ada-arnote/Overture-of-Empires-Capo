@@ -108,12 +108,12 @@
   "sha256": "5a36534d26794e39c9719f7399b637d169e4c436e8d31a6c23774e319a1ecb87"
  },
  "garden/v3/bot.js": {
-  "from": "stage-0:src/games/garden/bot.js",
-  "sha256": "6fee8ec3c9a466c11f6066e897503513b4d4f5a83319be51ab160537fac65490"
+  "from": "119380d:src/games/garden/bot.js",
+  "sha256": "c6572586249d95ad2b85a64517a73c53139e4ad1bddba8cadc203734d087aa36"
  },
  "garden/v3/rules.js": {
-  "from": "stage-0:src/games/garden/rules.js",
-  "sha256": "8a64ef31d9f120535cde4009a0804e41b6845b012005e095056ea221fc91121a"
+  "from": "119380d:src/games/garden/rules.js",
+  "sha256": "232eb24e47b9e1f50f3e475e63ce015def74ef2e80ca0b4e4678a69dad6f3421"
  },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",

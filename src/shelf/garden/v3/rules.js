@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Frozen copy of garden rules version 3 from stage-0 (src/games/garden/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// Frozen copy of garden rules version 3 from 119380d (src/games/garden/rules.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
 // The garden game (working name; early). Two gardeners share a hex bed round a pond. Five kinds of plant stand on one wheel:
 // each links with the kinds either side of it, overgrows the kind two steps on, and is overgrown by the kind two steps back.
 // A turn sows a plant from your pouch, or shifts one of yours in a straight line; a shift may end on a rival plant it
