@@ -57,6 +57,19 @@ export function riversOf(sh, land, lens, dice) {
 }
 
 /** The river board: the usual deal's harbours, with our rivers drawn and the hexes dealt again round them. */
+/** Lays number tokens on the hexes in `work` as in the usual deal: the 6s and 8s first, never side by side, then the rest. */
+export function numbersOn(sh, work, tokens, num, dice) {
+  const hot = tokens.filter((t) => HOT.includes(t)), cool = dice.shuffle(tokens.filter((t) => !HOT.includes(t)));
+  let apart = [];
+  for (let t = 0; t < 200 && apart.length < hot.length; t++) {
+    const got = [];
+    for (const c of dice.shuffle(work)) if (got.length < hot.length && !sh.near[c].some((m) => got.includes(m))) got.push(c);
+    if (got.length > apart.length) apart = got;
+  }
+  for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c);
+  apart.forEach((c, k) => { num[c] = hot[k]; });
+  work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
+}
 export function setupRivers(p, o, dice) {
   const sh = shapeFor(p), big = p.layout === "big", L = LAYOUTS[p.layout], lens = RIVERS[big ? "big" : "base"];
   const land = sh.cells.map((_, i) => Boolean(p.land[i])), rivers = riversOf(sh, land, lens, dice);
@@ -68,16 +81,8 @@ export function setupRivers(p, o, dice) {
   land.forEach((l, i) => { if (good[i] === UNDEALT) good[i] = l ? rest.pop() : NONE; });
   // the numbers as in the usual deal, 6 and 8 never side by side; the base board sets one 2 aside for the 12's hex
   const tokens = big ? [...L.tokens] : L.tokens.filter((t, k) => !(t === 2 && L.tokens.indexOf(2) === k));
-  const work = land.flatMap((l, i) => (l && good[i] !== DESERT ? [i] : [])), hot = tokens.filter((t) => HOT.includes(t)), cool = dice.shuffle(tokens.filter((t) => !HOT.includes(t)));
-  let apart = [];
-  for (let t = 0; t < 200 && apart.length < hot.length; t++) {
-    const got = [];
-    for (const c of dice.shuffle(work)) if (got.length < hot.length && !sh.near[c].some((m) => got.includes(m))) got.push(c);
-    if (got.length > apart.length) apart = got;
-  }
-  for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c);
-  apart.forEach((c, k) => { num[c] = hot[k]; });
-  work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
+  const work = land.flatMap((l, i) => (l && good[i] !== DESERT ? [i] : []));
+  numbersOn(sh, work, tokens, num, dice);
   const both = big ? NONE : work.find((c) => num[c] === 12);
   const rv = { rivers, marsh, both, sites: rivers.flatMap((r) => r.sites), coins: Array(p.seats).fill(0), rich: NONE, poor: Array(p.seats).fill(1), spent: 0 };
   return { ...p, good, num, robber: dice.pick(marsh), rv };

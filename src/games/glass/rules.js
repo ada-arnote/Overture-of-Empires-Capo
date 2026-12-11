@@ -279,7 +279,7 @@ export const glass = {
     deal: { values: DEALS, normal: "random" }, // Traditional's island: at random, our fixed beginner island, or numbers in a spiral
     sea: { values: ["off", ...SEAWAYS], normal: "off" }, // Traditional's seafaring add-on (ruling 200): off, or one of its scenarios
     cities: { values: ["off", "on"], normal: "off" }, // Traditional's cities add-on (ruling 200)
-    friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
+    friendly: { values: ["off", "on"], normal: "off" }, events: { values: ["off", "on"], normal: "off" }, master: { values: ["off", "on"], normal: "off" }, duo: { values: ["off", "on"], normal: "off" }, fish: { values: ["off", "on"], normal: "off" }, rivers: { values: ["off", "on"], normal: "off" }, caravans: { values: ["off", "on"], normal: "off" }, // the traders add-on's variants (duo: two seats only, not with cities)
     ...SWITCHES, ...Object.fromEntries(EXPANSIONS.map((x) => [x, off])),
   },
   setup(o, dice) {

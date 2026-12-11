@@ -41,7 +41,7 @@ const mineOf = (a, s) => { const [give, get] = bundle(a); return s === a.from ? 
 const kindOf = (m) => (m.do === "pass" ? "relay" : ["swap", "offer", "put", "less", "clear"].includes(m.do) ? "trade" : ["accept", "refuse", "counter"].includes(m.do) ? "answer" : m.do);
 const legal = (T) => (T.ready() ? T.match.legal() : []);
 /** A hex's grid code, as glass.js names hexes. */
-const hexName = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
+const hexName = (p, i) => { if (i === NONE) return "the shore, off the island"; const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 /** A corner by the land hexes it touches, an edge by the hexes beside it. */
 const cornerName = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => !p.sea || p.land[i]).map((i) => hexName(p, i)).join("/");
 const edgeName = (p, e) => { const hx = shapeFor(p).edges[e].hexes; return hx.length > 1 ? hx.map((i) => hexName(p, i)).join("–") : `${hexName(p, hx[0])} shore`; };
@@ -54,7 +54,7 @@ const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + 
 const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${GOODS[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${GOODS[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
-const RIVER = [70, 130, 190]; // the rivers' water
+const RIVER = [70, 130, 190], CAMEL = [204, 168, 104]; // the rivers' water, the caravans' camels
 const angle = (k) => (Math.PI / 3) * k - Math.PI / 2, at = (k) => [Math.cos(angle(k)), Math.sin(angle(k))];
 function placeIn(p, i, m) {
   const sh = shapeFor(p);
@@ -159,6 +159,10 @@ export function cornerTable(ctx) {
       }
     });
     q.road.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); });
+    if (q.cv) for (const e of q.cv.camels) { // the caravans: a camel, a short sand bar over the middle of its edge (beside any road)
+      const [i, j] = sh.edges[e].at, a = at(j), b = at(j + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = 0.42;
+      out.push({ kind: "edge", at: i, a: [m[0] + (a[0] - m[0]) * k, m[1] + (a[1] - m[1]) * k], b: [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k], rgb: CAMEL, seat: NONE });
+    }
     if (q.sea) q.ship.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", ship: true, at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); }); // seafaring
     if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });
     q.built.forEach((s, c) => { if (s === NONE) return; const [i, k] = sh.corners[c].at, [dx, dy] = at(k); out.push({ kind: q.city[c] ? "town" : "depot", at: i, dx, dy, seat: s, rgb: RGB[s] }); });

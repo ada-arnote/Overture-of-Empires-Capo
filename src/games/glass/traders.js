@@ -14,11 +14,15 @@
 //             tokens buy a forced swap of two goods or the bandit's return to the desert. Not with the cities add-on.
 //   fish:     the fishermen scenario (fish.js): a lake, fishing grounds and fish tokens that buy small actions. With the game
 //             for two, fish replace its tokens. Not with the seafaring or cities add-ons.
+//   caravans: the caravans scenario (caravans.js): camels from an oasis, placed by a vote in Wool and Grain; buildings between
+//             two camels score a point more, roads on them count twice for the Longest Road. The goal is 2 higher. Not with the
+//             fishermen, rivers, seafaring or cities.
 //   rivers:   the rivers scenario (rivers.js): rivers with bridges, coins for building beside them, the richest and poorest
 //             players. Not with the fishermen, seafaring or cities.
 import { DESERT, LIMITS, NONE, cornerApply, cornerMoves, inner, piecesLeft, roadSpots, robbable, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { citiesApply, citiesMoves } from "./cities.js";
 import { fishAfter, fishApply, fishMoves, fishOn, setupFish } from "./fish.js";
+import { bidMoves, camelMoves, caravanPoints, caravansAfter, caravansApply, caravansOn, setupCaravans } from "./caravans.js";
 import { riverPoints, riversAfter, riversApply, riversMoves, riversOn, setupRivers } from "./rivers.js";
 
 const { canPay, settle, give } = inner;
@@ -47,7 +51,7 @@ const stack = (dice) => { const d = dice.shuffle(CARDS.map((_, k) => k)); return
 export const TOKENS = 5, TOKEN_SUPPLY = 20, BY_DESERT = 2, BY_COAST = 1, RETIRE = 2;
 export const NEUTRALS = [2, 3];
 const duoOn = (o) => o.duo === "on" && o.seats === 2 && o.cities !== "on";
-export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o) || riversOn(o);
+export const tradersOn = (o) => o.friendly === "on" || o.events === "on" || o.master === "on" || duoOn(o) || fishOn(o) || riversOn(o) || caravansOn(o);
 /** Our own spots for the neutral villages: the corners among three land hexes furthest west and furthest east. */
 export function neutralSpots(sh) {
   const xy = (c) => { const [i, k] = sh.corners[c].at, [q, r] = sh.cells[i]; return [2 * q + r + [0, 1, 1, 0, -1, -1][k], 3 * r + [-2, -1, 1, 2, 1, -1][k]]; };
@@ -65,16 +69,17 @@ export function setupTraders(p, o, dice) {
     t.built = [...p.built];
     for (const [k, c] of neutralSpots(shapeFor(p)).entries()) t.built[c] = NEUTRALS[k];
   }
-  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : riversOn(o) ? setupRivers({ ...p, ...t }, o, dice) : { ...p, ...t };
+  return fishOn(o) ? setupFish({ ...p, ...t }, o, dice) : riversOn(o) ? setupRivers({ ...p, ...t }, o, dice) : caravansOn(o) ? setupCaravans({ ...p, ...t }, o, dice) : { ...p, ...t };
 }
 
 // unsure rule: "only two points" counts the points everyone can see, and protects the bandit's own player too
 const shy = (p, o) => o < p.seats && shownPoints(p, o) <= 2; // the game for two's neutral builders are no players
-const deserts = (p) => p.land.flatMap((l, i) => (l && p.good[i] === DESERT ? [i] : []));
+const deserts = (p) => (p.cv ? [] : p.land.flatMap((l, i) => (l && p.good[i] === DESERT ? [i] : []))); // the caravans' oasis is no desert
 function friendly(p, s, all) {
   const sh = shapeFor(p);
   const ok = all.filter((m) => m.do !== "robber" || !sh.hexCorners[m.at].some((c) => p.built[c] !== NONE && shy(p, p.built[c])));
   if (ok.some((m) => m.do === "robber")) return ok;
+  if (p.cv) return ok.concat([{ do: "robber", at: NONE }]); // the caravans: with no desert, the bandit leaves the island
   const spots = deserts(p).length ? deserts(p) : [p.robber];
   return ok.concat(spots.flatMap((at) => {
     const from = robbable(p, s, at).filter((o) => !shy(p, o));
@@ -94,6 +99,8 @@ function queueMoves(p, t) {
     }
     case "quake": return p.road.flatMap((o, at) => (o === s ? [{ do: "quake", at }] : []));
     case "nroad": case "nset": return neutralMoves(p, t.kind);
+    case "bid": return bidMoves(p, s);
+    case "camel": return camelMoves(p);
     default: return [];
   }
 }
@@ -133,6 +140,7 @@ export function tradersMoves(p) {
   if (p.duo && p.phase === "main" && !p.fish) out.push(...duoMoves(p, s)); // the game for two with fish: fish replace its tokens
   if (p.fish && p.phase === "main") out.push(...fishMoves(p, s));
   if (p.rv && p.phase !== "event") out = riversMoves(p, out);
+  if (p.cv && p.phase === "robber") out = out.filter((m) => m.do !== "robber" || !p.cv.oases.includes(m.at)); // never on an oasis
   return out;
 }
 /** The game for two: a token action costs 1 when your points are no more than your rival's, else 2. unsure rule: the points
@@ -143,6 +151,7 @@ function duoMoves(p, s) {
   if (p.tok[s] >= cost) {
     if (resources(p.hands[o]) > 0) out.push({ do: "force" });
     for (const at of deserts(p)) if (p.robber !== at) out.push({ do: "tdesert", at });
+    if (p.cv && p.robber !== NONE) out.push({ do: "tdesert", at: NONE }); // the caravans: off the island, for want of a desert
   }
   if (!p.retired && p.knights[s] > 0 && p.tbank > 0) out.push({ do: "retire" });
   return out;
@@ -174,7 +183,7 @@ function happen(p, event, events) {
     }
     case "neighbours": for (const o of fromActive(p)) p.tq.push({ seat: o, kind: "give", to: (o + 1) % p.seats }); break; // unsure rule: given in turn from the roller, not at once
     case "quake": ask(each(p).filter((o) => p.quake[o] === NONE), "quake"); break;
-    case "flee": if (p.fish) { p.robber = NONE; events.push({ kind: "flee", at: NONE }); } // the fishermen: the bandit leaves the island
+    case "flee": if (p.fish || p.cv) { p.robber = NONE; events.push({ kind: "flee", at: NONE }); } // the fishermen: the bandit leaves the island
       else if (deserts(p).length) { p.robber = deserts(p)[0]; events.push({ kind: "flee", at: p.robber }); } break; // unsure rule: with no waste, the bandit stays
     default: break; // the plague is settled in the harvest; the rest carry nothing
   }
@@ -298,8 +307,9 @@ function after(r, before, m, dice) {
   const p = r.position;
   if (p.fish) fishAfter(p, before, r.events, 0, dice);
   if (p.rv) riversAfter(p, r.events);
+  if (p.cv) askThen(p, caravansAfter(p, before, r.events));
   if (p.master !== undefined) harbourmaster(p, r.events);
-  if (p.master !== undefined || p.rv) p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0) + (p.rv ? riverPoints(p, o) : 0));
+  if (p.master !== undefined || p.rv || p.cv) p.tvp = each(p).map((o) => (p.master === o ? MASTER : 0) + (p.rv ? riverPoints(p, o) : 0) + (p.cv ? caravanPoints(p, o) : 0));
   if (p.phase !== "open") settle(p, r.events);
   return r;
 }
@@ -315,6 +325,13 @@ export function tradersApply(before, m, dice) {
   if (["bridge", "buygood", "buycoin"].includes(m.do)) {
     const p = structuredClone(before), events = [];
     riversApply(p, m, events);
+    return after({ position: p, events }, before, m, dice);
+  }
+  if (m.do === "bid" || m.do === "camel") {
+    const p = structuredClone(before), events = [];
+    p.tq.shift();
+    p.tq.unshift(...caravansApply(p, m, events, p.tq));
+    nextAsk(p);
     return after({ position: p, events }, before, m, dice);
   }
   if (m.do === "fish" || m.do === "boot") {

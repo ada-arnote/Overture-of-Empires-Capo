@@ -323,7 +323,7 @@ export function longestOf(p, s) {
       if (!kk || used.has(e) || (k && kk !== k && p.built[c] !== s)) continue;
       used.add(e);
       const [a, b] = sh.edges[e].ends;
-      walk(a === c ? b : a, len + 1, kk);
+      walk(a === c ? b : a, len + (p.cv?.camels.includes(e) ? 2 : 1), kk); // the caravans: a road on a camel's edge counts 2
       used.delete(e);
     }
   };

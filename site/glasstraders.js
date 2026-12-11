@@ -5,6 +5,7 @@
 import { NONE } from "../src/games/glass/corner.js";
 import { BY_COAST, BY_DESERT, CARDS, MASTER, MASTER_AT, NEWYEAR, REPAIR, RETIRE, TOKENS, TOKEN_SUPPLY, tokenCost } from "../src/games/glass/traders.js";
 import { ACTS, FISH_TOKENS, GROUND_NUMS, HOLD, MORE_GROUNDS, MORE_TOKENS, actCost, fishTotal, tokenCount } from "../src/games/glass/fish.js";
+import { GOAL_UP, caravanPoints, caravansLive } from "../src/games/glass/caravans.js";
 import { BRIDGE, BRIDGES, BRIDGE_COINS, BUY, BUYS, POOR, RICH, bridgesOf, coinRate } from "../src/games/glass/rivers.js";
 import { GOODS } from "./glasscities.js";
 import { NAMES } from "./table.js";
@@ -25,7 +26,7 @@ export const EVENT_WORDS = {
   none: ["A quiet year", "nothing happens"],
 };
 /** The move kinds the table groups the add-on's moves in. */
-export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot", bridge: "Bridge", buygood: "Coins for a good", buycoin: "Goods for a coin" };
+export const TRADE_KINDS = { repair: "Mend the road", tpick: "Take a good", tgive: "Give a good", trob: "Take from", quake: "Break a road", nbuild: "Neutral piece", force: "Forced swap", tdesert: "Bandit home", retire: "Knight for tokens", fish: "Spend fish", boot: "Pass the boot", bridge: "Bridge", buygood: "Coins for a good", buycoin: "Goods for a coin", bid: "Bid", camel: "Camel" };
 /** The neutral builders of the game for two, by seat number. */
 const NEUTRAL = { 2: "the first neutral", 3: "the second neutral" };
 const tokens = (n) => `${n} ${n === 1 ? "token" : "tokens"}`;
@@ -38,6 +39,8 @@ const paidWith = (m) => [[m.p1, 1], [m.p2, 2], [m.p3, 3]].flatMap(([k, v]) => (k
 export function tradeLabel(p, m, n) {
   switch (m.do) {
     case "roll": return p.edeck ? "Draw the event card" : undefined;
+    case "bid": return m.wool + m.grain ? `Bid ${[m.wool ? `${m.wool} Wool` : "", m.grain ? `${m.grain} Grain` : ""].filter(Boolean).join(" and ")} (${m.wool + m.grain} votes)` : "Bid nothing";
+    case "camel": return `Camel at ${n.edgeName(p, m.at)}${m.start !== undefined ? " (a new caravan)" : ""}`;
     case "bridge": return `Bridge at ${n.edgeName(p, m.at)} for ${costOf(BRIDGE)} (${BRIDGE_COINS} coins)`;
     case "buygood": return `Take 1 ${GOODS[m.good]} for ${BUY} coins`;
     case "buycoin": return `Pay ${coinRate(p, p.seat)} ${GOODS[m.give]} for 1 coin`;
@@ -69,6 +72,10 @@ export function tradeLine(e, p, viewer, n) {
   const who = NAMES[e.seat], blind = (g) => (viewer === e.seat || viewer === e.from ? `1 ${GOODS[g]}` : "a good");
   switch (e.kind) {
     case "newyear": return "The New Year card: all the event cards are shuffled again.";
+    case "vote": return `${who} built this turn: everyone bids Wool and Grain on the next camel.`;
+    case "bid": return e.wool + e.grain ? `${who} bids ${e.wool + e.grain} (${e.wool} Wool, ${e.grain} Grain).` : `${who} bids nothing.`;
+    case "votes": return e.alone ? `${who} has the most votes (${e.bids[e.seat]}) and places the camel.` : `No one alone has the most votes: ${who}, whose turn it was, places the camel.`;
+    case "camel": return `${who} places a camel at ${n.edgeName(p, e.at)}${e.merged ? ": two caravans meet and go on as one" : ""}.`;
     case "bridge": return `${who} builds a bridge at ${n.edgeName(p, e.at)} and takes ${e.coins} coins.`;
     case "coin": return `${who} takes a coin for building by a river.`;
     case "buygood": return `${who} pays ${BUY} coins for 1 ${GOODS[e.good]}.`;
@@ -102,6 +109,7 @@ export function tradeLine(e, p, viewer, n) {
 export function tradeInfo(p, s, n) {
   const out = [];
   if (p.master !== undefined) out.push(p.master === NONE ? `Harbourmaster: nobody yet (${MASTER_AT} harbour points take it)` : p.master === s ? "Harbourmaster: yours" : `Harbourmaster: ${NAMES[p.master]}`);
+  if (p.cv && s >= 0 && s < p.seats) out.push(`Camels left ${p.cv.left}; caravans that can grow ${caravansLive(p)}; your buildings between camels +${caravanPoints(p, s)}`);
   if (p.rv && s >= 0 && s < p.seats) out.push(`Coins: ${p.rv.coins[s]} (${p.rv.coins.map((c, o) => (o === s ? null : `${NAMES[o]} ${c}`)).filter(Boolean).join(", ")}); bridges left ${BRIDGES - bridgesOf(p, s)}${p.rv.rich === s ? "; richest (+1)" : ""}${p.rv.poor[s] ? `; poorest (−${POOR})` : ""}`);
   if (p.edeck) out.push(`${p.edeck.length - 1 - p.edeck.indexOf(NEWYEAR)} event cards before the New Year`);
   if (p.duo && !p.fish && s < 2) out.push(`${tokens(p.tok[s])} (${NAMES[1 - s]} ${p.tok[1 - s]}); an action costs you ${tokenCost(p, s)}`);
@@ -130,6 +138,13 @@ export function tradeRules(p) {
       `The supply holds ${[1, 2, 3].map((v) => `${FISH_TOKENS[v] + (p.seats > 4 ? MORE_TOKENS[v] : 0)} tokens of ${v}`).join(", ")} fish, and an old boot. Drawn, the boot is shown at once: its holder needs one point more to win, and after rolling may pass it to a player with as many points or more. You hold at most ${HOLD} tokens; spent tokens go back once the supply runs out, and when there are not enough for everyone, nobody draws. Fish are no goods: never taken by the bandit, lost on a 7 or traded.`,
       `Spend fish in your turn, with no change given: ${Object.entries(ACTS).map(([k, v]) => `${v} to ${FISH_ACTS[k]}`).join("; ")}.${p.duo ? " For two: fish replace the trade tokens; each player starts with two 1s, two 2s and a 3, and the player with fewer points pays one fish less." : ""}`,
       "Unsure rules, read the commonest way: a player at seven tokens keeps the better of a new token and their smallest; \"not enough tokens\" counts the spent ones too; the bandit on the lake stops its fish; fish are spent in the main part of a turn only; the 5-6 board's second lake yields on 4 and 10; with the friendly bandit and nowhere left, it goes to the lake.",
+    ] : []),
+    ...(p?.cv ? [
+      `The caravans (a traders scenario): ${p.cv.oases.length === 1 ? "an oasis stands" : "two oases stand"} in the middle of the island in place of the desert (where, is our choice), with no number; the bandit never goes there, and starts off the island until the first 7. Three caravans set out from each oasis, from every other corner (ours), along the edge leading away. ${p.cv.left + p.cv.camels.length} camels.`,
+      "After a turn in which its player built or raised a village, every player, from that one on, bids once in Wool and Grain from the hand, a vote a card; all bids go to the bank. The most votes place one camel; with no one alone at the top, the player whose turn it was. With five or six, a building phase with any building brings a second vote." + (p.duo ? " For two: each vote places 2 camels, on two different caravans; on a tie each places one, from the player whose turn it was." : ""),
+      "A camel goes on a free edge at the head of a caravan, or starts a new one; caravans never branch, end when their head is blocked, and two whose heads meet go on as one. A road may share an edge with a camel.",
+      `A village or town on a corner between two camels is worth 1 point more; a road on a camel's edge counts 2 for the Longest Road. The goal is ${GOAL_UP} higher. With no desert, a bandit sent to the desert leaves the island instead.`,
+      "Unsure rules, read the commonest way: players with a joint majority may not agree on the camel's place between them (there is no table talk here), so the most votes alone decide, else the player whose turn it was.",
     ] : []),
     ...(p?.rv ? [
       `The rivers (a traders scenario): ${p.rv.rivers.length} rivers cross the island to the sea, each drawn by us; ${p.rv.marsh.length} of them rise in a marsh, which yields nothing and is where the bandit starts. A crossing is an edge where a river passes from hex to hex or out to sea: no road may stand there, only a bridge.`,

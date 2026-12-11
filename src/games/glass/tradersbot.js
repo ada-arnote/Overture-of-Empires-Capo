@@ -6,6 +6,7 @@
 // rival who holds many goods. With the fishermen it passes the old boot to the leader and spends fish on a Progress card,
 // on sending the bandit away from its own hexes, and on a road or a good when it holds plenty.
 // With the rivers it builds a bridge when it can, and buys the good it has least of while it keeps 4 coins or more.
+// With the caravans it bids 1 Wool when it holds 3 or more, and puts a camel where it brings its own buildings a point.
 import { citiesThinking } from "./citiesbot.js";
 import { WAYS, settleSpots, shapeFor, shownPoints } from "./corner.js";
 import { fishTotal } from "./fish.js";
@@ -28,6 +29,11 @@ export function* tradersThinking(p, dice, tier = "normal") {
       case "nbuild": { // a neutral piece: where it takes a spot the rival could settle, else on rich land
         const sh = shapeFor(p), theirs = new Set(settleSpots(p, 1 - s)), pips = (c) => sh.corners[c].hexes.reduce((n, i) => n + (p.land[i] ? WAYS[p.num[i]] ?? 0 : 0), 0);
         return best(all, (m) => (m.what === "settlement" ? (theirs.has(m.at) ? 100 : 0) + pips(m.at) : sh.edges[m.at].ends.reduce((n, c) => n + (theirs.has(c) ? 10 : 0) + sh.corners[c].near.filter((x) => theirs.has(x)).length, 0)));
+      }
+      case "bid": { const w = h[4] >= 3 ? 1 : 0; return all.find((m) => m.wool === w && m.grain === 0); }
+      case "camel": { // a camel that puts a second camel beside its own building, not a rival's; a road of its own on it next
+        const sh = shapeFor(p), at = (c) => sh.corners[c].edges.filter((e) => p.cv.camels.includes(e)).length;
+        return best(all, (m) => sh.edges[m.at].ends.reduce((n, c) => n + (at(c) === 1 && p.built[c] !== -1 ? (p.built[c] === s ? 10 : -10) : 0), 0) + (p.road[m.at] === s ? 2 : 0) - m.at / 1000);
       }
       default: return all[0];
     }
