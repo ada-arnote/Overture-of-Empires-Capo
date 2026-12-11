@@ -200,7 +200,7 @@ function seaOrdersAt(p, at) {
   return out;
 }
 /** The builds open in a free home city: an army; in a port, a fleet too, on either coast of a headland. */
-const buildsAt = (p, at) => {
+export const buildsAt = (p, at) => {
   const b = boardOf(p), coasts = b.coasts[at];
   return [{ at, kind: "build" }, ...coasts.map((c) => (coasts.length > 1 ? { at, kind: "build", fleet: true, coast: c } : { at, kind: "build", fleet: true }))];
 };

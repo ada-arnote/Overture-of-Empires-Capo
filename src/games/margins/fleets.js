@@ -157,7 +157,7 @@ export function adjudicate(b, unit, fleet, coast, sheets) {
       if (foes.length) { o.power = Math.max(...foes.map(attackStrength)); o.against = holdStrength(o.at); }
     }
   }
-  for (const o of orders) { delete o.valid; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; }
+  for (const o of orders) { delete o.valid; if (fleet[o.at]) o.fleet = true; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; } // fleet: the order was a fleet's, for the page's notation
   return { unit: next, fleet: nextFleet, coast: nextCoast, results: orders, dislodged, standoff, moved };
 }
 

@@ -9,9 +9,8 @@
 // every bay and no shore.
 // Seven seats: the ring of seven marches (the owner's choice, ruling 194), with land and place names of our own for
 // the two marches that map.js has no names for.
-import { RINGS, SEA, mapOf } from "./map.js";
+import { RINGS, mapOf } from "./map.js";
 
-export { SEA };
 export const DEEP = "the Deep Water";
 // names for the places map.js runs out of past forty (six and seven seats); three letters each, none like another
 export const MORE_NAMES = ["Barrowdene", "Candlewick", "Dovecote Hill", "Emberfield", "Foxhollow", "Gorsebeck", "Hazelmere", "Ivoryhythe", "Kestrelby", "Larkspur Down", "Mossgate", "Nightjar Fen", "Orchardine", "Plumtree Hollow", "Ravensgill", "Slatebrook"];
