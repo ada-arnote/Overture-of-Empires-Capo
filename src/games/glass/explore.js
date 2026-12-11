@@ -154,6 +154,7 @@ export function setupExplore(o, dice) {
   if (spots.length < made) throw new Error(`${layout}: ${spots.length} places for harbour villages`);
   const placed = Array.from({ length: made }, (_, s) => spots[duo ? [0, 2, 1, 3][s] : s]), dealt = dice.shuffle([...placed.slice(0, seats)]);
   const home = [...dealt, ...placed.slice(seats)]; // the seats' (and neutrals') harbour villages; the seats' places are dealt at random, as colours are chosen in the original
+  // (its first scenario fixes the places, with no setup round, so the turn-order spread at three seats, about 44/32/23, is its own: ruling 199)
   home.forEach((c, s) => { p.built[c] = s; p.city[c] = 1; });
   const dist2 = (a, b) => (at(a)[0] - at(b)[0]) ** 2 + (at(a)[1] - at(b)[1]) ** 2;
   home.forEach((hc, s) => {
