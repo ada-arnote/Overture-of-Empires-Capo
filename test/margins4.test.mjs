@@ -9,7 +9,7 @@ import { canon, chance, createMatch, seedState } from "../src/core/index.js";
 import { mapOf } from "../src/games/margins/map.js";
 import { adjudicate, retreatsOf } from "../src/games/margins/units.js";
 import { CENTRES, NONE, VERSION, YEARS, alive, centresIn, farthest, freeHomes, homeOf, isCentre, margins, mineOf, ordersAt, portsOf, retreatsFor, toWin, unitReason } from "../src/games/margins/rules.js";
-import { TIRED, choose, planUnits, wantsDraw } from "../src/games/margins/bot.js";
+import { TIRED, choose, planUnits, stillFor, tiredFor, wantsDraw } from "../src/games/margins/bot.js";
 import { judge } from "../src/games/margins/forms.js";
 import { ABBR, notation } from "../src/games/margins/notation.js";
 import { gameAt } from "../src/shelf/index.js";
@@ -288,7 +288,9 @@ test("a draw: written in secret; when every nation still in asks in one season t
   assert.equal(wantsDraw(x, 0), false);
   x.still = 2; assert.equal(wantsDraw(x, 0), true, "two winters with no city changing hands");
   x.centre = x.centre.map((o, i) => (isCentre(B, i) || o >= 0 ? 0 : o)); assert.equal(wantsDraw(x, 0), false, "not when it is a city from winning");
+  assert.equal(wantsDraw(x, 1), false, "nor when a rival is");
   x.year = TIRED; assert.equal(wantsDraw(x, 0), true);
+  assert.deepEqual([stillFor(3), tiredFor(3), stillFor(7), tiredFor(7)], [2, TIRED, 10, TIRED + 30], "bigger tables wait longer before a draw");
 });
 
 test("press: No talk skips straight to the orders; Public only allows pledges to everyone and nothing else", () => {
