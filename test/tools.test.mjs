@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import vm from "node:vm";
@@ -21,6 +21,9 @@ function withFiles(files, opts) {
   try {
     for (const d of ["src", "site", "maps", "packs"]) cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
     for (const f of ["CREDITS.csv", "ADAPTED.csv", "NOTICES.md"]) cpSync(path.join(root, f), path.join(dir, f));
+    // a credited file kept outside those folders (tools/fanworld-names/) comes too, or its row would name a file the copy lacks
+    for (const f of ["CREDITS.csv", "ADAPTED.csv"].flatMap((c) => readFileSync(path.join(root, c), "utf8").split("\n").slice(1).map((l) => l.split(",")[0].trim())))
+      if (f && !/^(src|site|maps|packs)\//.test(f) && existsSync(path.join(root, f))) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); cpSync(path.join(root, f), path.join(dir, f)); }
     for (const [f, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       if (text === null) rmSync(path.join(dir, f)); else writeFileSync(path.join(dir, f), text);
