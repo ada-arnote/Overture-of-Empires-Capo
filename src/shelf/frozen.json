@@ -115,6 +115,22 @@
   "from": "119380d:src/games/garden/rules.js",
   "sha256": "232eb24e47b9e1f50f3e475e63ce015def74ef2e80ca0b4e4678a69dad6f3421"
  },
+ "glass/v10/bot.js": {
+  "from": "262ca81:src/games/glass/bot.js",
+  "sha256": "9b052489df06961b3f61ca350036bf15e11e9f7a8ae27f70353a5b2d2dd600e7"
+ },
+ "glass/v10/corner.js": {
+  "from": "262ca81:src/games/glass/corner.js",
+  "sha256": "b85aea7dc5eb7974c0a35767f584e7b59bebfd8bd009b08923786dcf1ea54706"
+ },
+ "glass/v10/cornerbot.js": {
+  "from": "262ca81:src/games/glass/cornerbot.js",
+  "sha256": "543a93789297f1964da0ffa39545703a43015c6526589a00de2e839596bc493e"
+ },
+ "glass/v10/rules.js": {
+  "from": "262ca81:src/games/glass/rules.js",
+  "sha256": "4dd70e9973653881be84a0e980b62e1d6660e43ab10d8f8c2cbe34f84a6a91e0"
+ },
  "glass/v6/bot.js": {
   "from": "d5d1b62:src/games/glass/bot.js",
   "sha256": "628246ad0ca73adac37a49f2511c111734e3e750fb01623cdfe7639ab159281a"

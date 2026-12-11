@@ -5,8 +5,9 @@
 // and towns; the bandit, Progress cards, Knights, Longest Road and Largest Army. An offer or a counter is made here whole, then
 // played as the rules record it (a good more or less a step, then the offer). Games kept from version 8 still show here: their
 // offers name one good each way, and this file reads both kinds; version 9's limits (10 offers, 9 of a good, one counter) show too.
-import { ANY, DESERT, HOT, LAYOUTS, LIMITS, NONE, PIECES, PRICE, WARES, WAYS, cornerRate, longestOf, piecesLeft, shapeFor, shownPoints, sideOf } from "../src/games/glass/corner.js";
+import { ANY, DESERT, GOLD, HOT, LAYOUTS, LIMITS, NONE, PIECES, PRICE, WARES, WAYS, cornerRate, longestOf, piecesLeft, shapeFor, shownPoints, sideOf } from "../src/games/glass/corner.js";
 import { boardOf } from "../src/games/glass/rules.js";
+import { SEA_MAPS } from "../src/games/glass/sea.js";
 import { $, NAMES, RGB, el, radio, toast } from "./table.js";
 import { skinned } from "./words.js";
 import { hexBoard } from "./hexboard.js";
@@ -17,10 +18,12 @@ import { diceShore, rollDice } from "./glassview.js";
 /** Our names for the Progress cards. */
 export const CARD = { knight: "Knight", roads: "Free roads", plenty: "Harvest", monopoly: "Market", point: "Point card" };
 const CARD_SAYS = { knight: "move the bandit and take a good; counts toward Largest Army", roads: "two free roads", plenty: "any two goods from the bank", monopoly: "name a good: every other player gives you all of theirs", point: "1 point, kept hidden until it wins" };
-const KINDS = { roll: "Roll", road: "Road", settlement: "Village", city: "Town", card: "Progress card", use: "Play a card", trade: "Trade", answer: "Answer the offer", discard: "Lose half", robber: "Bandit" };
-const BUILDS = { road: ["Road", "on an edge"], settlement: ["Village", "1 point, on a corner"], city: ["Town", "2 points, on a village"], card: ["Progress card", "drawn from the deck"] };
+const KINDS = { roll: "Roll", road: "Road", settlement: "Village", city: "Town", card: "Progress card", use: "Play a card", trade: "Trade", answer: "Answer the offer", discard: "Lose half", ship: "Ship", sail: "Move a ship", gold: "Gold field", pirate: "Pirate", robber: "Bandit" };
+const BUILDS = { road: ["Road", "on an edge"], settlement: ["Village", "1 point, on a corner"], city: ["Town", "2 points, on a village"], card: ["Progress card", "drawn from the deck"], ship: ["Ship", "on an edge by the sea (seafaring)"] };
+const SEA_WORDS = { outer: "the outer isles", four: "four islands", mist: "into the mist" };
+const builds = (p) => Object.keys(BUILDS).filter((k) => k !== "ship" || p.sea);
 const AWARDS = { road: "Longest Road", army: "Largest Army" };
-const SEA = [70, 116, 140], WASTEG = [150, 140, 120];
+const SEA = [70, 116, 140], WASTEG = [150, 140, 120], GOLDG = [214, 178, 64], MIST = [176, 180, 186];
 
 const costText = (c) => c.flatMap((n, k) => (n ? [`${n} ${WARES[k]}`] : [])).join(", ");
 const missing = (h, k) => costText(PRICE[k].map((n, g) => Math.max(0, n - h[g])));
@@ -35,23 +38,23 @@ const legal = (T) => (T.ready() ? T.match.legal() : []);
 /** A hex's grid code, as glass.js names hexes. */
 const hexName = (p, i) => { const [q, r] = boardOf(p).cells[i], R = boardOf(p).radius; return String.fromCharCode(65 + r + R) + (q + R + 1 + Math.min(0, r)); };
 /** A corner by the land hexes it touches, an edge by the hexes beside it. */
-const cornerName = (p, c) => shapeFor(p).corners[c].hexes.map((i) => hexName(p, i)).join("/");
+const cornerName = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => !p.sea || p.land[i]).map((i) => hexName(p, i)).join("/");
 const edgeName = (p, e) => { const hx = shapeFor(p).edges[e].hexes; return hx.length > 1 ? hx.map((i) => hexName(p, i)).join("–") : `${hexName(p, hx[0])} shore`; };
 const pips = (p, i) => (p.land[i] && p.good[i] !== DESERT ? WAYS[p.num[i]] : 0);
 /** What a corner yields in 36 rolls, and its goods in words. */
 const cornerWorth = (p, c) => shapeFor(p).corners[c].hexes.reduce((n, i) => n + (i === p.robber ? 0 : pips(p, i)), 0);
-const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.map((i) => (p.good[i] === DESERT ? "desert" : `${WARES[p.good[i]]} ${p.num[i]}`)).join(", ");
+const cornerGoods = (p, c) => shapeFor(p).corners[c].hexes.filter((i) => p.land[i]).map((i) => (p.good[i] === DESERT ? "desert" : p.good[i] === GOLD ? `gold ${p.num[i]}` : `${WARES[p.good[i]]} ${p.num[i]}`)).join(", ");
 const portWords = (k) => (k === ANY ? "port 3:1" : `port 2:1 ${WARES[k]}`);
 /** Where a place sits in hex i, in hex radii from its middle: a corner, or an edge's two ends and its middle. */
 const angle = (k) => (Math.PI / 3) * k - Math.PI / 2, at = (k) => [Math.cos(angle(k)), Math.sin(angle(k))];
 function placeIn(p, i, m) {
   const sh = shapeFor(p);
   if (m.do === "settlement" || m.do === "city") { const k = sh.hexCorners[i]?.indexOf(m.at); return k >= 0 ? { mid: at(k) } : null; }
-  if (m.do === "road") { const j = sh.hexEdges[i]?.indexOf(m.at); if (!(j >= 0)) return null; const a = at(j), b = at(j + 1); return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a, b }; }
+  if (["road", "ship", "sail"].includes(m.do)) { const j = sh.hexEdges[i]?.indexOf(m.do === "sail" ? m.to : m.at); if (!(j >= 0)) return null; const a = at(j), b = at(j + 1); return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a, b }; }
   return null;
 }
 /** The hex a corner or edge is drawn by, and its place there. */
-const refOf = (p, m) => { const sh = shapeFor(p), i = (m.do === "road" ? sh.edges[m.at] : sh.corners[m.at]).at[0]; return [i, placeIn(p, i, m)]; };
+const refOf = (p, m) => { const sh = shapeFor(p), i = (m.do === "sail" ? sh.edges[m.to] : ["road", "ship"].includes(m.do) ? sh.edges[m.at] : sh.corners[m.at]).at[0]; return [i, placeIn(p, i, m)]; };
 /** Seen points: villages, towns and awards; a seat's hidden point cards only to itself, and to everyone once the game is over. */
 export const seenPoints = (p, s, viewer = -1) => shownPoints(p, s) + (p.over || s === viewer ? p.vp[s] : 0);
 
@@ -90,7 +93,10 @@ export function cornerTable(ctx) {
     if (m.do === "card") return `Draw a Progress card for ${costText(PRICE.card)}`;
     if (m.do === "use") return m.card === "plenty" ? `${CARD.plenty}: take ${m.a === m.b ? `2 ${WARES[m.a]}` : `1 ${WARES[m.a]} and 1 ${WARES[m.b]}`}` : m.card === "monopoly" ? `${CARD.monopoly}: every ${WARES[m.good]} the others hold` : `${CARD[m.card]}: ${CARD_SAYS[m.card]}`;
     if (m.do === "robber") return `Bandit to ${hexName(p, m.at)}${m.from === undefined ? "" : `, take a good from ${NAMES[m.from]}`}`;
-    if (m.do === "road") return `${KINDS.road} at ${edgeName(p, m.at)}${m.free ? ", free" : ""}`;
+    if (m.do === "road" || m.do === "ship") return `${KINDS[m.do]} at ${edgeName(p, m.at)}${m.free ? ", free" : ""}`;
+    if (m.do === "sail") return `Move the ship at ${edgeName(p, m.from)} to ${edgeName(p, m.to)}`;
+    if (m.do === "gold") return `Take 1 ${WARES[m.good]} from the gold field`;
+    if (m.do === "pirate") return `Pirate to ${hexName(p, m.at)}${m.from === undefined ? "" : `, take a good from ${NAMES[m.from]}`}`;
     if (m.do === "settlement" || m.do === "city") return `${KINDS[m.do]} at ${cornerName(p, m.at)}`;
     return m.do;
   }
@@ -101,7 +107,7 @@ export function cornerTable(ctx) {
   function pickAt(T, i, off) {
     const p = T.match.position, all = legal(T);
     if (p.phase === "robber") { const here = all.filter((m) => m.at === i); return here.length === 1 ? here[0] : here.length ? { several: here } : null; }
-    const list = all.filter((m) => ["road", "settlement", "city"].includes(m.do)).map((m) => [m, placeIn(p, i, m)]).filter(([, w]) => w);
+    const list = all.filter((m) => ["road", "ship", "sail", "settlement", "city"].includes(m.do)).map((m) => [m, placeIn(p, i, m)]).filter(([, w]) => w);
     if (!list.length) return null;
     const mine = list.filter(([m]) => kindOf(m) === kind), from = mine.length ? mine : list;
     if (!off) return from.length === 1 ? from[0][0] : { several: from.map(([m]) => m) };
@@ -120,8 +126,9 @@ export function cornerTable(ctx) {
     const p = T.match.position, m = pickAt(T, i, off);
     if (!m || m.several) return null;
     if (m.do === "robber") return { kind: "gate" };
+    if (m.do === "pirate") return { kind: "pirate" };
     const w = placeIn(p, i, m), rgb = RGB[p.seat];
-    return m.do === "road" ? { kind: "edge", a: w.a, b: w.b, dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat } : { kind: m.do === "city" ? "town" : "depot", dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat };
+    return ["road", "ship", "sail"].includes(m.do) ? { kind: "edge", ship: m.do !== "road", a: w.a, b: w.b, dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat } : { kind: m.do === "city" ? "town" : "depot", dx: w.mid[0], dy: w.mid[1], rgb, seat: p.seat };
   }
 
   let shore = -1; // p122: where the roll's dice lie, by the near shore
@@ -133,6 +140,8 @@ export function cornerTable(ctx) {
       out.push({ kind: "port", at: i, toward: [mx / l, my / l], good: k === ANY ? -1 : k, own: k !== ANY, rate: k === ANY ? "3:1" : `2:1 ${WARES[k].slice(0, 2)}` });
     }
     q.road.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); });
+    if (q.sea) q.ship.forEach((s, e) => { if (s === NONE) return; const [i, j] = sh.edges[e].at; out.push({ kind: "edge", ship: true, at: i, a: at(j), b: at(j + 1), rgb: RGB[s], seat: s }); }); // seafaring
+    if (q.sea && q.pirate !== NONE) out.push({ kind: "pirate", at: q.pirate });
     q.built.forEach((s, c) => { if (s === NONE) return; const [i, k] = sh.corners[c].at, [dx, dy] = at(k); out.push({ kind: q.city[c] ? "town" : "depot", at: i, dx, dy, seat: s, rgb: RGB[s] }); });
     out.push({ kind: "gate", at: q.robber });
     out.push(...rollDice(q.roll, shore, RGB[q.seat])); // p122: the roll as 3D dice on its own faces (the tilted looks; Flat and the still picture keep the 2D roll)
@@ -140,25 +149,25 @@ export function cornerTable(ctx) {
   }
 
   function board(T, stage) {
-    const p = T.match.position, b = boardOf(p), sea = b.cells.map((_, i) => !p.land[i]), none = b.cells.map(() => false), picture = hexPicture(b.cells, none, sea), tiles = ctx.tiles;
+    const p = T.match.position, b = boardOf(p), sea = b.cells.map((_, i) => !p.land[i] && !p.fog?.[i]), none = b.cells.map(() => false), picture = hexPicture(b.cells, none, sea), tiles = ctx.tiles;
     shore = diceShore(b.cells, sea, b.near);
     return hexBoard(T, stage, {
       era: "medieval",
-      cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === DESERT ? 6 : [2, 4, 3, 5, 9][p.good[i]]),
-      ground: (i, st) => (sea[i] ? ctx.groundOf(st, "glass", "sea", SEA) : p.good[i] === DESERT ? ctx.groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
+      cells: b.cells, rough: none, sea, picture, terrain: (i) => (sea[i] ? 1 : p.good[i] === DESERT || !p.land[i] || p.good[i] === GOLD ? 6 : [2, 4, 3, 5, 9][p.good[i]]),
+      ground: (i, st) => (sea[i] ? ctx.groundOf(st, "glass", "sea", SEA) : !p.land[i] ? MIST : p.good[i] === GOLD ? GOLDG : p.good[i] === DESERT ? ctx.groundOf(st, "glass", "waste", WASTEG) : tiles(st)[p.good[i]]),
       owner: () => b.cells.map(() => NONE),
-      reading: { goods: (i) => (p.land[i] && p.good[i] !== DESERT ? p.good[i] : -1), glyphs: (st) => ctx.marks(st) || [0, 1, 2, 3, 6], get colours() { return tiles(); }, get key() { return WARES.map((name, k) => ({ name: skinned(name), rgb: tiles()[k], glyph: (ctx.marks(ctx.worn()) || [0, 1, 2, 3, 6])[k] })); }, bold: true, spots: true },
+      reading: { goods: (i) => (p.land[i] && p.good[i] !== DESERT && p.good[i] !== GOLD ? p.good[i] : -1), glyphs: (st) => ctx.marks(st) || [0, 1, 2, 3, 6], get colours() { return tiles(); }, get key() { return WARES.map((name, k) => ({ name: skinned(name), rgb: tiles()[k], glyph: (ctx.marks(ctx.worn()) || [0, 1, 2, 3, 6])[k] })); }, bold: true, spots: true },
       pieces: () => pieces(T.match.position),
       tap: (i, off) => tap(T, i, off),
       can: (i, off) => { const m = T.ready() ? pickAt(T, i, off) : null; return !!m; },
       ghost: (i, off) => ghost(T, i, off),
-      fit: b.cells.flatMap((_, i) => (p.land[i] || b.near[i].some((m) => p.land[m]) ? [i] : [])),
+      fit: b.cells.flatMap((_, i) => (p.land[i] || p.fog?.[i] || b.near[i].some((m) => p.land[m] || p.fog?.[m]) ? [i] : [])),
     });
   }
 
   /** The cost card's rows for Traditional: each build, what it is worth, what is missing, and pieces left. */
   function costRows(p, me) {
-    const left = piecesLeft(p, me), rows = Object.keys(BUILDS).map((k) => {
+    const left = piecesLeft(p, me), rows = builds(p).map((k) => {
       const short = p.phase === "open" ? "" : missing(p.hands[me], k), row = el("p", undefined, short ? "short" : ""), n = k === "card" ? p.deck.length : left[k];
       row.append(el("b", BUILDS[k][0]), `, ${BUILDS[k][1]}: ${costText(PRICE[k])} (${n} left)`, ...(short ? [el("small", `Missing ${short}`)] : []));
       return row;
@@ -211,7 +220,7 @@ export function cornerTable(ctx) {
     $("info").replaceChildren(...WARES.map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${tiles()[k]})`; return b; }), el("span", `${mine ? seenPoints(p, s, s) : shownPoints(p, s)} of ${p.rule.goal} points`),
       el("span", `${cards} Progress ${cards === 1 ? "card" : "cards"}${mine && p.fresh[s].length ? ` (${p.fresh[s].length} new, for next turn)` : ""}`), ...aw.map((t) => el("span", t)), ...(p.rolls.some(Boolean) ? [ctx.tally(T)] : []));
     // the build row: every build stays, greyed with what is missing or why; Roll first while the dice wait
-    const shown = ["main", "build"].includes(p.phase) ? ["road", "settlement", "city", "card", ...kinds.filter((k) => !BUILDS[k])] : kinds;
+    const shown = ["main", "build"].includes(p.phase) ? [...builds(p), ...kinds.filter((k) => !BUILDS[k])] : kinds;
     const left = piecesLeft(p, s), why = (k) => (k === "card" && !p.deck.length ? "none left" : BUILDS[k] && left[k] === 0 ? "no pieces left" : BUILDS[k] && missing(h, k) ? `missing ${missing(h, k)}` : { road: "nowhere to lay one", settlement: "no free corner your roads reach", city: "no village to raise" }[k]);
     $("sources").hidden = !["main", "roll", "build"].includes(p.phase) || kinds.length < (p.phase === "roll" ? 2 : 1); // the dice alone need no row
     radio($("sources"), [...new Set(shown)].map((k) => ({ value: k, label: KINDS[k], off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : BUILDS[k] ? costText(PRICE[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
@@ -319,7 +328,13 @@ export function cornerTable(ctx) {
     if (e.kind === "award") return e.seat === NONE ? `${AWARDS[e.what]} is set aside: ${NAMES[e.from]}'s road is broken and nobody leads.` : `${who} takes ${AWARDS[e.what]} (${e.n} ${e.what === "road" ? "roads in a row" : "Knights played"})${e.from === NONE ? "" : ` from ${NAMES[e.from]}`}.`;
     if (e.kind === "settlement") return `${who} builds a village at ${cornerName(p, e.at)}.`;
     if (e.kind === "city") return `${who} makes ${cornerName(p, e.at)} a town.`;
-    if (e.kind === "road") return `${who} builds a road at ${edgeName(p, e.at)}${e.free ? ", free" : ""}.`;
+    if (e.kind === "road" || e.kind === "ship") return `${who} builds a ${e.kind} at ${edgeName(p, e.at)}${e.free ? ", free" : ""}.`;
+    if (e.kind === "sail") return `${who} moves a ship from ${edgeName(p, e.from)} to ${edgeName(p, e.at)}.`;
+    if (e.kind === "pirate") return `${who} moves the pirate to ${hexName(p, e.at)}${e.from === NONE ? "" : ` and takes ${viewer === e.seat || viewer === e.from ? `1 ${WARES[e.good]}` : "a good"} from ${NAMES[e.from]}`}.`;
+    if (e.kind === "gold") return `The gold field pays: ${e.owed.flatMap((n, s) => (n ? [`${NAMES[s]} chooses ${n}`] : [])).join(", ")}.`;
+    if (e.kind === "chose") return `${who} takes 1 ${WARES[e.good]} from the gold field.`;
+    if (e.kind === "mist") return `${who} uncovers ${hexName(p, e.at)}: ${e.good === NONE ? "sea" : e.good === GOLD ? `a gold field, ${e.num}` : e.good === DESERT ? "desert" : `${WARES[e.good]} ${e.num}`}.`;
+    if (e.kind === "isle") return `${who} settles a new island: ${e.n} ${e.n === 1 ? "point" : "points"}.`;
     if (e.kind === "toll") return `${who} moves the bandit to ${hexName(p, e.at)}${e.from === NONE ? "" : ` and takes ${viewer === e.seat || viewer === e.from ? `1 ${WARES[e.good]}` : "a good"} from ${NAMES[e.from]}`}.`;
     if (e.kind === "card") return viewer === e.seat ? `${who} draws a Progress card: ${CARD[e.what]}.` : `${who} draws a Progress card.`;
     if (e.kind === "use") return `${who} plays a ${CARD[e.card]}${e.card === "plenty" ? `: ${e.a === e.b ? `2 ${WARES[e.a]}` : `1 ${WARES[e.a]} and 1 ${WARES[e.b]}`}` : e.card === "monopoly" ? `: ${e.n} ${WARES[e.good]} from the others` : ""}.`;
@@ -363,6 +378,13 @@ export function cornerTable(ctx) {
     `Awards, 2 points each: Longest Road, for the longest unbroken line of roads, at least ${LIMITS.road}, which a rival's village on it cuts; Largest Army, for the most Knights played, at least ${LIMITS.army}. Each passes on only when beaten; a Longest Road cut into a tie is set aside.`,
     "Openings: each player places a village and a road beside it, in order and then back again. The second village starts you with one good for each hex it touches.",
     "Ours: our own islands, names and art. Only the player whose turn it is starts an offer; the others answer it with terms of their own. The beginner island fixes the board only, not where you start. The game stops after 40 rounds, which it never needs. Bots make at most 10 offers a turn and counter once.",
+    ...(p?.sea ? [
+      `Seafaring (${SEA_WORDS[p.sea]}): ships (${costText(PRICE.ship)}) lie on edges by the sea, joined to your village or town or to your other ships; a line of ships may meet roads only at your own building, and together they count toward Longest Road. Once a turn you may move one ship from the open end of its line, if it was not built this turn and the pirate is not beside it.`,
+      "The pirate: on a 7 or a Knight you move either the bandit on land or the pirate on the sea; the pirate takes one good, drawn blind, from a rival with a ship beside it, and no ship may be built or moved beside it.",
+      "A gold field gives each building beside it the goods of your choice, one for a village and two for a town.",
+      ...(SEA_MAPS[p.sea].bonus ? [`Settling a new island, away from where you started, gives ${SEA_MAPS[p.sea].bonus} points once for each island.`] : []),
+      ...(p.fog?.some(Boolean) || p.sea === "mist" ? ["The mist: a road or ship that reaches a hidden hex turns it over. Land with a number gives you one of its goods; it may be sea."] : []),
+    ] : []),
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 

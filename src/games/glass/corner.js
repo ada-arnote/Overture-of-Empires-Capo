@@ -8,19 +8,28 @@
 // numbers laid in a spiral. Version 10 drops the trade limits the original has not: offers are as many as wanted, of any size,
 // and the two sides may counter back and forth. A link keeps each move as its place in the list of legal moves, so an offer is
 // still recorded as steps (one good more or less on a side, then the offer); the table makes it as one offer and plays the steps.
+// Version 11 adds the seafaring add-on (ruling 200), off unless chosen: ships on the sea as roads are on land, moved one a turn
+// from the open end of a line of them, a pirate on the sea beside the robber, gold fields that pay the good of your choice, a
+// bonus for the first village on each new island, and mist that hides land and sea until a road or ship comes beside it. Every
+// rule of it is gated on p.sea, so a game without it plays exactly as version 10 did. Its boards and tiles are in sea.js.
 // Capo and Custom keep the hex-centre game in rules.js; this file holds only Traditional, and rules.js hands it the work.
 import { chance, seedState } from "../../core/random.js";
 import { hexBoard } from "../hex.js";
+import { SEAWAYS, SEA_MAPS, numbersOf, seaBoard, seaName } from "./sea.js";
 
 export const NONE = -1, DESERT = -1;
 /** Port kinds: a good's own 2:1 harbour (0 to 4), or ANY, the 3:1 harbour. */
 export const ANY = 5;
+/** A gold field's good: it pays any good the owner chooses (the seafaring add-on). */
+export const GOLD = 5;
 /** Our five goods, as the table names them (the test skin's words: grain, ore, brick, lumber, wool). */
 export const WARES = ["Grain", "Stone", "Clay", "Timber", "Wool"];
 /** What each build costs, good by good: grain, ore, brick, lumber, wool. */
-export const PRICE = { road: [0, 0, 1, 1, 0], settlement: [1, 0, 1, 1, 1], city: [2, 3, 0, 0, 0], card: [1, 1, 0, 0, 1] };
-/** Each player's pieces. */
+export const PRICE = { road: [0, 0, 1, 1, 0], settlement: [1, 0, 1, 1, 1], city: [2, 3, 0, 0, 0], card: [1, 1, 0, 0, 1], ship: [0, 0, 0, 1, 1] };
+/** Each player's pieces (ships only with the seafaring add-on). */
 export const PIECES = { road: 15, settlement: 5, city: 4 };
+/** Seafaring (ruling 200): ships each seat has. */
+export const SHIPS = 15;
 /** The development cards: a knight moves the robber, two free roads, two goods from the bank, every card of one good, a point. */
 export const CARDS = ["knight", "roads", "plenty", "monopoly", "point"];
 /** Thresholds: largest army at 3 knights, longest road at 5 roads, a hand of more than 7 halves on a 7, 10 points to win. */
@@ -46,6 +55,11 @@ export const HOT = [6, 8];
  *  (its width is 2 of them); down, a quarter of its height (its height is 4). Whole numbers keep the rules the same on every machine. */
 const CORNER = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]];
 const keyOf = (x, y) => `${x},${y}`;
+// the seafaring boards: each scenario's two sizes, with the base game's deck, bank and harbours for its size
+for (const way of SEAWAYS) for (const size of ["small", "large"]) {
+  const L = size === "small" ? LAYOUTS.base : LAYOUTS.big;
+  LAYOUTS[`sea-${way}-${size}`] = { radius: SEA_MAPS[way][size].radius, deck: L.deck, bank: L.bank, ports: L.ports, sea: true };
+}
 const shapes = new Map();
 /** Is a cell land on this board? The base island is the hexagon of 19; the larger one has rows of 3, 4, 5, 6, 5, 4 and 3. */
 function dryOf(name, [q, r]) {
@@ -61,11 +75,12 @@ function dryOf(name, [q, r]) {
  */
 export function shapeOf(name) {
   if (shapes.has(name)) return shapes.get(name);
-  const b = hexBoard(LAYOUTS[name].radius), land = b.cells.map((c) => dryOf(name, c)), centre = b.cells.map(([q, r]) => [2 * q + r, 3 * r]);
+  const sea = Boolean(LAYOUTS[name].sea), letter = sea ? seaBoard(name).letter : null;
+  const b = hexBoard(LAYOUTS[name].radius), land = b.cells.map((c, i) => (sea ? "hdig".includes(letter[i]) : dryOf(name, c))), centre = b.cells.map(([q, r]) => [2 * q + r, 3 * r]);
   const cellAt = new Map(centre.map(([x, y], i) => [keyOf(x, y), i])), corners = [], edges = [], cornerAt = new Map(), edgeAt = new Map();
   const hexCorners = b.cells.map(() => []), hexEdges = b.cells.map(() => []);
   b.cells.forEach((_, i) => {
-    if (!land[i]) return;
+    if (!land[i] && !sea) return; // on a seafaring board every hex is in play, sea as well as land
     const ids = CORNER.map(([dx, dy], k) => {
       const id = keyOf(centre[i][0] + dx, centre[i][1] + dy);
       if (!cornerAt.has(id)) { cornerAt.set(id, corners.length); corners.push({ hexes: [], near: [], edges: [], at: [i, k] }); }
@@ -82,8 +97,8 @@ export function shapeOf(name) {
   });
   edges.forEach((e, n) => { const [a, c] = e.ends; corners[a].near.push(c); corners[c].near.push(a); corners[a].edges.push(n); corners[c].edges.push(n); });
   // the coast, walked round from its first edge: each coastal corner joins two coastal edges
-  const wet = (n) => edges[n].hexes.length === 1, coast = [], first = edges.findIndex((_, n) => wet(n));
-  for (let n = first, at = edges[first].ends[1]; n >= 0 && !coast.some((x) => x.edge === n); ) {
+  const wet = (n) => edges[n].hexes.length === 1, coast = [], first = sea ? -1 : edges.findIndex((_, n) => wet(n));
+  for (let n = first, at = first < 0 ? NONE : edges[first].ends[1]; n >= 0 && !coast.some((x) => x.edge === n); ) {
     const [i, j] = edges[n].at, [ax, ay] = CORNER[j], [bx, by] = CORNER[(j + 1) % 6];
     coast.push({ edge: n, sea: cellAt.get(keyOf(centre[i][0] + ax + bx, centre[i][1] + ay + by)) ?? NONE });
     const next = corners[at].edges.find((x) => x !== n && wet(x));
@@ -91,7 +106,7 @@ export function shapeOf(name) {
     at = edges[next].ends[0] === at ? edges[next].ends[1] : edges[next].ends[0];
     n = next;
   }
-  const shape = { name, radius: b.radius, cells: b.cells, near: b.near, land, corners, edges, hexCorners, hexEdges, coast };
+  const shape = { name, radius: b.radius, cells: b.cells, near: b.near, land, corners, edges, hexCorners, hexEdges, coast, ...(sea ? { sea, letter } : {}) };
   shapes.set(name, shape);
   return shape;
 }
@@ -158,13 +173,53 @@ function deal(name, dice, how = "random") {
   return { land: sh.land.map((v) => (v ? 1 : 0)), good, num, port, quays, robber: cells.find((c) => good[c] === DESERT) };
 }
 
+/** A seafaring board, dealt: each pool shuffled onto its own letters, the 6s and 8s on producing hexes none of which touch, the
+ *  rest of the numbers shuffled onto the others, the mist's tiles and numbers shuffled face down, the robber on a desert, the
+ *  pirate off the board, and the harbours on coasts facing open sea (the home island's, or every island's where openings may be
+ *  anywhere), no two at one corner or side by side. */
+function dealSea(name, dice) {
+  const sb = seaBoard(name), map = sb.map, sh = shapeOf(name), L = LAYOUTS[name], n = sh.cells.length;
+  const good = Array(n).fill(NONE), num = Array(n).fill(0), land = Array(n).fill(0), fog = Array(n).fill(0);
+  const pool = (counts) => dice.shuffle(counts.flatMap((k, g) => Array(k).fill(g)));
+  const home = pool(map.home), isle = map.isle ? pool(map.isle) : [];
+  sb.letter.forEach((l, i) => {
+    if (l === "h") good[i] = home.pop(); else if (l === "i") good[i] = isle.pop(); else if (l === "g") good[i] = GOLD; else if (l === "d") good[i] = DESERT;
+    if ("hdig".includes(l)) land[i] = 1; else if (l === "f") fog[i] = 1;
+  });
+  const work = sh.cells.flatMap((_, i) => (land[i] && good[i] !== DESERT ? [i] : [])), tokens = numbersOf(map.numbers);
+  const hot = tokens.filter((t) => HOT.includes(t)), cool = dice.shuffle(tokens.filter((t) => !HOT.includes(t)));
+  let apart = [];
+  for (let t = 0; t < 200 && apart.length < hot.length; t++) {
+    const got = [];
+    for (const c of dice.shuffle(work)) if (got.length < hot.length && !sh.near[c].some((m) => got.includes(m))) got.push(c);
+    if (got.length > apart.length) apart = got;
+  }
+  for (const c of work) if (apart.length < hot.length && !apart.includes(c)) apart.push(c);
+  apart.forEach((c, k) => { num[c] = hot[k]; });
+  work.filter((c) => !apart.includes(c)).forEach((c, k) => { num[c] = cool[k]; });
+  const mist = map.mist ? { fogTiles: dice.shuffle([...pool(map.mist.land), ...Array(map.mist.gold ?? 0).fill(GOLD), ...Array(map.mist.sea).fill(NONE - 1)]), fogNums: dice.shuffle(numbersOf(map.mist.numbers)) } : { fogTiles: [], fogNums: [] };
+  // harbours: a coast side with one land hex the openings may use and open sea (not mist) beyond it
+  const opens = (i) => (map.opening === "home" ? "hd".includes(sb.letter[i]) : land[i] === 1);
+  const coast = dice.shuffle(sh.edges.flatMap((e, k) => (e.hexes.length === 2 && e.hexes.some(opens) && e.hexes.some((i) => sb.letter[i] === "~") ? [k] : [])));
+  const port = sh.corners.map(() => NONE), quays = [], used = new Set();
+  for (const kind of dice.shuffle(L.ports)) {
+    const k = coast.find((x) => sh.edges[x].ends.every((c) => !used.has(c) && sh.corners[c].near.every((m) => !used.has(m))));
+    if (k === undefined) break;
+    const e = sh.edges[k];
+    quays.push([k, kind, e.hexes.find((i) => sb.letter[i] === "~")]);
+    for (const c of e.ends) { port[c] = kind; used.add(c); }
+  }
+  return { land, good, num, port, quays, robber: sh.cells.findIndex((_, i) => good[i] === DESERT && land[i]), fog, ...mist };
+}
+
 /** The first position of a Traditional game. */
 export function setupCorner(o, dice) {
-  const layout = layoutOf(o.seats), L = LAYOUTS[layout], sh = shapeOf(layout), how = DEALS.includes(o.deal) ? o.deal : "random", isle = deal(layout, dice, how), first = dice.below(o.seats), seats = o.seats;
+  const sea = SEAWAYS.includes(o.sea) ? o.sea : null;
+  const layout = sea ? seaName(sea, o.seats) : layoutOf(o.seats), L = LAYOUTS[layout], sh = shapeOf(layout), how = DEALS.includes(o.deal) ? o.deal : "random", isle = sea ? dealSea(layout, dice) : deal(layout, dice, how), first = dice.below(o.seats), seats = o.seats;
   const each = (f) => Array.from({ length: seats }, f);
   return {
     style: o.style, classic: true, corner: true, layout, seats,
-    rule: { goal: LIMITS.goal, hand: LIMITS.hand, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed", build: seats >= 5 },
+    rule: { goal: sea ? SEA_MAPS[sea].goal : LIMITS.goal, hand: LIMITS.hand, limit: 40, roll: "sum", awards: true, plans: true, market: "fixed", build: seats >= 5 },
     ...isle,
     hands: each(zero), bank: Array(5).fill(L.bank),
     built: sh.corners.map(() => NONE), city: sh.corners.map(() => 0), road: sh.edges.map(() => NONE),
@@ -172,6 +227,7 @@ export function setupCorner(o, dice) {
     army: NONE, longest: NONE, first, seat: first, active: first, step: 0, round: 1, rounds: 40,
     phase: "open", opened: 0, last: NONE, then: "main", played: 0, free: 0, offers: 0, tried: [], ask: null, draft: null, builder: NONE, deal: how, need: Array(seats).fill(0),
     roll: null, rolls: Array(13).fill(0), gained: each(zero), lit: [], over: null,
+    ...(sea ? { sea, rounds: 60, ship: sh.edges.map(() => NONE), pirate: NONE, isles: each(() => []), bonus: Array(seats).fill(0), owed: Array(seats).fill(0), goldBack: null, sailed: 0, newShips: [] } : {}),
   };
 }
 
@@ -180,11 +236,14 @@ export function piecesLeft(p, s) {
   let settlement = PIECES.settlement, city = PIECES.city, road = PIECES.road;
   p.built.forEach((o, c) => { if (o === s) { if (p.city[c]) city--; else settlement--; } });
   for (const o of p.road) if (o === s) road--;
-  return { settlement, city, road };
+  if (!p.sea) return { settlement, city, road };
+  let ship = SHIPS;
+  for (const o of p.ship) if (o === s) ship--;
+  return { settlement, city, road, ship };
 }
-/** Points anyone can see: settlements, cities and the two awards. */
+/** Points anyone can see: settlements, cities, the two awards, and island bonuses (seafaring). */
 export function shownPoints(p, s) {
-  let n = (p.army === s ? 2 : 0) + (p.longest === s ? 2 : 0);
+  let n = (p.army === s ? 2 : 0) + (p.longest === s ? 2 : 0) + (p.sea ? p.bonus[s] : 0);
   p.built.forEach((o, c) => { if (o === s) n += p.city[c] ? 2 : 1; });
   return n;
 }
@@ -196,34 +255,70 @@ export const roomAt = (p, c) => p.built[c] === NONE && shapeFor(p).corners[c].ne
 /** Does a seat's road reach this corner, and may it carry on from it (no rival's building stands there)? */
 const roadAt = (p, s, c) => shapeFor(p).corners[c].edges.some((e) => p.road[e] === s);
 const openAt = (p, s, c) => p.built[c] === NONE || p.built[c] === s;
-/** Where a seat may settle: free corners its roads reach (anywhere free in the opening). */
+/** Seafaring: does a seat's ship reach this corner (leaving one ship out, when it is the one being moved)? */
+const shipAt = (p, s, c, skip = NONE) => shapeFor(p).corners[c].edges.some((e) => e !== skip && p.ship[e] === s);
+/** Seafaring: an edge holds nothing; a road may go there (land, or mist, beside it); a ship may (sea or mist beside it, or the
+ *  board's rim, which is open sea); the pirate stands beside it. */
+const freeEdge = (p, n) => p.road[n] === NONE && (!p.sea || p.ship[n] === NONE);
+const roadWay = (p, n) => shapeFor(p).edges[n].hexes.some((i) => p.land[i] || p.fog[i]);
+const shipWay = (p, n) => { const h = shapeFor(p).edges[n].hexes; return h.length < 2 || h.some((i) => !p.land[i]); };
+const byPirate = (p, n) => p.pirate !== NONE && shapeFor(p).edges[n].hexes.includes(p.pirate);
+/** Seafaring: where the openings may go (the home island's corners, or any land's), and the island a corner is on (NONE off any). */
+const openingAt = (p, c) => shapeFor(p).corners[c].hexes.some((i) => (SEA_MAPS[p.sea].opening === "home" ? "hd".includes(shapeFor(p).letter[i]) : p.land[i]));
+export const islandAt = (p, c) => { const isl = seaBoard(p.layout).island; return shapeFor(p).corners[c].hexes.map((i) => isl[i]).find((x) => x >= 0) ?? NONE; };
+/** Where a seat may settle: free corners its roads reach (anywhere free in the opening). Seafaring: by road or ship, beside land. */
 export function settleSpots(p, s, opening = false) {
   const out = [];
+  if (p.sea) {
+    const sh = shapeFor(p);
+    for (let c = 0; c < p.built.length; c++) if (roomAt(p, c) && sh.corners[c].hexes.some((i) => p.land[i]) && (opening ? openingAt(p, c) : roadAt(p, s, c) || shipAt(p, s, c))) out.push(c);
+    return out;
+  }
   for (let c = 0; c < p.built.length; c++) if (roomAt(p, c) && (opening || roadAt(p, s, c))) out.push(c);
   return out;
 }
 /** Where a seat may lay a road: a free edge with one end at its own building, or at its own road where no rival has built. */
 export function roadSpots(p, s) {
   const sh = shapeFor(p), out = [];
-  sh.edges.forEach((e, n) => { if (p.road[n] === NONE && e.ends.some((c) => p.built[c] === s || (openAt(p, s, c) && roadAt(p, s, c)))) out.push(n); });
+  sh.edges.forEach((e, n) => { if (freeEdge(p, n) && (!p.sea || roadWay(p, n)) && e.ends.some((c) => p.built[c] === s || (openAt(p, s, c) && roadAt(p, s, c)))) out.push(n); });
   return out;
 }
-/** The longest unbroken path of a seat's roads, in roads; a rival's building on a corner breaks it there. */
+/** Seafaring: where a seat may put a ship: a free edge on the sea, not beside the pirate, with one end at its own building, or at
+ *  its own ship where no rival has built. Roads and ships join only at a building. skip: a ship being moved, counted as gone. */
+export function shipSpots(p, s, skip = NONE) {
+  const sh = shapeFor(p), out = [];
+  sh.edges.forEach((e, n) => { if (freeEdge(p, n) && shipWay(p, n) && !byPirate(p, n) && e.ends.some((c) => p.built[c] === s || (openAt(p, s, c) && shipAt(p, s, c, skip)))) out.push(n); });
+  return out;
+}
+/** Seafaring: the ships a seat may move: not built this turn, not beside the pirate, and at the open end of a line (one end has
+ *  neither its building nor another of its ships), each with the edges it may go to. */
+export function sailMoves(p, s) {
+  const sh = shapeFor(p), out = [];
+  p.ship.forEach((o, e) => {
+    if (o !== s || p.newShips.includes(e) || byPirate(p, e)) return;
+    if (!sh.edges[e].ends.some((c) => p.built[c] !== s && !shipAt(p, s, c, e))) return;
+    for (const to of shipSpots(p, s, e)) out.push({ do: "sail", from: e, to });
+  });
+  return out;
+}
+/** The longest unbroken path of a seat's roads, in roads; a rival's building on a corner breaks it there. Seafaring: roads and
+ *  ships count together, and the path turns from road to ship, or back, only at its own building. */
 export function longestOf(p, s) {
-  const sh = shapeFor(p), used = new Set();
+  const sh = shapeFor(p), used = new Set(), kind = (e) => (p.road[e] === s ? 1 : p.sea && p.ship[e] === s ? 2 : 0);
   let best = 0;
-  const walk = (c, len) => {
+  const walk = (c, len, k) => {
     if (len > best) best = len;
     if (len > 0 && p.built[c] !== NONE && p.built[c] !== s) return;
     for (const e of sh.corners[c].edges) {
-      if (p.road[e] !== s || used.has(e)) continue;
+      const kk = kind(e);
+      if (!kk || used.has(e) || (k && kk !== k && p.built[c] !== s)) continue;
       used.add(e);
       const [a, b] = sh.edges[e].ends;
-      walk(a === c ? b : a, len + 1);
+      walk(a === c ? b : a, len + 1, kk);
       used.delete(e);
     }
   };
-  p.road.forEach((o, e) => { if (o === s) for (const c of sh.edges[e].ends) walk(c, 0); });
+  sh.edges.forEach((_, e) => { if (kind(e)) for (const c of sh.edges[e].ends) walk(c, 0, 0); });
   return best;
 }
 /** How many of a good a seat gives the bank for one: 4, 3 at a 3:1 harbour of theirs, 2 at that good's own harbour. */
@@ -231,6 +326,17 @@ export function cornerRate(p, s, good) {
   let r = 4;
   p.built.forEach((o, c) => { if (o === s && p.port[c] !== NONE) r = Math.min(r, p.port[c] === good ? 2 : p.port[c] === ANY ? 3 : r); });
   return r;
+}
+/** Seafaring: rivals the pirate can rob at a sea hex: a ship on one of its sides, and a card in hand. */
+export function pirateFrom(p, s, at) {
+  const out = new Set();
+  for (const e of shapeFor(p).hexEdges[at]) { const o = p.ship[e]; if (o !== NONE && o !== s && total(p.hands[o]) > 0) out.add(o); }
+  return [...out].sort((a, b) => a - b);
+}
+/** Seafaring: may a seat still lay a free piece (the two-roads card lays roads or ships, in any mix)? */
+function freeLeft(p, s) {
+  const left = piecesLeft(p, s);
+  return (left.road > 0 && roadSpots(p, s).length > 0) || (p.sea && left.ship > 0 && shipSpots(p, s).length > 0);
 }
 /** Rivals the robber can rob at a hex: a building on one of its corners, and a card in hand. */
 export function robbable(p, s, at) {
@@ -245,7 +351,7 @@ function cardMoves(p, s) {
   const out = [], left = piecesLeft(p, s);
   for (const k of new Set(p.held[s])) {
     if (k === "knight") out.push({ do: "use", card: k });
-    else if (k === "roads" && left.road > 0 && roadSpots(p, s).length) out.push({ do: "use", card: k });
+    else if (k === "roads" && freeLeft(p, s)) out.push({ do: "use", card: k });
     else if (k === "plenty") for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) { if (p.bank[a] >= (a === b ? 2 : 1) && p.bank[b] >= 1) out.push({ do: "use", card: k, a, b }); }
     else if (k === "monopoly") for (let g = 0; g < 5; g++) out.push({ do: "use", card: k, good: g });
   }
@@ -275,6 +381,7 @@ function draftMoves(p, d, h) {
 function buildMoves(p, s, out) {
   const h = p.hands[s], left = piecesLeft(p, s);
   if (left.road > 0 && canPay(h, PRICE.road)) for (const at of roadSpots(p, s)) out.push({ do: "road", at });
+  if (p.sea && left.ship > 0 && canPay(h, PRICE.ship)) for (const at of shipSpots(p, s)) out.push({ do: "ship", at });
   if (left.settlement > 0 && canPay(h, PRICE.settlement)) for (const at of settleSpots(p, s)) out.push({ do: "settlement", at });
   if (left.city > 0 && canPay(h, PRICE.city)) p.built.forEach((o, at) => { if (o === s && !p.city[at]) out.push({ do: "city", at }); });
   if (p.deck.length && canPay(h, PRICE.card)) out.push({ do: "card" });
@@ -285,16 +392,26 @@ export function cornerMoves(p) {
   const s = p.seat, h = p.hands[s], sh = shapeFor(p);
   if (p.phase === "open") {
     if (p.opened % 2 === 0) return settleSpots(p, s, true).map((at) => ({ do: "settlement", at }));
+    if (p.sea) return sh.corners[p.last].edges.filter((e) => freeEdge(p, e)).flatMap((at) => [...(roadWay(p, at) ? [{ do: "road", at }] : []), ...(shipWay(p, at) && !byPirate(p, at) ? [{ do: "ship", at }] : [])]);
     return sh.corners[p.last].edges.filter((e) => p.road[e] === NONE).map((at) => ({ do: "road", at }));
   }
+  if (p.phase === "gold") return [0, 1, 2, 3, 4].flatMap((good) => (p.bank[good] > 0 ? [{ do: "gold", good }] : []));
   if (p.phase === "roll") return [{ do: "roll" }, ...cardMoves(p, s)];
   if (p.phase === "discard") return [0, 1, 2, 3, 4].flatMap((good) => (h[good] > 0 ? [{ do: "discard", good }] : []));
   if (p.phase === "robber") return p.land.flatMap((l, at) => {
     if (!l || at === p.robber) return [];
     const from = robbable(p, s, at);
     return from.length ? from.map((f) => ({ do: "robber", at, from: f })) : [{ do: "robber", at }];
-  });
-  if (p.phase === "roads") return roadSpots(p, s).map((at) => ({ do: "road", at, free: true }));
+  }).concat(p.sea ? p.land.flatMap((l, at) => { // or the pirate, to open sea
+    if (l || p.fog[at] || at === p.pirate) return [];
+    const from = pirateFrom(p, s, at);
+    return from.length ? from.map((f) => ({ do: "pirate", at, from: f })) : [{ do: "pirate", at }];
+  }) : []);
+  if (p.phase === "roads") {
+    if (!p.sea) return roadSpots(p, s).map((at) => ({ do: "road", at, free: true }));
+    const left = piecesLeft(p, s);
+    return [...(left.road > 0 ? roadSpots(p, s).map((at) => ({ do: "road", at, free: true })) : []), ...(left.ship > 0 ? shipSpots(p, s).map((at) => ({ do: "ship", at, free: true })) : [])];
+  }
   if (p.phase === "answer") { // the one asked takes it, turns it down, or drafts other terms and sends them back, as often as the two like
     const a = p.ask, mine = sideOf(a, s), list = canPay(h, mine.give) ? [{ do: "accept" }, { do: "refuse" }] : [{ do: "refuse" }];
     const d = a.draft;
@@ -305,6 +422,7 @@ export function cornerMoves(p) {
   if (p.phase === "build") return buildMoves(p, s, [{ do: "end" }]); // building only: no trading, no cards played
   const out = buildMoves(p, s, [{ do: "end" }]);
   out.push(...cardMoves(p, s));
+  if (p.sea && !p.sailed) out.push(...sailMoves(p, s));
   for (let g = 0; g < 5; g++) {
     const r = cornerRate(p, s, g);
     if (h[g] >= r) for (let w = 0; w < 5; w++) if (w !== g && p.bank[w] > 0) out.push({ do: "swap", give: g, get: w });
@@ -338,6 +456,7 @@ function settle(p, events) {
 const pointsOfAll = cornerPoints;
 function start(p, events) {
   p.phase = "roll"; p.played = 0; p.free = 0; p.offers = 0; p.tried = []; p.draft = null; p.roll = null; p.lit = [];
+  if (p.sea) { p.sailed = 0; p.newShips = []; }
   settle(p, events); // ten points reached on another's turn win at the start of your own
 }
 /** The harvest: each hex with the number, unless the robber stands on it, gives one of its good to each settlement on its corners
@@ -347,6 +466,7 @@ function harvest(p, n, events) {
   p.land.forEach((l, i) => {
     if (!l || p.num[i] !== n || p.good[i] === DESERT || p.robber === i) return;
     hexes.push(i);
+    if (p.good[i] === GOLD) { for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) p.owed[p.built[c]] += p.city[c] ? 2 : 1; return; } // chosen after
     for (const c of sh.hexCorners[i]) if (p.built[c] !== NONE) want[p.built[c]][p.good[i]] += p.city[c] ? 2 : 1;
   });
   const got = p.hands.map(zero), short = [];
@@ -359,6 +479,40 @@ function harvest(p, n, events) {
   p.lit = hexes;
   events.push({ kind: "harvest", n, got, hexes, gate: p.num[p.robber] === n ? p.robber : NONE, ...(short.length ? { short } : {}) });
 }
+/** Seafaring: goods owed from gold fields are chosen seat by seat, from the one whose turn it is; then play goes back to where it was.
+ *  A seat owed more than the bank holds gets what there is. */
+const nextOwed = (p, from) => { for (let k = 0; k < p.seats; k++) { const s = (from + k) % p.seats; if (p.owed[s] > 0) return s; } return NONE; };
+function goldStep(p, events) {
+  if (p.bank.every((v) => v === 0)) p.owed = p.owed.map(() => 0);
+  const next = nextOwed(p, p.active);
+  if (next === NONE) return;
+  events.push({ kind: "gold", owed: [...p.owed] });
+  p.goldBack = { phase: p.phase, seat: p.seat }; p.phase = "gold"; p.seat = next;
+}
+/** Seafaring: a road or ship laid beside mist lifts it from every hex touching its ends: land gives its layer one of its good (a
+ *  gold field, one of their choice), and takes a number from the mist's own pile; sea stays sea. Not in the opening. */
+function lift(p, s, edge, events, opening) {
+  const sh = shapeFor(p);
+  for (const c of sh.edges[edge].ends) for (const i of sh.corners[c].hexes) {
+    if (!p.fog[i]) continue;
+    p.fog[i] = 0;
+    const g = p.fogTiles.pop();
+    if (g === undefined || g < DESERT) { events.push({ kind: "mist", seat: s, at: i, good: NONE }); continue; }
+    p.land[i] = 1; p.good[i] = g; p.num[i] = p.fogNums.pop() ?? 0;
+    let got = NONE;
+    if (!opening && g === GOLD) p.owed[s]++;
+    else if (!opening && p.bank[g] > 0) { p.hands[s][g]++; p.bank[g]--; got = g; }
+    events.push({ kind: "mist", seat: s, at: i, good: g, num: p.num[i], got });
+  }
+}
+/** Seafaring: a village on an island where the seat had none: from the opening on it counts as home, after it scores the bonus. */
+function landfall(p, s, c, events, opening) {
+  const isl = islandAt(p, c);
+  if (isl === NONE || p.isles[s].includes(isl)) return;
+  p.isles[s].push(isl);
+  const n = SEA_MAPS[p.sea].bonus;
+  if (!opening && n) { p.bonus[s] += n; events.push({ kind: "isle", seat: s, at: c, n }); }
+}
 const nextNeed = (p, from) => { for (let k = 0; k < p.seats; k++) { const s = (from + k) % p.seats; if (p.need[s] > 0) return s; } return NONE; };
 const take = (p, s, cost) => cost.forEach((v, g) => { p.hands[s][g] -= v; p.bank[g] += v; });
 function give(p, from, to, good, n) { p.hands[from][good] -= n; p.hands[to][good] += n; }
@@ -369,15 +523,21 @@ export function cornerApply(before, m, dice) {
     if (m.do === "settlement") {
       p.built[m.at] = s; p.last = m.at;
       events.push({ kind: "settlement", seat: s, at: m.at });
+      if (p.sea) landfall(p, s, m.at, events, true);
       if (p.opened >= 2 * p.seats) { // the second settlement starts you off: one card for each hex it touches
         const got = zero();
-        for (const i of sh.corners[m.at].hexes) if (p.good[i] !== DESERT && p.bank[p.good[i]] > 0) { got[p.good[i]]++; p.bank[p.good[i]]--; }
+        for (const i of sh.corners[m.at].hexes) if (p.good[i] !== DESERT && p.good[i] !== GOLD && p.bank[p.good[i]] > 0) { got[p.good[i]]++; p.bank[p.good[i]]--; }
         p.hands[s] = p.hands[s].map((v, g) => v + got[g]);
         events.push({ kind: "start", seat: s, got });
       }
+    } else if (m.do === "ship") {
+      p.ship[m.at] = s;
+      events.push({ kind: "ship", seat: s, at: m.at });
+      lift(p, s, m.at, events, true);
     } else {
       p.road[m.at] = s;
       events.push({ kind: "road", seat: s, at: m.at });
+      if (p.sea) lift(p, s, m.at, events, true);
     }
     p.opened++;
     const round = Math.floor(p.opened / 2), back = round >= p.seats;
@@ -390,7 +550,7 @@ export function cornerApply(before, m, dice) {
       const a = dice.die(), b = dice.die(), n = a + b;
       p.roll = [a, b]; p.rolls[n]++;
       events.push({ kind: "roll", seat: s, dice: [a, b], n, raid: n === 7 });
-      if (n !== 7) { harvest(p, n, events); p.phase = "main"; break; }
+      if (n !== 7) { harvest(p, n, events); p.phase = "main"; if (p.sea) goldStep(p, events); break; }
       p.lit = []; p.then = "main";
       p.need = p.hands.map((h) => (total(h) > p.rule.hand ? Math.floor(total(h) / 2) : 0));
       if (p.need.some((v) => v > 0)) { events.push({ kind: "spoils", lose: [...p.need] }); p.phase = "discard"; p.seat = nextNeed(p, s); }
@@ -415,15 +575,45 @@ export function cornerApply(before, m, dice) {
       events.push({ kind: "toll", seat: s, at: m.at, from: m.from ?? NONE, good });
       break;
     }
-    case "road": {
-      p.road[m.at] = s;
-      if (m.free) { if (--p.free <= 0 || !roadSpots(p, s).length || piecesLeft(p, s).road <= 0) { p.free = 0; p.phase = p.then; } }
-      else take(p, s, PRICE.road);
-      events.push({ kind: "road", seat: s, at: m.at, ...(m.free ? { free: true } : {}) });
-      award(p, events);
+    case "pirate": { // seafaring: the pirate moves on the sea, and takes one card, drawn blind, from a rival with a ship beside it
+      p.pirate = m.at; p.phase = p.then;
+      let good = NONE;
+      if (m.from !== undefined) {
+        let r = dice.below(total(p.hands[m.from]));
+        good = p.hands[m.from].findIndex((v) => (r -= v) < 0);
+        give(p, m.from, s, good, 1);
+      }
+      events.push({ kind: "pirate", seat: s, at: m.at, from: m.from ?? NONE, good });
       break;
     }
-    case "settlement": take(p, s, PRICE.settlement); p.built[m.at] = s; events.push({ kind: "settlement", seat: s, at: m.at }); award(p, events); break;
+    case "road": case "ship": {
+      (m.do === "road" ? p.road : p.ship)[m.at] = s;
+      if (m.free) { if (--p.free <= 0 || !freeLeft(p, s)) { p.free = 0; p.phase = p.then; } }
+      else take(p, s, PRICE[m.do]);
+      if (m.do === "ship") p.newShips.push(m.at);
+      events.push({ kind: m.do, seat: s, at: m.at, ...(m.free ? { free: true } : {}) });
+      if (p.sea) lift(p, s, m.at, events, false);
+      award(p, events);
+      if (p.sea) goldStep(p, events);
+      break;
+    }
+    case "sail": { // seafaring: one ship a turn moves from the open end of its line
+      p.ship[m.from] = NONE; p.ship[m.to] = s; p.sailed = 1;
+      events.push({ kind: "sail", seat: s, from: m.from, at: m.to });
+      lift(p, s, m.to, events, false);
+      award(p, events);
+      goldStep(p, events);
+      break;
+    }
+    case "gold": { // seafaring: one good of the seat's choice for each owed
+      p.hands[s][m.good]++; p.bank[m.good]--; p.owed[s]--;
+      events.push({ kind: "chose", seat: s, good: m.good });
+      if (p.bank.every((v) => v === 0)) p.owed = p.owed.map(() => 0);
+      const next = nextOwed(p, s);
+      if (next === NONE) { p.phase = p.goldBack.phase; p.seat = p.goldBack.seat; p.goldBack = null; } else p.seat = next;
+      return { position: p, events };
+    }
+    case "settlement": take(p, s, PRICE.settlement); p.built[m.at] = s; events.push({ kind: "settlement", seat: s, at: m.at }); if (p.sea) landfall(p, s, m.at, events, false); award(p, events); break;
     case "city": take(p, s, PRICE.city); p.city[m.at] = 1; events.push({ kind: "city", seat: s, at: m.at }); break;
     case "card": {
       take(p, s, PRICE.card);
@@ -444,7 +634,7 @@ export function cornerApply(before, m, dice) {
         if (was !== s && p.knights[s] >= LIMITS.army && (was === NONE || p.knights[s] > p.knights[was])) { p.army = s; events.push({ kind: "award", what: "army", seat: s, from: was, n: p.knights[s] }); }
         break;
       }
-      if (m.card === "roads") { p.then = p.phase; p.phase = "roads"; p.free = Math.min(2, piecesLeft(p, s).road); }
+      if (m.card === "roads") { const left = piecesLeft(p, s); p.then = p.phase; p.phase = "roads"; p.free = Math.min(2, left.road + (p.sea ? left.ship : 0)); }
       else if (m.card === "plenty") { for (const g of [m.a, m.b]) { p.hands[s][g]++; p.bank[g]--; } Object.assign(ev, { a: m.a, b: m.b }); }
       else if (m.card === "monopoly") {
         let n = 0;

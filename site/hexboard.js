@@ -50,6 +50,11 @@ export function stillMarks(make, list, mid, S) {
     if (!c) continue;
     if (p.kind === "edge") { // p84: a road on a hex edge, from near one corner to near the other
       const [ax, ay] = [c[0] + p.a[0] * S, c[1] + p.a[1] * S], [bx, by] = [c[0] + p.b[0] * S, c[1] + p.b[1] * S], k = 0.17;
+      if (p.ship) { // ruling 200: a ship, a hull across the edge's middle
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, ux = (bx - ax) / 2, uy = (by - ay) / 2, P = (u, v) => [mx + ux * u - uy * v, my + uy * u + ux * v];
+        links.push(shape([P(-0.62, 0), P(0.62, 0), P(0.4, 0.22), P(-0.4, 0.22)], `rgb(${p.rgb})`, 2), shape([P(-0.05, 0), P(-0.05, -0.5), P(0.3, -0.05)], "#fdf6e4", 1.5));
+        continue;
+      }
       for (const [w, stroke] of [[9, INK], [5.5, `rgb(${p.rgb})`]]) links.push(make("line", { x1: (ax + (bx - ax) * k).toFixed(1), y1: (ay + (by - ay) * k).toFixed(1), x2: (bx - (bx - ax) * k).toFixed(1), y2: (by - (by - ay) * k).toFixed(1), stroke, "stroke-width": w, "stroke-linecap": "round", ...none }));
       continue;
     }
@@ -70,6 +75,9 @@ export function stillMarks(make, list, mid, S) {
       const halo = shape(outline.map(P), "none", 5.5); halo.setAttribute("stroke", "rgba(253,246,228,.92)");
       marks.push(halo, shape(outline.map(P), p.rgb ? `rgb(${p.rgb})` : "#b9ad93", 2.4));
       if (p.harbour) { const [hx, hy] = P([town ? -0.24 : 0, -0.6]); marks.push(make("circle", { cx: hx.toFixed(1), cy: hy.toFixed(1), r: (h * 0.1).toFixed(1), fill: "#fdf6e4", stroke: INK, "stroke-width": 1.2, ...none })); }
+    } else if (kind === "pirate") { // ruling 200: a dark hull with a black sail
+      marks.push(shape([[x - h * 0.7, y + h * 0.1], [x + h * 0.7, y + h * 0.1], [x + h * 0.45, y + h * 0.4], [x - h * 0.45, y + h * 0.4]], "#3a2c22", 1.5));
+      marks.push(shape([[x - h * 0.05, y + h * 0.1], [x - h * 0.05, y - h * 0.8], [x + h * 0.5, y], [x - h * 0.05, y]], "#1b1b1b", 1.5));
     } else if (kind === "gate") { // two posts and a bar
       marks.push(shape([[x - h * 0.6, y - h * 0.95], [x - h * 0.42, y - h * 0.95], [x - h * 0.42, y - h * 0.05], [x - h * 0.6, y - h * 0.05]], "#3a2c22", 1.5));
       marks.push(shape([[x + h * 0.42, y - h * 0.95], [x + h * 0.6, y - h * 0.95], [x + h * 0.6, y - h * 0.05], [x + h * 0.42, y - h * 0.05]], "#3a2c22", 1.5));
