@@ -70,7 +70,7 @@ function compile([name, count, d]) {
 }
 
 export const KINDS = RAW.map(compile);
-/** The tile that starts every countryside, laid before the first turn: a town edge with a lane along it. */
+/** The tile that starts every countryside, laid before the first turn: a plain straight lane (rules version 2). */
 export const START = KINDS.findIndex((K) => K.name === "Straight lane");
 /** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
 export const ROTS = KINDS.map((K) => {
