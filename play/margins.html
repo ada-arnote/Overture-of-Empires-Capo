@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k45GmBUs6UVN66UKgJGJ5M18Yqkb0W96C1EElvl8FQc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nODwqAmuU6sKywjdJaIjYGq1/gtxRbYul+kvr5EMeQs='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Envoy Ensemble · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -4331,14 +4331,14 @@ return $x; })({});
 $m[22] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "d4811a8dcba805ec559fe6bd395796a4335005fde5f829ef02109410dead052d";
+const LINE = "a7c074c507151f53b5667368746caaa80be21e1a75ab520fca2dc6563900c869";
 const RULES = {
   banners: { version: "13", hash: "c75246e9755e054f5efbda05c8d733a634c394e4e27c32aadbd7ad160081ec13" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
   garden: { version: "3", hash: "2046aa8ddbed38a37a7a49276010c84b6c6f53a9e25da24bfe3adfabc992c63a" },
   glass: { version: "9", hash: "20fc2d9c40204ea02b4e8f05c0293b6946fb8b6ce64ed31bb5e4559bae22044a" },
   inch: { version: "14", hash: "7518ca84cbf93a208de024438078e15992d4970511aef450c1edfcd2f83f613f" },
-  margins: { version: "7", hash: "94a7d14dd50fe679d24e3f059a144e736ebb82102afeaf2e61d89b21eec7de57" },
+  margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "6", hash: "8846d2342a379d18faf7f70010efd3612faf08c590165309d314f5b51093bd9d" },
   tile: { version: "4", hash: "9f191467aba491790e9bf7794d984a90f0a33ba8e71db6431feb4697a81b21c2" },
 };
@@ -6314,9 +6314,10 @@ $m[29] = (($x) => {
 // 34 supply cities, 22 of them home cities (three for each nation, four for the last), 12 neutral, and a win at 18.
 // - Every march keeps its four supply cities: its three ports and its home in the midlands. Its home, middle port and
 //   headland are home cities, as on the smaller boards.
-// - The last nation (seat 6) holds its far port as a fourth home city, and starts with a fleet there.
-// - The upland between each pair of marches is a neutral supply city, except the one between the last nation's march
-//   and the first's: six more.
+// - The last nation (seat 6) holds the upland pass on the edge of its march as a fourth home city, with an army.
+// - The far port of every march is a neutral supply city (seven), and so is the upland pass of each of five marches
+//   (seats 0 to 4): twelve. The pass between seats 5 and 6 is none. (Tried first: a fourth home in the last
+//   nation's far port, with a fleet. It sat on the first nation's doorstep, which then won 1.5% of games in 200.)
 // - The Deep Water laps the tip of every headland, so it reaches a headland on either of its two coasts. A fleet
 //   sailing in from the Deep names the coast it lands on; from a headland, on either coast, a fleet may put out
 //   into the Deep. A convoy may land from the Deep there too.
@@ -6338,7 +6339,7 @@ function worldOf() {
     for (const k of [0, 1, 4]) home[at(k)] = s;
     fleetStart[at(1)] = true;
     out[at(0)] = true;
-    if (s === BIG) { home[at(2)] = s; fleetStart[at(2)] = true; } else centre[at(7)] = true;
+    if (s === BIG) { home[at(7)] = s; centre[at(7)] = true; } else if (s !== BIG - 1) centre[at(7)] = true;
   }
   const shores = out.flatMap((o, i) => (o ? [i] : []));
   const near = w.near.map((list, i) => (i === w.deep ? [...list, ...shores].sort((x, y) => x - y) : list));
@@ -6378,7 +6379,7 @@ $m[28] = (($x) => {
 // each ordered { kind: "convoy", from, to }, link the two; a fleet dislodged on the way, the army stays.
 // A home port may build a fleet as well as an army ({ kind: "build", fleet: true, coast } on a headland).
 // Rules 7 (ruling 198), Traditional: seven nations play a wider world (world.js): 34 supply cities, 22 of them home
-// cities (three each, four for one nation, which also starts a second fleet), a win at 18. The Deep Water there reaches
+// cities (three each, four for one nation, which also starts a third army), a win at 18. The Deep Water there reaches
 // every headland between its two bays, so a fleet sailing from the Deep onto one names its coast:
 //   { do: "order", at, kind: "move", to, coast } (and a retreat likewise), wherever it could land on either.
 // Letters: free text between players, { do: "letter", to, text } (to -1: everyone), up to LETTERS a season of LETTER
@@ -10541,7 +10542,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "5602108b";
+const BUILD = "0da6a458";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -18307,7 +18308,7 @@ function unitRules(p, years) {
   const press = p?.press || "full";
   return [
     "This is Traditional: the classic land game. Capo, the other rule set, keeps our own strength rules.",
-    `Three to five nations, or seven, share a land of three rings round ${p && !p.sea ? SEA : `an inner sea: a bay off each march, and ${DEEP} in the middle`}: ports on the shore, midlands, then uplands. ${p?.world ? "Seven nations play a wider world: thirty-four supply cities, marked with a round dot. Each march has four: its three ports and its home in the midlands. Three are home cities, where its units start: armies in its home and its headland, a fleet in its middle port; one nation also holds its far port, with a second fleet, for four. The other six far ports, and a high pass on the edge of each of those six marches, start neutral. Eighteen wins." : "Each nation's march has four supply cities, marked with a round dot: its three ports and its home in the midlands. Three are its home cities, where its units start: armies in its home and its first port, a fleet in its middle port. The fourth, the port on its far side, starts neutral."}`,
+    `Three to five nations, or seven, share a land of three rings round ${p && !p.sea ? SEA : `an inner sea: a bay off each march, and ${DEEP} in the middle`}: ports on the shore, midlands, then uplands. ${p?.world ? "Seven nations play a wider world: thirty-four supply cities, marked with a round dot. Each march has four: its three ports and its home in the midlands. Three are home cities, where its units start: armies in its home and its headland, a fleet in its middle port; one nation also holds the high pass on the edge of its march, with a third army, for four. Every far port, and the high pass on the edge of five other marches, starts neutral. Eighteen wins." : "Each nation's march has four supply cities, marked with a round dot: its three ports and its home in the midlands. Three are its home cities, where its units start: armies in its home and its first port, a fleet in its middle port. The fourth, the port on its far side, starts neutral."}`,
     `Armies and fleets: an army is a square, a fleet a ship. Armies keep to the land. A fleet sails between a port and its bay, along the coast to another port on the same bay, and from water to water: each bay touches the bays either side and the Deep Water. The first port of each march is a headland between two bays; a fleet there lies on one coast, the one it came in by, and sails only into that bay or along it.${p?.world ? ` With seven, ${DEEP} reaches in between the two bays to every headland, so a fleet sailing from it to a headland names the coast it lands on: tap the headland again for the other.` : ""} Fleets hold and take ports as armies do, but never an inland province.`,
     `Convoy: a fleet at sea may carry an army from a port to another port across the water. Every fleet on the way writes the same convoy, and the army writes a move. ${wording().Tap} the fleet, choose Convoy, ${wording().tap} the army, then where it lands. If a fleet on the way is dislodged, the army stays home.`,
     "One unit to a province, and every unit is equal, army or fleet. Strength comes only from support.",
@@ -18351,7 +18352,7 @@ const table = createTable({
   summary: (T) => { const r = T.match.result; return `${r.winners.map((s) => NAMES[s]).join(" and ")} ${r.why}.`; },
   report(T) { const box = el("div", undefined, "paper-note"); box.append(el("h3", "The ledger"), ledgerBody(T, true, false), el("h3", "At this table"), castBody(T)); return box; },
   about: {
-    classic: `Traditional: the classic land game.\nThree to five nations, or seven, round an inner sea, one unit to a province, every unit equal: strength comes only from support. Armies hold the land; fleets hold the bays and the Deep Water and the coasts, and a chain of fleets can carry an army across the water. Each nation starts with two armies and a fleet; with seven, on a wider world of thirty-four supply cities, one nation starts with a second fleet. Before each season everyone may make promises in fixed forms, and bargain; then every nation writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply cities change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken; people may also write letters in their own words. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in. A unit left to disband in civil disorder goes farthest from home first, a fleet before an army, then by name.\nOurs: the map, names, promise forms and ledger.`,
+    classic: `Traditional: the classic land game.\nThree to five nations, or seven, round an inner sea, one unit to a province, every unit equal: strength comes only from support. Armies hold the land; fleets hold the bays and the Deep Water and the coasts, and a chain of fleets can carry an army across the water. Each nation starts with two armies and a fleet; with seven, on a wider world of thirty-four supply cities, one nation starts with a third army. Before each season everyone may make promises in fixed forms, and bargain; then every nation writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply cities change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken; people may also write letters in their own words. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in. A unit left to disband in civil disorder goes farthest from home first, a fleet before an army, then by name.\nOurs: the map, names, promise forms and ledger.`,
     ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then fewer promises broken, then more provinces and strength, break a tie.\nEarly: coin, depots and standing come later.",
   },
   choices: [

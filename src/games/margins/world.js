@@ -4,9 +4,10 @@
 // 34 supply cities, 22 of them home cities (three for each nation, four for the last), 12 neutral, and a win at 18.
 // - Every march keeps its four supply cities: its three ports and its home in the midlands. Its home, middle port and
 //   headland are home cities, as on the smaller boards.
-// - The last nation (seat 6) holds its far port as a fourth home city, and starts with a fleet there.
-// - The upland between each pair of marches is a neutral supply city, except the one between the last nation's march
-//   and the first's: six more.
+// - The last nation (seat 6) holds the upland pass on the edge of its march as a fourth home city, with an army.
+// - The far port of every march is a neutral supply city (seven), and so is the upland pass of each of five marches
+//   (seats 0 to 4): twelve. The pass between seats 5 and 6 is none. (Tried first: a fourth home in the last
+//   nation's far port, with a fleet. It sat on the first nation's doorstep, which then won 1.5% of games in 200.)
 // - The Deep Water laps the tip of every headland, so it reaches a headland on either of its two coasts. A fleet
 //   sailing in from the Deep names the coast it lands on; from a headland, on either coast, a fleet may put out
 //   into the Deep. A convoy may land from the Deep there too.
@@ -28,7 +29,7 @@ export function worldOf() {
     for (const k of [0, 1, 4]) home[at(k)] = s;
     fleetStart[at(1)] = true;
     out[at(0)] = true;
-    if (s === BIG) { home[at(2)] = s; fleetStart[at(2)] = true; } else centre[at(7)] = true;
+    if (s === BIG) { home[at(7)] = s; centre[at(7)] = true; } else if (s !== BIG - 1) centre[at(7)] = true;
   }
   const shores = out.flatMap((o, i) => (o ? [i] : []));
   const near = w.near.map((list, i) => (i === w.deep ? [...list, ...shores].sort((x, y) => x - y) : list));

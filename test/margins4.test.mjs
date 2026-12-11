@@ -431,8 +431,8 @@ test("rules 7: seven nations play a world of 34 supply cities, 22 at home, a win
   assert.deepEqual(homes, [3, 3, 3, 3, 3, 3, 4]);
   assert.equal(b.centre.filter(Boolean).length - homes.reduce((x, y) => x + y), 12);
   for (let s = 0; s < 7; s++) assert.equal(mineOf(p, s).length, homes[s]); // a unit on each home city
-  assert.equal(p.fleet[50], 1); // the fourth home: a port, with a fleet
-  assert.deepEqual([homeOf(50, b), isCentre(b, 50), isCentre(b, 7), isCentre(b, 55)], [6, true, true, false]);
+  assert.deepEqual([p.owner[55], p.fleet[55]], [6, 0]); // the fourth home: the pass on its march's edge, with an army
+  assert.deepEqual([homeOf(55, b), homeOf(50, b), isCentre(b, 50), isCentre(b, 7), isCentre(b, 47)], [6, -1, true, true, false]);
   assert.equal(start(5).position.world, undefined); // three to five keep the sea board of rules 6
   const v6 = gameAt("margins", "6");
   assert.ok(v6 && v6.version === "6");

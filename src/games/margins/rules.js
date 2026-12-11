@@ -27,7 +27,7 @@
 // each ordered { kind: "convoy", from, to }, link the two; a fleet dislodged on the way, the army stays.
 // A home port may build a fleet as well as an army ({ kind: "build", fleet: true, coast } on a headland).
 // Rules 7 (ruling 198), Traditional: seven nations play a wider world (world.js): 34 supply cities, 22 of them home
-// cities (three each, four for one nation, which also starts a second fleet), a win at 18. The Deep Water there reaches
+// cities (three each, four for one nation, which also starts a third army), a win at 18. The Deep Water there reaches
 // every headland between its two bays, so a fleet sailing from the Deep onto one names its coast:
 //   { do: "order", at, kind: "move", to, coast } (and a retreat likewise), wherever it could land on either.
 // Letters: free text between players, { do: "letter", to, text } (to -1: everyone), up to LETTERS a season of LETTER
