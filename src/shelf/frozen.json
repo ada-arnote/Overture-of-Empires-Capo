@@ -187,6 +187,18 @@
   "from": "b44b069:src/games/inch/rules.js",
   "sha256": "cb2078b40cecc97c0d11bbc4853a5262df56cf4d201d082bf461d680721260ae"
  },
+ "inch/v14/bot.js": {
+  "from": "119380d:src/games/inch/bot.js",
+  "sha256": "415ab398e88ea5a437809fb20bc18c44b72e7762640d3cf8f68e08e931d7e8c0"
+ },
+ "inch/v14/live.js": {
+  "from": "119380d:src/games/inch/live.js",
+  "sha256": "5ebc364fba94fc02d3374bad0b7de64d034c1dd2edb97a7a60fbf905ce6ad64a"
+ },
+ "inch/v14/rules.js": {
+  "from": "119380d:src/games/inch/rules.js",
+  "sha256": "1c783de304458dae06b61cf3aba9a9e89dbce9659822d5f940bf9ca6d1977cb3"
+ },
  "margins/v2/bot.js": {
   "from": "v0.10.13:src/games/margins/bot.js",
   "sha256": "72fe29980bae416fe238b0434c1ae1981d533d97b401fda36a61ac993856e36b"
@@ -270,6 +282,18 @@
  "stacking/v5/search.js": {
   "from": "ea56374:src/games/stacking/search.js",
   "sha256": "f5ed49958b8e1d7f3a4353f9a3cc4697c25a24631a9bf928154c4fbbc18b9764"
+ },
+ "stacking/v6/bot.js": {
+  "from": "119380d:src/games/stacking/bot.js",
+  "sha256": "73f0bd95e45b2996e6df140c6f01fab94b58edc9ca41d60de2e101ff8953bfac"
+ },
+ "stacking/v6/rules.js": {
+  "from": "119380d:src/games/stacking/rules.js",
+  "sha256": "9832514e0c0a8b2aec8ae37e0958adf4694ecdc20a71f759330d4045def32307"
+ },
+ "stacking/v6/search.js": {
+  "from": "119380d:src/games/stacking/search.js",
+  "sha256": "3f17f55b4046d82777b925decc0c57f8e3e966e4420e3ffaeba063e76211309e"
  },
  "tile/v1/bot.js": {
   "from": "v0.10.13:src/games/tile/bot.js",

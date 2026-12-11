@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Refusal, canon, chance, createMatch, fingerprint, openSave, packGame, seedState, unpackGame } from "../src/core/index.js";
-import { NONE, SWITCHES, boardOf, cellsOf, goalOf, inch, liveBoardFor } from "../src/games/inch/rules.js";
-import { AGE_AT, ARC, CARDS, CLIMB, CURVE, GEARS, MATCHES, ageOf, gearOf, humpOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, leaderOf, sealed, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
+import { LIVE_SWITCHES, NONE, SWITCHES, boardOf, cellsOf, goalOf, inch, liveBoardFor } from "../src/games/inch/rules.js";
+import { INTEREST, AGE_AT, ARC, CARDS, CLIMB, CURVE, GEARS, MATCHES, ageOf, gearOf, humpOf, DRIES, INKS, LIVE_MAPS, MARKS, NONE as N, PACT, PCTS, PLACES, RIVALS, SAFE, agesOf, apart, bordersOf, cityPrice, costOf, driedOf, dryRank, gainOf, goalOf as liveGoalOf, goalPercent, held, landingPrice, leaderOf, sealed, landings, liveAllows, liveApply, liveMoves, maxOf, pactOn, pactWhy, rangeOf, recallLoss, recallable, wetAt, wetOf } from "../src/games/inch/live.js";
 import { TIERS, choose } from "../src/games/inch/bot.js";
 import { SLOW, botGame, direct, ended, inList, passive, refused, refusedListed, replays, same, sameEachStep } from "./fixtures/bots.js";
 
@@ -251,7 +251,7 @@ test("version 14: saves from version 13 are refused with a plain message by toda
   const old = JSON.parse(m.save());
   old.version = "13";
   assert.throws(() => openSave(JSON.stringify(old), [inch]), (e) => e instanceof Refusal && e.code === "version" && /version 13/.test(e.message));
-  assert.equal(inch.version, "14");
+  assert.equal(inch.version, "15");
 });
 test("version 14: Custom's ages still come by the map; the world's at 3:00 and 7:00, and a game that sees them replays", () => {
   assert.deepEqual(AGE_AT.world, [0, 360, 840]);
@@ -282,7 +282,7 @@ test("plain: Traditional has no inks, places, ages, marks, cards, seal, easing o
 });
 test("curve: growth from land is best at half the limit, three times its rate at either end; The Ink Dries keeps its own numbers", () => {
   assert.deepEqual([humpOf(0, 100), humpOf(25, 100), humpOf(50, 100), humpOf(75, 100), humpOf(100, 100), humpOf(130, 100)], [0, 750, 1000, 750, 0, 0]);
-  const { p: q } = ticked({ style: "classic" }, 4, "curve"), p = mutable(q);
+  const { p: q } = ticked({ style: "classic" }, 4, "curve"), p = { ...mutable(q), interest: false }; // the curve is what Capo and Custom grow by; Traditional has its own (version 15)
   const root = (n) => { let r = 0; while ((r + 1) * (r + 1) <= n) r++; return r; };
   for (const land of [1, 9, 100, 1600]) {
     const at = (troops) => { const x = { ...p, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : troops)), places: [], wind: p.wind.map(() => 0) }; return [gainOf(x, 0), maxOf(x, 0)]; };
@@ -764,4 +764,33 @@ test("land moved: the cells you took, by whom they were held, and the cells you 
   assert.equal([...lost.values()].reduce((n, c) => n + c.length, 0), gone);
   for (const [from, cells] of took) for (const c of cells) { assert.equal(a.owner[c], from); assert.equal(z.owner[c], 0); }
   assert.equal(landMoved(z, a, 0).took.size, 0, "back in time says nothing");
+});
+
+// ---- version 15: Traditional as the genre plays it ----
+test("version 15: in Traditional the bots choose their starts after you, by a rule, and every nation starts apart; Capo deals them", () => {
+  const m = plain({ nations: 12 }, "late"), p = m.position, b = liveBoardFor(p);
+  assert.ok(p.land.every((n) => n === 0), "nothing is claimed before you choose");
+  const at = m.legal().find((x) => x.do === "spawn").at, q = liveApply(p, b, { do: "spawn", at }, chance(seedState("late"))).position;
+  assert.ok(q.land.every((n) => n > 0) && q.phase === "play", "once you start, every bot has its own");
+  assert.equal(q.starts[0], at, "your start is the one you chose");
+  assert.equal(new Set(q.starts).size, q.starts.length);
+  const again = liveApply(p, b, { do: "spawn", at }, chance(seedState("late"))).position;
+  assert.deepEqual(again.starts, q.starts, "the same choice gives the same starts");
+  assert.ok(live({}, "dealt").position.land.slice(1).every((n) => n > 0), "Capo's bots are dealt theirs at once");
+});
+test("version 15: Traditional grows by interest on the pool and income from land, best at half the cap; Capo keeps the curve", () => {
+  const { p: q } = ticked({ style: "classic" }, 4, "interest"), p = mutable(q);
+  const at = (troops, land) => { const x = { ...p, land: p.land.map((v, s) => (s ? v : land)), troops: p.troops.map((v, s) => (s ? v : troops)), places: [], wind: p.wind.map(() => 0) }; return [gainOf(x, 0), maxOf(x, 0)]; };
+  const [, top] = at(0, 100);
+  assert.ok(p.interest && p.whole && p.late);
+  assert.ok(at(Math.floor(top / 2), 100)[0] > at(0, 100)[0] && at(Math.floor(top / 2), 100)[0] > at(top - 1, 100)[0], "interest is best at half the cap");
+  assert.ok(at(0, 200)[0] > at(0, 100)[0], "income grows with land");
+  assert.equal(at(top, 100)[0], 1 + Math.floor(100 / INTEREST.land), "a full pool earns land income only");
+  assert.ok(!ticked({}, 2, "curve").p.interest, "Capo's Ages keep the curve");
+});
+test("version 15: in Traditional encircled land is taken at once, in Capo ring by ring; Custom has the switch", () => {
+  const { p: a } = ticked({ style: "classic" }, 2, "whole"), { p: c } = ticked({}, 2, "whole");
+  assert.ok(a.whole && !c.whole);
+  assert.deepEqual(LIVE_SWITCHES.soak.values, ["ring", "whole"]);
+  assert.equal(LIVE_SWITCHES.soak.normal, "ring");
 });

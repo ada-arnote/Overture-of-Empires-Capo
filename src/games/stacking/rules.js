@@ -7,8 +7,9 @@
 // Lodestone wins. Thirty quiet turns each, or two hundred turns each, end in a draw.
 // Traditional: 61 cells, twelve stones a side, free placement, no swap and no topple (version 5: as the family plays, each
 // side arranges its own stones and nothing is knocked down), the strike within a tower (version 6: a top stone may strike
-// the rival stone just beneath it, as the fan rules have it), and a count after 40 turns
-// each, as in Capo, with 1 added for the first player (version 3: between strong players the trap alone drew nearly every game). Capo: the quick set,
+// the rival stone just beneath it, as the fan rules have it), and (version 7) no count at a turn limit: the game ends by a
+// trapped Commander, or a draw when a position comes up three times; the quiet spell and the longest game stay as safety ends.
+// (Versions 3 to 6 counted tiers after 40 turns each, as Capo does.) Capo: the quick set,
 // 37 cells, nine stones a side, a set opening drawn from three, and the higher count of tiers topped wins after the first
 // player's 31st turn and the second's 30th (version 4: the first player has the last move too, and adds 1; it added 2 to a
 // count after 30 turns each, and the second player won 57% of normal-bot games). A tie goes to the side holding more stones.
@@ -252,6 +253,12 @@ export function make(before, m) {
   return { position: p, events };
 }
 
+/** How many times this position (stones, pouches, side to move) has now come up; kept in p.seen when a rule asks for a repetition draw. */
+function again(p) {
+  const key = p.cells.map((c) => c.join("")).join("/") + "|" + p.pouch.map((x) => x.join("")).join("/") + "|" + p.seat;
+  p.seen = { ...p.seen, [key]: (p.seen?.[key] || 0) + 1 };
+  return p.seen[key];
+}
 /** The count at a turn limit: for each stack a seat tops, its height. */
 export const countOf = (p, s) => p.cells.reduce((n, c) => n + (c.length && ownerOf(c[c.length - 1]) === s ? c.length : 0), 0);
 
@@ -263,11 +270,12 @@ function finish(p, winners, why, events) {
  * The rules a style stands for: Traditional and Capo are fixed; Custom takes every switch. Version 5: Traditional is free
  * placement with no swap and no topple, whatever the opening option says, so the options and their normal values are those
  * of version 4 and a Traditional table set up under 4 but not begun moves up. Version 6: Traditional adds the strike within a
- * tower, as the fan rules play it; Capo and Custom do not have it.
+ * tower, as the fan rules play it; Capo and Custom do not have it. Version 7: Traditional has no count at a turn limit; it
+ * ends by a trapped Commander, or a draw when a position comes up three times (a quiet spell and the longest game stay as safety ends).
  */
 export function ruleOf(o) {
   if (o.style === "ours") return { size: 3, opening: "set", swap: true, limit: 30, drops: true, topple: true, extra: false };
-  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 40, drops: true, topple: false, extra: false, inner: true };
+  if (o.style === "classic") return { size: 4, opening: "free", swap: false, limit: 0, drops: true, topple: false, extra: false, inner: true, repeat: 3 };
   return { size: o.size, opening: o.opening, swap: o.swap, limit: o.limit, drops: o.drops, topple: true, extra: o.extra };
 }
 const small = (rule) => rule.size === 3;
@@ -281,7 +289,7 @@ function puzzleOk(v, size = 3) {
 
 export const stacking = {
   id: "stacking",
-  version: "6",
+  version: "7",
   options: {
     style: { values: ["classic", "ours", "custom"], normal: "classic" }, // Traditional, Capo (the quick small set), Custom
     seats: { values: [2], normal: 2 },
@@ -320,6 +328,7 @@ export const stacking = {
     const played = p.ply - p.began;
     if (!hasMove(p)) finish(p, [1 - p.seat], threatened(p, p.seat) ? "the rival Commander is trapped" : "the rival has no legal move", events);
     else if (p.goal && p.seat === p.goal.seat && played >= p.goal.turns * 2) finish(p, [1 - p.goal.seat], `the Commander was not trapped within ${p.goal.turns} turn${p.goal.turns > 1 ? "s" : ""}`, events);
+    else if (p.rule.repeat && again(p) >= p.rule.repeat) finish(p, [0, 1], `the same position came ${p.rule.repeat} times`, events);
     else if (p.quiet >= QUIET) finish(p, [0, 1], `${QUIET / 2} turns each passed without a strike or a topple`, events);
     else if (p.rule.limit && played >= p.rule.limit * 2 + lastOf(p)) {
       const a = countOf(p, 0) + firstOf(p), b = countOf(p, 1), held = stonesOf(p, 0) - stonesOf(p, 1), lead = a - b || held;
