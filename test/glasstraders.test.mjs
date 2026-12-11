@@ -8,6 +8,8 @@ import { chance, seedState } from "../src/core/random.js";
 import { glass } from "../src/games/glass/rules.js";
 import { NONE, shapeFor, shownPoints } from "../src/games/glass/corner.js";
 import { CARDS, NEWYEAR } from "../src/games/glass/traders.js";
+import { choose } from "../src/games/glass/bot.js";
+import { direct } from "./fixtures/bots.js";
 
 const start = (seats, more = {}, seed = "t") => createMatch(glass, { seed, options: { style: "classic", seats, ...more } });
 const dice = (s = "d") => chance(seedState(s));
@@ -107,5 +109,13 @@ test("games with the variants play to the end at two to six seats, alone, with s
     const m = start(seats, { ...ALL, ...more }, `w${seats}`);
     walk(m, seats * 31);
     assert.ok(m.position.over, `${seats} seats ends`);
+  }
+});
+
+test("bots play the variants legally to the end, alone and with the cities add-on", () => {
+  for (const seats of [3, 4, 6]) for (const more of [{}, { cities: "on" }]) {
+    const k = {}, r = direct(glass, choose, { seed: `traders ${seats}`, options: { style: "classic", seats, ...ALL, ...more }, tiers: ["normal", "easy", "random"], each: (p, ev, m) => { k[m.do] = (k[m.do] || 0) + 1; } });
+    assert.ok(r.over, `${seats} seats ends`);
+    assert.ok((k.tpick ?? 0) + (k.tgive ?? 0) + (k.trob ?? 0) + (k.quake ?? 0) > 0, `${seats} seats: some event choices`);
   }
 });

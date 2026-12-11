@@ -6,6 +6,7 @@
 // the price is goods it can spare, and keeps a harvest plan until it finishes a build. Traditional's bots are in cornerbot.js.
 import { steps } from "../areas.js";
 import { citiesThinking } from "./citiesbot.js";
+import { tradersThinking } from "./tradersbot.js";
 import { cornerThinking } from "./cornerbot.js";
 import { AWARD, COST, NONE, WASTE, answer, boardOf, canPay, depotSpots, glass, harvestOf, pointsOf, rateOf, roadOf, routeSpots, total } from "./rules.js";
 
@@ -153,6 +154,7 @@ function* plan(p, dice, tier) {
 }
 
 export function* thinking(p, dice, tier = "normal") {
+  if (p.traders) return yield* tradersThinking(p, dice, tier); // Traditional with the traders add-on's variants (tradersbot.js)
   if (p.cities) return yield* citiesThinking(p, dice, tier); // Traditional with the cities add-on (citiesbot.js)
   if (p.corner) return yield* cornerThinking(p, dice, tier); // Traditional, on corners and edges (cornerbot.js)
   // a bot answers an offer now and never leaves one open. The easy bot answers by the plain rule; the full bot by what
