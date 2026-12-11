@@ -207,11 +207,13 @@ const TABLE = createTable({
     { key: "river", label: "River", normal: SWITCHES.river.normal, values: [[false, "Off"], [true, "On, laid first"]] },
     { key: "abbey", label: "Orchards and keepers", normal: SWITCHES.abbey.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "gardens", label: "Gardens and keepers", normal: SWITCHES.gardens.normal, values: [[false, "Off"], [true, "On, the traditional eight"]] },
+    { key: "river2", label: "Forked river", normal: SWITCHES.river2.normal, values: [[false, "Off"], [true, "On, laid first"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
     { key: "river", label: "River", note: "Twelve river tiles are laid first, from its source to a pond, each at the river's open end and never bending the same way twice running. Then the usual game goes on round it." },
     { key: "gardens", label: "Keepers", note: "Eight tiles of the box carry an orchard. Each player also has one keeper, sent to a chapel or an orchard instead of a steward, and called home on a later turn, instead of sending a steward, to score what it stands in." },
+    { key: "river2", label: "Forked river", note: "Twelve more river tiles, laid first: from a spring to a fork, then along either branch, the two never meeting, each ending in a pond, the pond under the smoking hill last. A field with the herd of pigs scores 1 more for each finished town. With the River too, it is one river." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -312,13 +314,14 @@ const TABLE = createTable({
     const hints = !p || hintsOn(p), orig = r.fields === "original", older = r.scoring === "older";
     return [
     "Early: this is a first playable version. Where the device can draw it, the countryside stands on a table in 3D; the flat board is in Settings.",
-    say(`Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: road to road, town to town, field to field${r.river ? ", river to river" : ""}. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`),
+    say(`Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: road to road, town to town, field to field${r.river || r.river2 ? ", river to river" : ""}. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`),
     `Then you may send one of your stewards (${r.stewards} each) to a road, town${r.meadows ? ", field" : ""} or chapel on the tile you laid, if nobody has one in it yet. Joining tiles later can bring two players into one feature.`,
     `A road is finished when both its ends stop, at a junction, a chapel${r.gates === false ? "" : ", a town's gate"} or by meeting itself. It scores 1 a tile${r.gates === false ? "" : ", or 2 a tile when it runs between two different towns' gates"}.`,
     older ? "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag); a town of only two tiles scores 1 a tile." : "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag).",
     "A chapel scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
     ...(keeps(r) ? [`An orchard, a ring of fruit trees in the field of ${r.gardens && !r.abbey ? "eight tiles of the box" : "some plain tiles"}, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it.`] : []),
-    ...(r.river ? ["The river: twelve river tiles are laid first, one at the river's open end each turn, from its source to a pond. A river tile never bends the same way as the last bend. No one stands in the river and it scores nothing; the usual tiles are laid round it afterwards."] : []),
+    ...(r.river2 ? [`The forked river: ${r.river ? "both rivers' tiles but one spring and one pond are" : "twelve river tiles are"} laid first, one each turn, at an open end of the river: from its spring to the fork, then along either branch. No river tile bends the same way as the last bend on its branch, and the two branches never meet. Each branch ends in a pond; the pond under the smoking hill comes last. A tile that fits no open end is set aside. No one stands in the river. A field with the herd of pigs scores 1 more for each finished town it touches.`] : []),
+    ...(r.river && !r.river2 ? ["The river: twelve river tiles are laid first, one at the river's open end each turn, from its source to a pond. A river tile never bends the same way as the last bend. No one stands in the river and it scores nothing; the usual tiles are laid round it afterwards."] : []),
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
     ...(keeps(r) ? ["Each player also has one keeper, shown in a pale ring. Send it, instead of a steward, to a chapel or an orchard on the tile you lay. On a later turn, instead of sending a steward, you may call it home: it scores what the chapel or orchard is worth then (1 for itself and 1 for each tile round it, or 9 when all 8 are laid), for you alone, and can be sent again. Choose the keeper or Call the keeper home in the list beside the stewards."] : []),
     ...(r.meadows ? [older ? "Fields score only at the end: each finished town pays 4 to whoever has most stewards in all the fields that touch it. A steward in a field stays there all game." : orig ? "Fields score only at the end: 3 for each finished town the field touches, to whoever has most stewards there. Chapels in a field add nothing. A steward in a field stays there all game." : "Fields score only at the end: 2 for each finished town the field touches and 1 for each chapel in it, to whoever has most stewards there. A steward in a field stays there all game."] : []),
@@ -327,7 +330,7 @@ const TABLE = createTable({
     `At the end, unfinished roads, towns and chapels${keeps(r) ? " and orchards" : ""} with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each banner)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The final scoring is shown one feature at a time, towns first and fields last, with a Skip button. The most points wins; a tie is shared.`,
     `Before you lay a tile, the panel says what it would score, for you and for everyone${hints ? ", and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why" : ""}. A tile that fits nowhere is set aside${r.length === "full" ? "" : " and a spare takes its place, so everyone lays as many tiles"}. Tiles left by kind are in the menu.`,
     ...(r.meadows && hints ? ["Show fields tints each field a colour of its own, with a plate giving what it is worth now and who leads it."] : []),
-    ...(classic && !r.river && !keeps(r) ? ["Traditional may add a river and keepers: choose them under Expansions before you begin."] : []),
+    ...(classic && !r.river && !r.river2 && !keeps(r) ? ["Traditional may add rivers and keepers: choose them under Expansions before you begin."] : []),
     `Keys: Tab and arrows choose, R turns the tile, Enter lays it${hints ? ", H suggests a move" : ""}${r.meadows && hints ? ", M shows the fields" : ""}. Drag the board to move it; the wheel, two fingers or plus and minus zoom.`,
   ]; },
   // the end: the final scoring, one feature at a time (display only: the totals above are the game's own)

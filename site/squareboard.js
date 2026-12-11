@@ -90,7 +90,7 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   for (const F of K.feats) { // the river, under any lane that crosses it: a blue band with a darker bank, or a pool where it begins or ends
     if (F.kind !== "river") continue;
     g.beginPath();
-    if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); } else { g.moveTo(...MID[F.edges[0]]); g.lineTo(0.5, 0.5); }
+    if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); } else for (const e of F.edges) { g.moveTo(...MID[e]); g.lineTo(0.5, 0.5); } // a fork: each arm to the middle
     g.lineCap = "butt"; g.strokeStyle = P.riverEdge; g.lineWidth = 0.22; g.stroke();
     g.strokeStyle = P.river; g.lineWidth = 0.16; g.stroke();
     if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.21 : 0.12; g.beginPath(); g.arc(0.5, 0.5, pool, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); }
@@ -114,6 +114,9 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
   }
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
+  if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
+  const herd = K.feats.find((F) => F.herd);
+  if (herd) { const [hx, hy] = meadowSpot(herd, 0.2); g.fillStyle = P.fruit; for (const [dx, dy] of [[0, 0], [0.07, 0.04], [-0.06, 0.05], [0.02, 0.09]]) { g.beginPath(); g.ellipse(hx + dx, hy + dy, 0.03, 0.02, 0, 0, 7); g.fill(); } } // a herd of pigs in its field
   const orchard = K.feats.findIndex((F) => F.kind === "orchard");
   if (orchard >= 0) { // three round trees with fruit, in the tile's meadow
     const [ox, oy] = anchorOf(k, orchard);

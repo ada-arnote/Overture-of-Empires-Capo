@@ -410,7 +410,7 @@ test("the river: laid first from its source, every tile at its open end, never t
     assert.equal(p.laid[0][2], RIVER_KINDS[0][0], "the source starts the countryside");
     assert.equal(p.laid[11][2], RIVER_KINDS.at(-1)[0], "the pond is the twelfth tile");
     assert.ok(p.laid.slice(1, 11).every(([, , k]) => river.has(k)) && p.laid.slice(12).every(([, , k]) => !river.has(k)));
-    assert.equal(p.river, 0); assert.equal(p.mouth, null);
+    assert.equal(p.river, 0); assert.deepEqual(p.mouths, []);
     if (style === "custom") assert.equal(m.list.length % seats, 0, "whole rounds still");
     // no feature of the river may hold a steward, and the river is one piece
     const S = shape(p.laid), roots = new Set();
@@ -462,6 +462,35 @@ test("the gardens (version 5): Traditional's keeper add-on, the box's own eight 
   assert.ok(m.list.some((x) => x.keeper), "the bots send keepers");
   assert.equal(createMatch(tile, { seed: "g", options: { style: "ours", seats: 2, gardens: true } }).position.keeper, undefined, "Capo has none");
   replays(m, [tile]);
+});
+
+test("the forked river (version 5): a spring, the fork next, two branches that never meet, the smoking hill's pond last; with the river too, one river", async () => {
+  const { RIVER2_KINDS } = await import("../src/games/tile/tiles.js");
+  const wet = (k) => KINDS[k].edge.includes(RIVER), hill = RIVER2_KINDS.at(-1)[0], fork = RIVER2_KINDS[1][0];
+  for (const [opts, n] of [[{ river2: true }, 11], [{ river2: true, river: true }, 21]]) {
+    const p0 = createMatch(tile, { seed: "f", options: { style: "classic", seats: 3, ...opts } }).position;
+    assert.equal(p0.river, n, "every river tile but the spring");
+    assert.deepEqual(p0.row, [fork], "the fork first");
+    assert.equal(p0.bag[p0.bag.length - (n - 1)], hill, "the smoking hill's pond last");
+    assert.equal(p0.bag.filter(wet).length + p0.row.length, n);
+    for (const seed of ["f1", "f2", "f3"]) {
+      const m = botGame(tile, choose, { seed, options: { style: "classic", seats: 3, ...opts }, tiers: TIERS.slice(1), each(match) {
+        const q = match.position, cells = new Set(q.laid.map(([x, y]) => `${x},${y}`));
+        for (const [x, y] of q.mouths || []) assert.ok(!cells.has(`${x},${y}`), "an open end is an empty place");
+        assert.equal(new Set((q.mouths || []).map(([x, y]) => `${x},${y}`)).size, (q.mouths || []).length, "two branches never meet at one place");
+      } });
+      ended(m, 3);
+      const laid = m.position.laid.map((x) => x[2]), river = laid.filter(wet);
+      assert.equal(laid[1], fork);
+      assert.ok(laid.slice(0, river.length).every(wet), "the river is laid before anything else");
+      assert.ok(!m.position.men.some(([t, f]) => KINDS[laid[t]].feats[f].kind === "river"));
+      if (river.includes(hill)) assert.equal(river.at(-1), hill);
+      replays(m, [tile]);
+    }
+  }
+  // the herd: its field scores 1 more for each finished town
+  const herd = KINDS.findIndex((K) => K.feats.some((F) => F.herd));
+  assert.ok(herd > 0 && KINDS[herd].feats.find((F) => F.herd).kind === "meadow");
 });
 
 test("the original mix is the base game's 72 tiles, kind by kind (ruling 198)", async () => {

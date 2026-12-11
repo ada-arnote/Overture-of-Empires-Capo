@@ -60,6 +60,23 @@ for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
  *  of these kinds, drawn as our orchards. The three kinds our orchards never used get their orchard version here, at the end. */
 const GARDENS = { "Town edge": 1, "Two town edges, facing": 1, "Two town edges, at a corner": 1, "Town corner with a banner": 1, "Town corner": 1, "Town on three sides": 1, "Straight road": 1, "Bending road": 1 };
 for (const name of Object.keys(GARDENS)) if (!RAW.some((x) => x[0] === `${name}, with an orchard`)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
+/** The second river (rules version 5, an option): its spring is the first river's source; its fork splits it in two, and
+ *  each branch ends in a pond, the pond under the smoking hill last of all. Our own drawings of the original's twelve. */
+const RIVER2_RAW = [
+  ["River's source", 1, null],
+  ["River fork", 1, { river: [[1, 2, 3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Pond below a town", 1, { town: [[0]], river: [[2]], meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["River bend by a town corner, with a banner", 1, { town: [[0, 1]], market: 1, river: [[2, 3]], meadow: [[5, 6], [4, 7]] }],
+  ["River below a town, a road over a bridge to its gate", 1, { town: [[0]], lane: [[2]], gate: [0], river: [[1, 3]], meadow: [[7], [2], [3, 4], [5, 6]] }],
+  ["Bending river", 1, null],
+  ["River under a town", 1, { town: [[0, 2]], river: [[1, 3]], meadow: [[7], [2], [3], [6]] }],
+  ["River bend by a herd of pigs", 1, { river: [[2, 3]], meadow: [[7, 0, 1, 2, 3, 4], [5, 6]], herd: 1 }],
+  ["River by a chapel", 1, { well: 1, river: [[1, 3]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]] }],
+  ["River bend below a road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4, 7, 0], [5, 6]] }],
+  ["River under a road, an inn by a pool", 1, { lane: [[0, 2]], river: [[1, 3]], inn: [0], meadow: [[7, 0], [1, 2], [3, 4], [5, 6]] }],
+  ["Pond under a smoking hill", 1, { river: [[2]], hill: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+];
+for (const [name, , d] of RIVER2_RAW) if (d) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -88,12 +105,12 @@ function compile([name, count, d]) {
   }
   (d.lane || []).forEach((edges, i) => {
     const f = feats.length;
-    feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1 });
+    feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1, ...(d.inn?.includes(i) ? { inn: 1 } : {}) });
     for (const e of edges) { edge[e] = LANE; port[e * 3 + 1] = f; }
   });
   for (const halves of d.meadow || []) {
     const f = feats.length;
-    feats.push({ kind: "meadow", halves, towns: [], well: 0 });
+    feats.push({ kind: "meadow", halves, towns: [], well: 0, ...(d.herd && !feats.some((G) => G.kind === "meadow") ? { herd: 1 } : {}) });
     for (const h of halves) port[portOf(h)] = f;
   }
   for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
@@ -111,7 +128,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -139,6 +156,8 @@ export const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 
 /** The river tiles by name; the orchard version of each plain kind that has one. */
 export const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** The second river's tiles: its spring, its fork, the rest, its two ponds (the one under the smoking hill last). */
+export const RIVER2_KINDS = RIVER2_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
 export const ORCHARD_OF = variants(ORCHARDS);
 export const GARDEN_OF = variants(GARDENS);

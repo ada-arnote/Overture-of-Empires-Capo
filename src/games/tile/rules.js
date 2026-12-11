@@ -19,8 +19,10 @@
 // orchard, which a player may call home instead of sending a steward, scoring what it stands in then).
 // Version 5 (ruling 200): Traditional's add-ons are the original's own. The keeper comes with the original's gardens (one
 // each of eight kinds of the box, drawn as our orchards); our orchards stay a Custom switch, and Custom may have both.
-// Every add-on is off by default, so default play is as in version 4.
-import { KINDS, LENGTHS, MIXES, RIVER, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withGardens, withOrchards } from "./tiles.js";
+// Every add-on is off by default, so default play is as in version 4. The second river (river2): a spring, a fork, two
+// branches each laid at its own open end and never joining, each ending in a pond, the pond under the smoking hill last; a
+// field with the herd of pigs scores 1 more for each finished town it touches. With the first river too, it is one river.
+import { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withGardens, withOrchards } from "./tiles.js";
 
 export const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -41,13 +43,14 @@ export const SWITCHES = {
   river: { values: [false, true], normal: false }, // the river: about a dozen tiles laid first
   abbey: { values: [false, true], normal: false }, // orchards on some plain tiles, and a keeper for each seat
   gardens: { values: [false, true], normal: false }, // the original's eight garden tiles, and a keeper for each seat (version 5)
+  river2: { values: [false, true], normal: false }, // the second river: a fork, two branches, two ponds (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens"];
+const ADDONS = ["river", "abbey", "gardens", "river2"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 export const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2"], ours: [] };
 const SETS = {
   classic: { choice: 1, meadows: true, seasons: 1, stewards: 7, length: "full", rest: "tile", mix: "original", gates: false, fields: "original", head: false, scoring: "modern" },
   ours: { choice: 3, meadows: false, seasons: 3, stewards: 4, length: "short", rest: "half", mix: "ours", gates: true, fields: "ours", head: true, scoring: "modern" },
@@ -112,7 +115,7 @@ export function shape(laid) {
   laid.forEach(([x, y, k, r], t) => KINDS[k].feats.forEach((F, f) => {
     const root = find(t * 8 + f);
     let i = info.get(root);
-    if (!i) info.set(root, (i = { kind: F.kind, tiles: 0, cells: [], markets: 0, open: 0, gates: [], towns: [], wells: 0 }));
+    if (!i) info.set(root, (i = { kind: F.kind, tiles: 0, cells: [], markets: 0, open: 0, gates: [], towns: [], wells: 0, herds: 0 }));
     if (i.cells[i.cells.length - 1] !== t) { i.cells.push(t); i.tiles++; }
     i.markets += F.market || 0;
     if (F.edges) for (const b of F.edges) { const e = (b + r) % 4; if (!g.has(key(x + DX[e], y + DY[e]))) i.open++; }
@@ -120,6 +123,7 @@ export function shape(laid) {
     if (F.gate >= 0) { const to = find(t * 8 + F.gate); if (!i.gates.includes(to)) i.gates.push(to); }
     if (F.towns) for (const tw of F.towns) { const to = find(t * 8 + tw); if (!i.towns.includes(to)) i.towns.push(to); }
     i.wells += F.well || 0;
+    i.herds += F.herd || 0;
   }));
   s = { find, info };
   SHAPES.set(laid, s);
@@ -155,18 +159,18 @@ export function freeOf(p, R, x, y, k, r, keeper = false) {
   });
 }
 const isRiver = (k) => KINDS[k].edge.includes(RIVER);
-/** Where on the river a river tile turns: 0 straight on, 1 right, 3 left, from the edge it is laid against. */
-function turnOf(k, r, inn) {
-  const out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + r) % 4).find((e) => e !== inn);
-  return out === undefined ? -1 : (out - (inn + 2) + 4) % 4;
-}
+/** Where a river tile laid against edge inn sends the river on: each other river edge, and its turn (0 straight on,
+ *  1 right, 3 left). None for a pond, two for the fork. */
+const outsOf = (k, r, inn) => KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + r) % 4).filter((e) => e !== inn).map((e) => [e, (e - (inn + 2) + 4) % 4]);
 /** Every place and turn a kind can be laid in this position: a river tile only at the river's open end, never turning
  *  the same way as the last bend. */
 function where(p, k) {
   if (!isRiver(k)) return placements(p.laid, k);
-  if (!p.mouth) return [];
-  const [x, y, inn] = p.mouth;
-  return ROTS[k].flatMap((r) => (fits(p.laid, x, y, k, r) && edgeOf(k, r, inn) === RIVER && (turnOf(k, r, inn) === 0 || turnOf(k, r, inn) !== p.bend) ? [{ at: [x, y], rot: r }] : []));
+  const taken = new Set(p.laid.map(([x, y]) => `${x},${y}`));
+  // the second river's branches never meet: no branch may run into a laid tile or another branch's open end
+  return p.mouths.flatMap(([x, y, inn, bend]) => ROTS[k].flatMap((r) => (fits(p.laid, x, y, k, r) && edgeOf(k, r, inn) === RIVER
+    && outsOf(k, r, inn).every(([e, turn]) => (turn === 0 || turn !== bend) && !taken.has(`${x + DX[e]},${y + DY[e]}`) && !p.mouths.some(([mx, my]) => mx === x + DX[e] && my === y + DY[e]))
+    ? [{ at: [x, y], rot: r }] : [])));
 }
 
 /** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds.
@@ -174,7 +178,7 @@ function where(p, k) {
  *  instead (see tally), so a meadow on its own is worth only its wells there, and only with our fields. */
 export function worth(R, i, how) {
   const rule = R.rule || {}, ours = rule.fields !== "original", older = rule.scoring === "older";
-  if (i.kind === "meadow") return (older ? 0 : (ours ? 2 : 3) * i.towns.filter((t) => R.info.get(t).open === 0).length) + (ours ? i.wells : 0);
+  if (i.kind === "meadow") { const done = i.towns.filter((t) => R.info.get(t).open === 0).length; return (older ? 0 : (ours ? 2 : 3) * done) + (ours ? i.wells : 0) + (i.herds ? done : 0); }
   const pair = older && i.kind === "town" && i.tiles === 2;
   const full = i.kind === "lane" ? i.tiles * (rule.gates !== false && i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? (pair ? 1 : 2) * (i.tiles + i.markets) : i.tiles;
   if (how === "done") return full;
@@ -256,16 +260,19 @@ export const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), M.counts) : M.counts;
     const order = planted ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
-    // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first
-    const flow = rule.river ? RIVER_KINDS.slice(1, -1).flatMap(([k, n]) => Array(n).fill(k)) : [], extra = rule.river ? flow.length + 1 : 0;
+    // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
+    // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
+    const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;
+    const flow = [...(rule.river ? tiles(RIVER_KINDS.slice(1, -1)) : []), ...(rule.river2 ? tiles(RIVER2_KINDS.slice(2, -1)) : [])];
+    const ends = rule.river2 ? [RIVER2_KINDS.at(-1)[0], ...dice.shuffle(flow), RIVER2_KINDS[1][0]] : rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [], extra = ends.length;
     // a bag of whole rounds stays whole rounds with the river in: a few fewer of the usual tiles
-    const base = full ? fullOf(rule.mix) + (rule.river ? 1 : 0) : LENGTHS[rule.length][o.seats - 2] - (extra % o.seats), total = base + extra;
+    const base = full ? fullOf(rule.mix) + (wet ? 1 : 0) : LENGTHS[rule.length][o.seats - 2] - (extra % o.seats), total = base + extra;
     // the whole box: every tile but the start, and no spares (a tile that fits nowhere is set aside and the next drawn)
-    const box = full ? counts.flatMap((c, k) => Array(c - (k === M.start && !rule.river ? 1 : 0)).fill(k)) : Array.from({ length: base }, (_, i) => order[i % order.length]);
-    const bag = [...dice.shuffle(box), ...(rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [])], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
-    const start = rule.river ? RIVER_KINDS[0][0] : M.start;
+    const box = full ? counts.flatMap((c, k) => Array(c - (k === M.start && !wet ? 1 : 0)).fill(k)) : Array.from({ length: base }, (_, i) => order[i % order.length]);
+    const bag = [...dice.shuffle(box), ...ends], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
+    const start = wet ? RIVER_KINDS[0][0] : M.start;
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, start, 0]], men: [],
-      ...(rule.river ? { river: extra, mouth: [0, 1, 0], bend: 0 } : {}), ...(keeps(rule) ? { keeper: Array(o.seats).fill(true) } : {}),
+      ...(wet ? { river: extra, mouths: [[0, 1, 0, 0]] } : {}), ...(keeps(rule) ? { keeper: Array(o.seats).fill(true) } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
@@ -315,12 +322,10 @@ export const tile = {
       p.score[s] += points;
       events.push({ kind: "score", what: i.kind, seats: [s], points, when: "now", done: i.open === 0, cells: i.cells.map((x) => [p.laid[x][0], p.laid[x][1]]) });
     }
-    if (isRiver(k)) { // the river's open end moves on, or the pond closes it
-      const inn = p.mouth[2], out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + m.rot) % 4).find((e) => e !== inn);
-      const turn = turnOf(k, m.rot, inn);
+    if (isRiver(k)) { // the river's open end moves on (the fork makes two), or a pond closes it
+      const at = p.mouths.findIndex(([x, y]) => x === m.at[0] && y === m.at[1]), [, , inn, bend] = p.mouths[at];
       p.river--;
-      p.bend = turn > 0 ? turn : p.bend;
-      p.mouth = out === undefined ? null : [m.at[0] + DX[out], m.at[1] + DY[out], (out + 2) % 4];
+      p.mouths = [...p.mouths.slice(0, at), ...outsOf(k, m.rot, inn).map(([e, turn]) => [m.at[0] + DX[e], m.at[1] + DY[e], (e + 2) % 4, turn > 0 ? turn : bend]), ...p.mouths.slice(at + 1)];
     }
     close(p, t, events);
     p.seat = (s + 1) % p.seats;

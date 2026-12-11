@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xlhRAmmikegLiQ1mF2YvW4ZPP7gwh6QHKZ3xkKVfVgI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z2WKCAXsQfuXAMpO6Q3Q8+eMn47ZcmK2yASxI7eXVCc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Masonry Melody (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -2876,6 +2876,23 @@ for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
  *  of these kinds, drawn as our orchards. The three kinds our orchards never used get their orchard version here, at the end. */
 const GARDENS = { "Town edge": 1, "Two town edges, facing": 1, "Two town edges, at a corner": 1, "Town corner with a banner": 1, "Town corner": 1, "Town on three sides": 1, "Straight road": 1, "Bending road": 1 };
 for (const name of Object.keys(GARDENS)) if (!RAW.some((x) => x[0] === `${name}, with an orchard`)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
+/** The second river (rules version 5, an option): its spring is the first river's source; its fork splits it in two, and
+ *  each branch ends in a pond, the pond under the smoking hill last of all. Our own drawings of the original's twelve. */
+const RIVER2_RAW = [
+  ["River's source", 1, null],
+  ["River fork", 1, { river: [[1, 2, 3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Pond below a town", 1, { town: [[0]], river: [[2]], meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["River bend by a town corner, with a banner", 1, { town: [[0, 1]], market: 1, river: [[2, 3]], meadow: [[5, 6], [4, 7]] }],
+  ["River below a town, a road over a bridge to its gate", 1, { town: [[0]], lane: [[2]], gate: [0], river: [[1, 3]], meadow: [[7], [2], [3, 4], [5, 6]] }],
+  ["Bending river", 1, null],
+  ["River under a town", 1, { town: [[0, 2]], river: [[1, 3]], meadow: [[7], [2], [3], [6]] }],
+  ["River bend by a herd of pigs", 1, { river: [[2, 3]], meadow: [[7, 0, 1, 2, 3, 4], [5, 6]], herd: 1 }],
+  ["River by a chapel", 1, { well: 1, river: [[1, 3]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]] }],
+  ["River bend below a road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4, 7, 0], [5, 6]] }],
+  ["River under a road, an inn by a pool", 1, { lane: [[0, 2]], river: [[1, 3]], inn: [0], meadow: [[7, 0], [1, 2], [3, 4], [5, 6]] }],
+  ["Pond under a smoking hill", 1, { river: [[2]], hill: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+];
+for (const [name, , d] of RIVER2_RAW) if (d) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -2904,12 +2921,12 @@ function compile([name, count, d]) {
   }
   (d.lane || []).forEach((edges, i) => {
     const f = feats.length;
-    feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1 });
+    feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1, ...(d.inn?.includes(i) ? { inn: 1 } : {}) });
     for (const e of edges) { edge[e] = LANE; port[e * 3 + 1] = f; }
   });
   for (const halves of d.meadow || []) {
     const f = feats.length;
-    feats.push({ kind: "meadow", halves, towns: [], well: 0 });
+    feats.push({ kind: "meadow", halves, towns: [], well: 0, ...(d.herd && !feats.some((G) => G.kind === "meadow") ? { herd: 1 } : {}) });
     for (const h of halves) port[portOf(h)] = f;
   }
   for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
@@ -2927,7 +2944,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}) };
 }
 
 const KINDS = RAW.map(compile);
@@ -2955,6 +2972,8 @@ const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
 
 /** The river tiles by name; the orchard version of each plain kind that has one. */
 const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** The second river's tiles: its spring, its fork, the rest, its two ponds (the one under the smoking hill last). */
+const RIVER2_KINDS = RIVER2_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 const variants = (list) => Object.fromEntries(Object.entries(list).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
 const ORCHARD_OF = variants(ORCHARDS);
 const GARDEN_OF = variants(GARDENS);
@@ -2983,7 +3002,7 @@ const LENGTHS = { short: [36, 45, 52, 55], normal: [48, 60, 76, 75], long: [64, 
 /** "full" (rules version 4): the whole box but its start tile, at every number of seats, as the original plays; not whole rounds. */
 const fullOf = (mix) => MIXES[mix].size - 1;
 
-$x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.RIVER = RIVER; $x.KINDS = KINDS; $x.START = START; $x.MIXES = MIXES; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.RIVER_KINDS = RIVER_KINDS; $x.ORCHARD_OF = ORCHARD_OF; $x.GARDEN_OF = GARDEN_OF; $x.withOrchards = withOrchards; $x.withGardens = withGardens; $x.evenOrder = evenOrder; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS; $x.fullOf = fullOf;
+$x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.RIVER = RIVER; $x.KINDS = KINDS; $x.START = START; $x.MIXES = MIXES; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.RIVER_KINDS = RIVER_KINDS; $x.RIVER2_KINDS = RIVER2_KINDS; $x.ORCHARD_OF = ORCHARD_OF; $x.GARDEN_OF = GARDEN_OF; $x.withOrchards = withOrchards; $x.withGardens = withGardens; $x.evenOrder = evenOrder; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS; $x.fullOf = fullOf;
 return $x; })({});
 $m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3007,8 +3026,10 @@ $m[19] = (($x) => {
 // orchard, which a player may call home instead of sending a steward, scoring what it stands in then).
 // Version 5 (ruling 200): Traditional's add-ons are the original's own. The keeper comes with the original's gardens (one
 // each of eight kinds of the box, drawn as our orchards); our orchards stay a Custom switch, and Custom may have both.
-// Every add-on is off by default, so default play is as in version 4.
-const { KINDS, LENGTHS, MIXES, RIVER, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withGardens, withOrchards } = $m[18];
+// Every add-on is off by default, so default play is as in version 4. The second river (river2): a spring, a fork, two
+// branches each laid at its own open end and never joining, each ending in a pond, the pond under the smoking hill last; a
+// field with the herd of pigs scores 1 more for each finished town it touches. With the first river too, it is one river.
+const { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, ROTS, edgeOf, evenOrder, featAt, fullOf, withGardens, withOrchards } = $m[18];
 
 const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -3029,13 +3050,14 @@ const SWITCHES = {
   river: { values: [false, true], normal: false }, // the river: about a dozen tiles laid first
   abbey: { values: [false, true], normal: false }, // orchards on some plain tiles, and a keeper for each seat
   gardens: { values: [false, true], normal: false }, // the original's eight garden tiles, and a keeper for each seat (version 5)
+  river2: { values: [false, true], normal: false }, // the second river: a fork, two branches, two ponds (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens"];
+const ADDONS = ["river", "abbey", "gardens", "river2"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2"], ours: [] };
 const SETS = {
   classic: { choice: 1, meadows: true, seasons: 1, stewards: 7, length: "full", rest: "tile", mix: "original", gates: false, fields: "original", head: false, scoring: "modern" },
   ours: { choice: 3, meadows: false, seasons: 3, stewards: 4, length: "short", rest: "half", mix: "ours", gates: true, fields: "ours", head: true, scoring: "modern" },
@@ -3100,7 +3122,7 @@ function shape(laid) {
   laid.forEach(([x, y, k, r], t) => KINDS[k].feats.forEach((F, f) => {
     const root = find(t * 8 + f);
     let i = info.get(root);
-    if (!i) info.set(root, (i = { kind: F.kind, tiles: 0, cells: [], markets: 0, open: 0, gates: [], towns: [], wells: 0 }));
+    if (!i) info.set(root, (i = { kind: F.kind, tiles: 0, cells: [], markets: 0, open: 0, gates: [], towns: [], wells: 0, herds: 0 }));
     if (i.cells[i.cells.length - 1] !== t) { i.cells.push(t); i.tiles++; }
     i.markets += F.market || 0;
     if (F.edges) for (const b of F.edges) { const e = (b + r) % 4; if (!g.has(key(x + DX[e], y + DY[e]))) i.open++; }
@@ -3108,6 +3130,7 @@ function shape(laid) {
     if (F.gate >= 0) { const to = find(t * 8 + F.gate); if (!i.gates.includes(to)) i.gates.push(to); }
     if (F.towns) for (const tw of F.towns) { const to = find(t * 8 + tw); if (!i.towns.includes(to)) i.towns.push(to); }
     i.wells += F.well || 0;
+    i.herds += F.herd || 0;
   }));
   s = { find, info };
   SHAPES.set(laid, s);
@@ -3143,18 +3166,18 @@ function freeOf(p, R, x, y, k, r, keeper = false) {
   });
 }
 const isRiver = (k) => KINDS[k].edge.includes(RIVER);
-/** Where on the river a river tile turns: 0 straight on, 1 right, 3 left, from the edge it is laid against. */
-function turnOf(k, r, inn) {
-  const out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + r) % 4).find((e) => e !== inn);
-  return out === undefined ? -1 : (out - (inn + 2) + 4) % 4;
-}
+/** Where a river tile laid against edge inn sends the river on: each other river edge, and its turn (0 straight on,
+ *  1 right, 3 left). None for a pond, two for the fork. */
+const outsOf = (k, r, inn) => KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + r) % 4).filter((e) => e !== inn).map((e) => [e, (e - (inn + 2) + 4) % 4]);
 /** Every place and turn a kind can be laid in this position: a river tile only at the river's open end, never turning
  *  the same way as the last bend. */
 function where(p, k) {
   if (!isRiver(k)) return placements(p.laid, k);
-  if (!p.mouth) return [];
-  const [x, y, inn] = p.mouth;
-  return ROTS[k].flatMap((r) => (fits(p.laid, x, y, k, r) && edgeOf(k, r, inn) === RIVER && (turnOf(k, r, inn) === 0 || turnOf(k, r, inn) !== p.bend) ? [{ at: [x, y], rot: r }] : []));
+  const taken = new Set(p.laid.map(([x, y]) => `${x},${y}`));
+  // the second river's branches never meet: no branch may run into a laid tile or another branch's open end
+  return p.mouths.flatMap(([x, y, inn, bend]) => ROTS[k].flatMap((r) => (fits(p.laid, x, y, k, r) && edgeOf(k, r, inn) === RIVER
+    && outsOf(k, r, inn).every(([e, turn]) => (turn === 0 || turn !== bend) && !taken.has(`${x + DX[e]},${y + DY[e]}`) && !p.mouths.some(([mx, my]) => mx === x + DX[e] && my === y + DY[e]))
+    ? [{ at: [x, y], rot: r }] : [])));
 }
 
 /** What a feature is worth: finished ("done"), at half, at one a tile, or nothing. A meadow by the towns it feeds.
@@ -3162,7 +3185,7 @@ function where(p, k) {
  *  instead (see tally), so a meadow on its own is worth only its wells there, and only with our fields. */
 function worth(R, i, how) {
   const rule = R.rule || {}, ours = rule.fields !== "original", older = rule.scoring === "older";
-  if (i.kind === "meadow") return (older ? 0 : (ours ? 2 : 3) * i.towns.filter((t) => R.info.get(t).open === 0).length) + (ours ? i.wells : 0);
+  if (i.kind === "meadow") { const done = i.towns.filter((t) => R.info.get(t).open === 0).length; return (older ? 0 : (ours ? 2 : 3) * done) + (ours ? i.wells : 0) + (i.herds ? done : 0); }
   const pair = older && i.kind === "town" && i.tiles === 2;
   const full = i.kind === "lane" ? i.tiles * (rule.gates !== false && i.gates.length >= 2 ? 2 : 1) : i.kind === "town" ? (pair ? 1 : 2) * (i.tiles + i.markets) : i.tiles;
   if (how === "done") return full;
@@ -3244,16 +3267,19 @@ const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), M.counts) : M.counts;
     const order = planted ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
-    // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first
-    const flow = rule.river ? RIVER_KINDS.slice(1, -1).flatMap(([k, n]) => Array(n).fill(k)) : [], extra = rule.river ? flow.length + 1 : 0;
+    // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
+    // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
+    const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;
+    const flow = [...(rule.river ? tiles(RIVER_KINDS.slice(1, -1)) : []), ...(rule.river2 ? tiles(RIVER2_KINDS.slice(2, -1)) : [])];
+    const ends = rule.river2 ? [RIVER2_KINDS.at(-1)[0], ...dice.shuffle(flow), RIVER2_KINDS[1][0]] : rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [], extra = ends.length;
     // a bag of whole rounds stays whole rounds with the river in: a few fewer of the usual tiles
-    const base = full ? fullOf(rule.mix) + (rule.river ? 1 : 0) : LENGTHS[rule.length][o.seats - 2] - (extra % o.seats), total = base + extra;
+    const base = full ? fullOf(rule.mix) + (wet ? 1 : 0) : LENGTHS[rule.length][o.seats - 2] - (extra % o.seats), total = base + extra;
     // the whole box: every tile but the start, and no spares (a tile that fits nowhere is set aside and the next drawn)
-    const box = full ? counts.flatMap((c, k) => Array(c - (k === M.start && !rule.river ? 1 : 0)).fill(k)) : Array.from({ length: base }, (_, i) => order[i % order.length]);
-    const bag = [...dice.shuffle(box), ...(rule.river ? [RIVER_KINDS.at(-1)[0], ...dice.shuffle(flow)] : [])], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
-    const start = rule.river ? RIVER_KINDS[0][0] : M.start;
+    const box = full ? counts.flatMap((c, k) => Array(c - (k === M.start && !wet ? 1 : 0)).fill(k)) : Array.from({ length: base }, (_, i) => order[i % order.length]);
+    const bag = [...dice.shuffle(box), ...ends], spare = full ? [] : dice.shuffle(Array.from({ length: SPARE }, (_, i) => order[(base + i) % order.length]));
+    const start = wet ? RIVER_KINDS[0][0] : M.start;
     const p = { style: o.style, classic: o.style !== "ours", rule, seats: o.seats, total, bag, spare, row: [], laid: [[0, 0, start, 0]], men: [],
-      ...(rule.river ? { river: extra, mouth: [0, 1, 0], bend: 0 } : {}), ...(keeps(rule) ? { keeper: Array(o.seats).fill(true) } : {}),
+      ...(wet ? { river: extra, mouths: [[0, 1, 0, 0]] } : {}), ...(keeps(rule) ? { keeper: Array(o.seats).fill(true) } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
     return p;
@@ -3303,12 +3329,10 @@ const tile = {
       p.score[s] += points;
       events.push({ kind: "score", what: i.kind, seats: [s], points, when: "now", done: i.open === 0, cells: i.cells.map((x) => [p.laid[x][0], p.laid[x][1]]) });
     }
-    if (isRiver(k)) { // the river's open end moves on, or the pond closes it
-      const inn = p.mouth[2], out = KINDS[k].feats.find((F) => F.kind === "river").edges.map((b) => (b + m.rot) % 4).find((e) => e !== inn);
-      const turn = turnOf(k, m.rot, inn);
+    if (isRiver(k)) { // the river's open end moves on (the fork makes two), or a pond closes it
+      const at = p.mouths.findIndex(([x, y]) => x === m.at[0] && y === m.at[1]), [, , inn, bend] = p.mouths[at];
       p.river--;
-      p.bend = turn > 0 ? turn : p.bend;
-      p.mouth = out === undefined ? null : [m.at[0] + DX[out], m.at[1] + DY[out], (out + 2) % 4];
+      p.mouths = [...p.mouths.slice(0, at), ...outsOf(k, m.rot, inn).map(([e, turn]) => [m.at[0] + DX[e], m.at[1] + DY[e], (e + 2) % 4, turn > 0 ? turn : bend]), ...p.mouths.slice(at + 1)];
     }
     close(p, t, events);
     p.seat = (s + 1) % p.seats;
@@ -3685,7 +3709,7 @@ return $x; })({});
 $m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "2735550e269eb04daa59b47cd1799803fb9d01457f3901f60f6df4c5d175ded9";
+const LINE = "8f9382a3d45292c4b04bf84cadde68b94a25aff6b2e62251f682d45bb52f74f4";
 const RULES = {
   banners: { version: "14", hash: "6b72eef41e793dab0d774adef5b5c75669f4129ce4847b38c8e6e7323aed8cc1" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
@@ -3694,7 +3718,7 @@ const RULES = {
   inch: { version: "15", hash: "f3c3bf4ca746259b43ffed4e7231ae54e44fea14a0964ee7a6d9fd833c887a69" },
   margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "7", hash: "d691ba9beaeb312f65697ccdd1082fb7c20e9f8cfb5323d9e036b9451797f71f" },
-  tile: { version: "5", hash: "6b61cad23f10facee642185f23aa5261cc4d73fdbd373f5e771d699ee19610c1" },
+  tile: { version: "5", hash: "8370e0cd97ccc953019170f10fecc46b2500cc0e649e5a69e89a272203d15571" },
 };
 const SHELF = {
   banners: [{ version: "13", hash: "34f430d9518b40953eb33cb6f6726d79bda41bc7b2e7149c98551e19d3bd2257" }, { version: "12", hash: "2c7d6a3cff44c0e5b3529605b9a28eebf4d48a7ca2df6c673d1a2c07768dc975" }, { version: "11", hash: "de0796a099990a45420388d5584abb578d64c1a6d96a31b9fae8491b7516c766" }, { version: "10", hash: "8d33b19a975c0a7293f31d26eb389cf55846723e9ed7f9a144ad74cd82f87cb6" }, { version: "9", hash: "fef9a93a1754aa9c88f630caa991ac98d761592d339c768e16ca8059f0520d12" }, { version: "8", hash: "267de8b5bd5683c19f8eb30d1fedbe0a1e59589467fad859642addca4e29ee6e" }],
@@ -7188,7 +7212,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "bfe2bf45";
+const BUILD = "c92d7e78";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -14416,7 +14440,7 @@ function paintTile(g, k, r, tint = null, P = tileColours()) {
   for (const F of K.feats) { // the river, under any lane that crosses it: a blue band with a darker bank, or a pool where it begins or ends
     if (F.kind !== "river") continue;
     g.beginPath();
-    if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); } else { g.moveTo(...MID[F.edges[0]]); g.lineTo(0.5, 0.5); }
+    if (F.edges.length === 2) { const [a, b] = F.edges.map((e) => MID[e]); g.moveTo(...a); g.quadraticCurveTo(...bend(F.edges), ...b); } else for (const e of F.edges) { g.moveTo(...MID[e]); g.lineTo(0.5, 0.5); } // a fork: each arm to the middle
     g.lineCap = "butt"; g.strokeStyle = P.riverEdge; g.lineWidth = 0.22; g.stroke();
     g.strokeStyle = P.river; g.lineWidth = 0.16; g.stroke();
     if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.21 : 0.12; g.beginPath(); g.arc(0.5, 0.5, pool, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); }
@@ -14440,6 +14464,9 @@ function paintTile(g, k, r, tint = null, P = tileColours()) {
     if (F.market) { g.fillStyle = P.flag; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.17); g.lineTo(ax + 0.13, ay + 0.06); g.closePath(); g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.beginPath(); g.moveTo(ax + 0.02, ay + 0.02); g.lineTo(ax + 0.02, ay + 0.22); g.stroke(); }
   }
   if (well) { g.beginPath(); g.arc(0.5, 0.5, 0.12, 0, 7); g.fillStyle = P.stone; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.arc(0.5, 0.5, 0.065, 0, 7); g.fillStyle = P.well; g.fill(); }
+  if (K.hill) { g.beginPath(); g.moveTo(0.62, 0.3); g.lineTo(0.76, 0.08); g.lineTo(0.92, 0.3); g.closePath(); g.fillStyle = P.wall; g.fill(); g.fillStyle = P.stone; g.beginPath(); g.arc(0.76, 0.05, 0.035, 0, 7); g.fill(); } // a smoking hill by the pond
+  const herd = K.feats.find((F) => F.herd);
+  if (herd) { const [hx, hy] = meadowSpot(herd, 0.2); g.fillStyle = P.fruit; for (const [dx, dy] of [[0, 0], [0.07, 0.04], [-0.06, 0.05], [0.02, 0.09]]) { g.beginPath(); g.ellipse(hx + dx, hy + dy, 0.03, 0.02, 0, 0, 7); g.fill(); } } // a herd of pigs in its field
   const orchard = K.feats.findIndex((F) => F.kind === "orchard");
   if (orchard >= 0) { // three round trees with fruit, in the tile's meadow
     const [ox, oy] = anchorOf(k, orchard);
@@ -15359,11 +15386,13 @@ const TABLE = createTable({
     { key: "river", label: "River", normal: SWITCHES.river.normal, values: [[false, "Off"], [true, "On, laid first"]] },
     { key: "abbey", label: "Orchards and keepers", normal: SWITCHES.abbey.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "gardens", label: "Gardens and keepers", normal: SWITCHES.gardens.normal, values: [[false, "Off"], [true, "On, the traditional eight"]] },
+    { key: "river2", label: "Forked river", normal: SWITCHES.river2.normal, values: [[false, "Off"], [true, "On, laid first"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
   expansions: [
     { key: "river", label: "River", note: "Twelve river tiles are laid first, from its source to a pond, each at the river's open end and never bending the same way twice running. Then the usual game goes on round it." },
     { key: "gardens", label: "Keepers", note: "Eight tiles of the box carry an orchard. Each player also has one keeper, sent to a chapel or an orchard instead of a steward, and called home on a later turn, instead of sending a steward, to score what it stands in." },
+    { key: "river2", label: "Forked river", note: "Twelve more river tiles, laid first: from a spring to a fork, then along either branch, the two never meeting, each ending in a pond, the pond under the smoking hill last. A field with the herd of pigs scores 1 more for each finished town. With the River too, it is one river." },
   ],
   expansionsFor: (style) => style === "classic",
   choices: [
@@ -15464,13 +15493,14 @@ const TABLE = createTable({
     const hints = !p || hintsOn(p), orig = r.fields === "original", older = r.scoring === "older";
     return [
     "Early: this is a first playable version. Where the device can draw it, the countryside stands on a table in 3D; the flat board is in Settings.",
-    say(`Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: road to road, town to town, field to field${r.river ? ", river to river" : ""}. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`),
+    say(`Each turn, ${r.choice > 1 ? `choose one of ${r.choice} tiles face up` : "take the tile drawn"} and lay it beside the countryside so that every edge matches the edge it meets: road to road, town to town, field to field${r.river || r.river2 ? ", river to river" : ""}. Lit places on the board show where it fits; tap one, tap it again to turn the tile, or use the list.`),
     `Then you may send one of your stewards (${r.stewards} each) to a road, town${r.meadows ? ", field" : ""} or chapel on the tile you laid, if nobody has one in it yet. Joining tiles later can bring two players into one feature.`,
     `A road is finished when both its ends stop, at a junction, a chapel${r.gates === false ? "" : ", a town's gate"} or by meeting itself. It scores 1 a tile${r.gates === false ? "" : ", or 2 a tile when it runs between two different towns' gates"}.`,
     older ? "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag); a town of only two tiles scores 1 a tile." : "A town is finished when its wall is closed. It scores 2 a tile and 2 for each banner (the blue flag).",
     "A chapel scores 1 for itself and 1 for each of the 8 tiles round it; with all 8 laid, it scores 9 at once.",
     ...(keeps(r) ? [`An orchard, a ring of fruit trees in the field of ${r.gardens && !r.abbey ? "eight tiles of the box" : "some plain tiles"}, scores exactly as a chapel does. It touches no edge, so nothing joins to it, and only a keeper may stand in it.`] : []),
-    ...(r.river ? ["The river: twelve river tiles are laid first, one at the river's open end each turn, from its source to a pond. A river tile never bends the same way as the last bend. No one stands in the river and it scores nothing; the usual tiles are laid round it afterwards."] : []),
+    ...(r.river2 ? [`The forked river: ${r.river ? "both rivers' tiles but one spring and one pond are" : "twelve river tiles are"} laid first, one each turn, at an open end of the river: from its spring to the fork, then along either branch. No river tile bends the same way as the last bend on its branch, and the two branches never meet. Each branch ends in a pond; the pond under the smoking hill comes last. A tile that fits no open end is set aside. No one stands in the river. A field with the herd of pigs scores 1 more for each finished town it touches.`] : []),
+    ...(r.river && !r.river2 ? ["The river: twelve river tiles are laid first, one at the river's open end each turn, from its source to a pond. A river tile never bends the same way as the last bend. No one stands in the river and it scores nothing; the usual tiles are laid round it afterwards."] : []),
     "Whoever has most stewards in a finished feature scores it; tied players each score in full. Its stewards then come home.",
     ...(keeps(r) ? ["Each player also has one keeper, shown in a pale ring. Send it, instead of a steward, to a chapel or an orchard on the tile you lay. On a later turn, instead of sending a steward, you may call it home: it scores what the chapel or orchard is worth then (1 for itself and 1 for each tile round it, or 9 when all 8 are laid), for you alone, and can be sent again. Choose the keeper or Call the keeper home in the list beside the stewards."] : []),
     ...(r.meadows ? [older ? "Fields score only at the end: each finished town pays 4 to whoever has most stewards in all the fields that touch it. A steward in a field stays there all game." : orig ? "Fields score only at the end: 3 for each finished town the field touches, to whoever has most stewards there. Chapels in a field add nothing. A steward in a field stays there all game." : "Fields score only at the end: 2 for each finished town the field touches and 1 for each chapel in it, to whoever has most stewards there. A steward in a field stays there all game."] : []),
@@ -15479,7 +15509,7 @@ const TABLE = createTable({
     `At the end, unfinished roads, towns and chapels${keeps(r) ? " and orchards" : ""} with stewards score ${r.rest === "tile" ? "1 a tile (a town also 1 for each banner)" : r.rest === "half" ? "half, rounded down" : "nothing"}. The final scoring is shown one feature at a time, towns first and fields last, with a Skip button. The most points wins; a tie is shared.`,
     `Before you lay a tile, the panel says what it would score, for you and for everyone${hints ? ", and warns you when it would leave a steward of yours where no tile left can finish its feature. Suggest a move shows what the hard bot would do, and why" : ""}. A tile that fits nowhere is set aside${r.length === "full" ? "" : " and a spare takes its place, so everyone lays as many tiles"}. Tiles left by kind are in the menu.`,
     ...(r.meadows && hints ? ["Show fields tints each field a colour of its own, with a plate giving what it is worth now and who leads it."] : []),
-    ...(classic && !r.river && !keeps(r) ? ["Traditional may add a river and keepers: choose them under Expansions before you begin."] : []),
+    ...(classic && !r.river && !r.river2 && !keeps(r) ? ["Traditional may add rivers and keepers: choose them under Expansions before you begin."] : []),
     `Keys: Tab and arrows choose, R turns the tile, Enter lays it${hints ? ", H suggests a move" : ""}${r.meadows && hints ? ", M shows the fields" : ""}. Drag the board to move it; the wheel, two fingers or plus and minus zoom.`,
   ]; },
   // the end: the final scoring, one feature at a time (display only: the totals above are the game's own)
