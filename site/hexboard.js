@@ -105,7 +105,7 @@ export function hexBoard(T, stage, o) {
   let worn = get(STYLE_KEY) || "war";
   const ground = (i) => o.ground(i, worn);
   // weak devices by their own account (2 GB or less, under 4 cores, data saver) open flat; the rest are timed as they open
-  const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData || !!get(SLOW);
+  const weak = firstKind() !== "desktop" /* p148: the desktop app opens in relief on any new install; its boards are still timed while they open and step down if they drag */ && (navigator.deviceMemory <= 2 || navigator.hardwareConcurrency < 4 || !!navigator.connection?.saveData) || !!get(SLOW);
   // tier hook: the tier this board opens at, from where the page runs and what the device can do; Flat is the Flat look
   const store = keeper(), chose3d = !!LOOKS[kept] && kept !== "flat", tierOf = (kind) => openTier({ kind, store, weak, chose3d, able: canHigh });
   let kind = firstKind(), tier = tierOf(kind);

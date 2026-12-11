@@ -8,14 +8,14 @@ const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uShore,uEdge; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16];
-uniform float uRimOne,uHillMark; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uRimOne,uHillMark,uSmooth; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -28,6 +28,7 @@ float top(int id){ return id<=0?0.:tab(id,1).r*255./32.*uUnit; }
 vec2 plane(vec2 uv,float Z){ float Y=(uv.y*(1.-uQ*Z*uTilt.x)+Z*uTilt.y)/max(.02,uTilt.x+uQ*uv.y*uTilt.y), X=uv.x*(1.-uQ*(Y*uTilt.y+Z*uTilt.x));
   return uC+vec2(X*uYaw.x+Y*uYaw.y,-X*uYaw.y+Y*uYaw.x)/uS; }
 float ht(vec2 p){ return texture(uHt,p/uSize).r*255.; }
+float edgeD(vec2 p){ return texture(uEdge,p/uSize).r*255./255.*uCell*.5; } // p148: map pixels to the nearest cell edge, from a picture made once (edgeField), so a line can be soft
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
 #ifdef FINE
@@ -83,10 +84,13 @@ vec3 face(vec2 p,int id,float foot){
   if(kd==1&&uWater>0.){ float sd=texture(uShore,p/uSize).r,shelf=1.-smoothstep(0.,.85,sd);
     c=mix(c,dot(c,vec3(.3,.59,.11))*vec3(.62,.9,1.12),.35); c=mix(c*vec3(.66,.78,.88),mix(c,vec3(.52,.76,.8),.22),shelf); // water's own blue whatever the style's sea; deep away from the land, a paler shelf along the coast
     c*=1.+.07*(nz(p*vec2(.03,.05))-.5)+.04*(nz(p*.11+3.)-.5); // slow swells across the cells, so it reads as water, not tiles
-    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.015,.06,sd))); } // a pale line of foam where it meets the land
+    float rip=sin((sd*16.-.6*nz(p*.05))*6.2832); c*=1.+.045*rip*smoothstep(.04,.14,sd)*(1.-smoothstep(.3,.8,sd)); // p148: swell lines that follow the coast, fading out to sea
+    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.012,.05+.04*nz(p*.22),sd))); } // a pale line of foam where it meets the land, broken up
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
-    c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+    c*=mix(1.,kd==2?.88+.16*fm:kd==3?.74+.3*fm:kd==5?1.03-.12*fm:.9+.15*fm,rim); // p148: calmer, the ground's pattern a shade less loud
+    if(a.a<.99){ vec3 bio=kd==2?vec3(.86,.78,.38):kd==3?vec3(.72,.42,.3):kd==4?vec3(.9,.78,.5):kd==5?vec3(.92,.92,.86):kd==6?vec3(.52,.5,.5):vec3(.36,.5,.3); c=mix(c,bio*dot(c,vec3(.3,.59,.11))*1.5,.13*rim); } // p148: a biome tint under an owner's colour: wheat, clay, sand, salt, rock, hill-green, so the land still reads
+    if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
   if(uHillMark>0.&&kd==7){ float cp=uCell*.476/(foot*uDpr),lw=1.1/cp,on=0.; vec2 qh=q/.476; // p90: a hill is two small carets in ink, the land's own colour kept; at the smallest only a shade. qh: 1 at a hex's rim (the cell picture's R is 2.1 hexes)
     for(int j=0;j<2;j++){ vec2 h=qh-(j==0?vec2(-.3,.16):vec2(.26,-.14)); float ax=abs(h.x); if(ax<.32) on=max(on,1.-smoothstep(lw*.5,lw*1.3,abs(h.y+.13-1.15*ax)/1.52)); }
     c*=.93; c=mix(c,uInk,uHillMark*.5*on*smoothstep(4.,8.,cp)); }
@@ -98,6 +102,8 @@ vec3 face(vec2 p,int id,float foot){
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
+  float zo=1.-smoothstep(9.,22.,uCell*uS); // p148: zoomed out, the board turns to a paper map: colour eased toward the page, a fibre to the paper, ink a little stronger
+  if(zo>0.){ float l=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(c,vec3(l),.25)*vec3(1.02,.98,.9),zo*.6); c*=1.+zo*.09*(nz(p*.9)-.5)+zo*.05*(nz(p*vec2(.07,.9))-.5); }
   c*=1.+.07*uSurf.x*(grain(p*1.5)-.5); // paper
   if(uMore.y>0.) c*=1.+uMore.y*(.06*sin(p.y*.55+nz(p*vec2(.018,.06))*14.)-.03*nz(p*vec2(.05,.5))); // wood grain
   float wet=b.b; c=mix(c,c*c*1.15,wet*.55); // fresh ink is deeper
@@ -129,9 +135,14 @@ vec3 face(vec2 p,int id,float foot){
   for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
   if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
-    if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
+    // p148: the lines are soft, from the distance to the edge, not from six probes: one pixel of ramp at either side of each band
+    float ed=edgeD(p),aa=max(foot*.9,.35),nr=1.-smoothstep(r1-aa,r1+aa,ed),wo=1.-smoothstep(r2-aa,r2+aa,ed);
+    if(owned&&uSmooth>0.&&ed<r2*2.){ // p148: the outline rounded: how much of a ring round the point lies in another nation's land, so a hex's corner is a curve and the edge no staircase
+      float rr=max(r2*.9,1.),sm=0.; for(int i=0;i<8;i++){ float t=float(i)*.7854+.39; int n=idSoft(p+vec2(cos(t),sin(t))*rr); if(n<=0||abs(tab(n,0).a-a.a)>.002) sm+=1.; }
+      sm/=8.; nr=mix(nr,smoothstep(.2,.38,sm),uSmooth); wo=mix(wo,smoothstep(0.,.12,sm),uSmooth); }
+    if(owned){ vec3 A=uInk*.5,B=mix(c,uPale,dark?.9:.6); c=mix(c,dark?mix(A,B,nr):mix(B,A,nr),wo); }
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
-    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,near?line:mix(line,a.rgb,.55),near?.42:.15); } }
+    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,mix(mix(line,a.rgb,.55),line,nr),mix(.15,.42,nr)*wo); } }
   else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.476:.16); // a style may draw the line between cells as wire or light
   if(land) c=mix(c,uLand,own?.6:.92);
   }
@@ -251,6 +262,35 @@ export function shoreField(m, cells, reach = 1.8) {
   return out;
 }
 
+/**
+ * p148: for every point of a cell picture m ({ w, h, ids, R }), how far it is from the nearest edge between two cells (or a cell and
+ * the table), as bytes: 0 on an edge, 255 half a cell radius away or more. A two-pass chamfer walk (3 and 4) from the edge pixels, made
+ * once; the painter draws soft lines from it. Pure, so it is tested without a screen.
+ */
+export function edgeField(m) {
+  const { w, h, ids } = m, n = w * h, BIG = 1e9, d = new Float32Array(n).fill(BIG);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x, id = ids[k];
+    if (x < w - 1 && ids[k + 1] !== id) d[k] = d[k + 1] = 0;
+    if (y < h - 1 && ids[k + w] !== id) d[k] = d[k + w] = 0;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; let v = d[k];
+    if (x > 0) v = Math.min(v, d[k - 1] + 3);
+    if (y > 0) { v = Math.min(v, d[k - w] + 3); if (x > 0) v = Math.min(v, d[k - w - 1] + 4); if (x < w - 1) v = Math.min(v, d[k - w + 1] + 4); }
+    d[k] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x; let v = d[k];
+    if (x < w - 1) v = Math.min(v, d[k + 1] + 3);
+    if (y < h - 1) { v = Math.min(v, d[k + w] + 3); if (x < w - 1) v = Math.min(v, d[k + w + 1] + 4); if (x > 0) v = Math.min(v, d[k + w - 1] + 4); }
+    d[k] = v;
+  }
+  const out = new Uint8Array(n), far = Math.max(1, m.R * 0.5 * 3);
+  for (let k = 0; k < n; k++) out[k] = Math.min(255, Math.round((d[k] / far) * 255));
+  return out;
+}
+
 export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -329,6 +369,7 @@ export class Painter {
     this.rows = Math.ceil((m.n + 1) / 64);
     this.table = new Uint8Array(256 * this.rows * 4);
     this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST)];
+    this.textures.push(make(6, g.R8, m.w, m.h, g.RED, edgeField(m), g.LINEAR)); // p148: the distance to the nearest cell edge
   }
   /**
    * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
@@ -376,7 +417,7 @@ export class Painter {
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
     g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
     if (o.table) { const T = o.table, f = feltOf(st.baize); g.uniform4f(u.uFelt, ...T.felt); g.uniform4f(u.uRail, T.rail, T.round, T.rise, T.rule); f3("uFeltLo", f.lo); f3("uFeltHi", f.hi); } // p126: the table, its cloth the style's (or the look's)
-    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2);
+    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uEdge, 6); g.uniform1f(u.uSmooth, 1);
     if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);

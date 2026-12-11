@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8JQ1SIDaK49taK1zXaveQl9Um/qs+GP0CZtMoTs3Vrc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4fE6CauFEDoFvZubFXM4bpisnkoyCMfVhn4CvMEEzQo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>The world map · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -1023,7 +1023,9 @@ function ears(pts) {
     let cut = false;
     for (let i = 0; i < idx.length; i++) {
       const ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length], a = pts[ia], b = pts[ib], c = pts[ic];
-      if (turn(a, b, c) <= 0) continue; // a hollow corner is no ear
+      const tn = turn(a, b, c);
+      if (tn === 0) { idx.splice(i, 1); cut = true; break; } // a straight-through corner has no area: drop it, nothing is lost
+      if (tn < 0) continue; // a hollow corner is no ear
       let clear = true;
       for (const k of idx) {
         if (k === ia || k === ib || k === ic) continue;
@@ -1668,14 +1670,14 @@ const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uId,uHt,uTab,uShore; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
+uniform sampler2D uId,uHt,uTab,uShore,uEdge; uniform float uWater; uniform vec2 uSize,uView,uMid,uC,uYaw,uTilt,uLight; uniform float uS,uQ,uDpr,uMost,uUnit,uRelief,uTime,uPat,uCell,uBev,uSlab,uTable,uTall,uK,uShade; uniform vec3 uSun,uRule,uMark; uniform vec4 uWin,uSurf,uWash,uRim,uCont,uMore,uSea,uGrade; uniform vec2 uWoodK; uniform vec3 uTone;${SHADE}
 #ifdef MARCH
 uniform float uSunK;
 #endif
 float dep(vec2 p,float z){ vec2 d=(p-uC)*uS; float D=(d.x*uYaw.y+d.y*uYaw.x)*uTilt.y+z*uTilt.x; return .5-.5*uK*D/(1.-uQ*D); }
 uniform vec3 uInk,uPale,uWall,uGlow,uLand; out vec4 o;
 uniform float uOwnRim; uniform vec3 uSeat[16];
-uniform float uRimOne,uHillMark; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
+uniform float uRimOne,uHillMark,uSmooth; // p90 (Rhapsody of Realms, ruling 174): one rim where owners differ and none inside; hills as a pen mark, not a lump // reading hook (p10-reading): an owner shown as each tile's rim and sides, so the land itself still reads
 vec3 seatOf(float aa){ return uSeat[min(((int(aa*255.+.5)-20)*154)%211,15)]; }
 int raw(ivec2 t){ if(t.x<0||t.y<0||t.x>=int(uSize.x)||t.y>=int(uSize.y)) return 0; vec4 v=texelFetch(uId,t,0); return int(v.r*255.+.5)+256*int(v.g*255.+.5); }
 int idAt(vec2 p){ return raw(ivec2(floor(p))); }
@@ -1688,6 +1690,7 @@ float top(int id){ return id<=0?0.:tab(id,1).r*255./32.*uUnit; }
 vec2 plane(vec2 uv,float Z){ float Y=(uv.y*(1.-uQ*Z*uTilt.x)+Z*uTilt.y)/max(.02,uTilt.x+uQ*uv.y*uTilt.y), X=uv.x*(1.-uQ*(Y*uTilt.y+Z*uTilt.x));
   return uC+vec2(X*uYaw.x+Y*uYaw.y,-X*uYaw.y+Y*uYaw.x)/uS; }
 float ht(vec2 p){ return texture(uHt,p/uSize).r*255.; }
+float edgeD(vec2 p){ return texture(uEdge,p/uSize).r*255./255.*uCell*.5; } // p148: map pixels to the nearest cell edge, from a picture made once (edgeField), so a line can be soft
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
 #ifdef FINE
@@ -1743,10 +1746,13 @@ vec3 face(vec2 p,int id,float foot){
   if(kd==1&&uWater>0.){ float sd=texture(uShore,p/uSize).r,shelf=1.-smoothstep(0.,.85,sd);
     c=mix(c,dot(c,vec3(.3,.59,.11))*vec3(.62,.9,1.12),.35); c=mix(c*vec3(.66,.78,.88),mix(c,vec3(.52,.76,.8),.22),shelf); // water's own blue whatever the style's sea; deep away from the land, a paler shelf along the coast
     c*=1.+.07*(nz(p*vec2(.03,.05))-.5)+.04*(nz(p*.11+3.)-.5); // slow swells across the cells, so it reads as water, not tiles
-    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.015,.06,sd))); } // a pale line of foam where it meets the land
+    float rip=sin((sd*16.-.6*nz(p*.05))*6.2832); c*=1.+.045*rip*smoothstep(.04,.14,sd)*(1.-smoothstep(.3,.8,sd)); // p148: swell lines that follow the coast, fading out to sea
+    c=mix(c,vec3(.93,.96,.94),.6*(1.-smoothstep(.012,.05+.04*nz(p*.22),sd))); } // a pale line of foam where it meets the land, broken up
   if(kd>1){ float sd=t2.g,rim=kd>5?1.:smoothstep(.93,.78,max(abs(q.x),abs(q.x)*.5+abs(q.y)*.866)/.866); fm=form(kd,p,q,sd);
     g+=vec2(form(kd,p+vec2(1.,0.),q+vec2(1.,0.)/uCell,sd)-fm,form(kd,p+vec2(0.,1.),q+vec2(0.,1.)/uCell,sd)-fm)*rim*(kd==3?.5:kd>5?.2:.16);
-    c*=mix(1.,kd==2?.84+.24*fm:kd==3?.66+.42*fm:kd==5?1.04-.16*fm:.86+.22*fm,rim); if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
+    c*=mix(1.,kd==2?.88+.16*fm:kd==3?.74+.3*fm:kd==5?1.03-.12*fm:.9+.15*fm,rim); // p148: calmer, the ground's pattern a shade less loud
+    if(a.a<.99){ vec3 bio=kd==2?vec3(.86,.78,.38):kd==3?vec3(.72,.42,.3):kd==4?vec3(.9,.78,.5):kd==5?vec3(.92,.92,.86):kd==6?vec3(.52,.5,.5):vec3(.36,.5,.3); c=mix(c,bio*dot(c,vec3(.3,.59,.11))*1.5,.13*rim); } // p148: a biome tint under an owner's colour: wheat, clay, sand, salt, rock, hill-green, so the land still reads
+    if(kd==5) c=mix(c,vec3(.96,.97,.95),.35*rim*(1.-fm)*grain(floor(q*3.6+sd)*7.)); }
   if(uHillMark>0.&&kd==7){ float cp=uCell*.476/(foot*uDpr),lw=1.1/cp,on=0.; vec2 qh=q/.476; // p90: a hill is two small carets in ink, the land's own colour kept; at the smallest only a shade. qh: 1 at a hex's rim (the cell picture's R is 2.1 hexes)
     for(int j=0;j<2;j++){ vec2 h=qh-(j==0?vec2(-.3,.16):vec2(.26,-.14)); float ax=abs(h.x); if(ax<.32) on=max(on,1.-smoothstep(lw*.5,lw*1.3,abs(h.y+.13-1.15*ax)/1.52)); }
     c*=.93; c=mix(c,uInk,uHillMark*.5*on*smoothstep(4.,8.,cp)); }
@@ -1758,6 +1764,8 @@ vec3 face(vec2 p,int id,float foot){
   if(uMark.x>0.){ float sl=length(g); if(sl>.04){ vec2 dn=g/sl; c=mix(c,uInk,uMark.x*smoothstep(.05,.28,sl)*hatch(dot((p-uC)*uS,vec2(-dn.y,dn.x)),4.5)); } } // slopes as pen strokes down the hill c=mix(c,vec3(1.,.97,.9),.30*smoothstep(78.,118.,ht(p))*uRelief);
   if(uCont.a>0.){ float h=ht(p),w=max(length(g)*25.*foot*uDpr,.03),d=abs(fract(h/uMore.z+.5)-.5)*uMore.z,on=uCont.a*smoothstep(30.,33.,h)*smoothstep(.004,.03,length(g))*(a.a<.99?.3:1.); // lit lines along the heights, above the plain, faint over owned land
     c=mix(c,uCont.rgb,on*(1.-smoothstep(.3*w,1.1*w,d)))+uCont.rgb*on*(a.a<.99?0.:.16)*exp(-d/(3.*w)); } // and a soft glow beside them, made here (no glow pass)
+  float zo=1.-smoothstep(9.,22.,uCell*uS); // p148: zoomed out, the board turns to a paper map: colour eased toward the page, a fibre to the paper, ink a little stronger
+  if(zo>0.){ float l=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(c,vec3(l),.25)*vec3(1.02,.98,.9),zo*.6); c*=1.+zo*.09*(nz(p*.9)-.5)+zo*.05*(nz(p*vec2(.07,.9))-.5); }
   c*=1.+.07*uSurf.x*(grain(p*1.5)-.5); // paper
   if(uMore.y>0.) c*=1.+uMore.y*(.06*sin(p.y*.55+nz(p*vec2(.018,.06))*14.)-.03*nz(p*vec2(.05,.5))); // wood grain
   float wet=b.b; c=mix(c,c*c*1.15,wet*.55); // fresh ink is deeper
@@ -1789,9 +1797,14 @@ vec3 face(vec2 p,int id,float foot){
   for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r2); if(n!=id){ edge=true; if(n<=0||int(tab(n,2).r*255.+.5)!=1) dry=true; float o2=tab(max(n,0),0).a; if(n<=0||abs(o2-a.a)>.002){ own=true; if(n>0&&o2<.99) them=true; if(n>0&&o2>.99&&dot(tab(n,0).rgb,vec3(.3,.6,.1))<.42) dark=true; } if(n>0){ float m=tab(n,1).a; if((m>.99)!=(b.a>.99)) own=true; else if(abs(m-b.a)>.002) land=true; } } }
   if(kd==1&&uWater>0.&&!dry) edge=false; // p76: no line between two cells of sea
   if(own){ bool near=false; float r1=owned?max(w*1.5,min(px*1.8,uCell*.11)):w*1.5; for(int i=0;i<6;i++){ float t=float(i)*1.0471976; int n=idSoft(p+vec2(cos(t),sin(t))*r1); if(n!=id) near=true; }
-    if(owned) c=near!=dark?uInk*.5:mix(c,uPale,dark?.9:.6);
+    // p148: the lines are soft, from the distance to the edge, not from six probes: one pixel of ramp at either side of each band
+    float ed=edgeD(p),aa=max(foot*.9,.35),nr=1.-smoothstep(r1-aa,r1+aa,ed),wo=1.-smoothstep(r2-aa,r2+aa,ed);
+    if(owned&&uSmooth>0.&&ed<r2*2.){ // p148: the outline rounded: how much of a ring round the point lies in another nation's land, so a hex's corner is a curve and the edge no staircase
+      float rr=max(r2*.9,1.),sm=0.; for(int i=0;i<8;i++){ float t=float(i)*.7854+.39; int n=idSoft(p+vec2(cos(t),sin(t))*rr); if(n<=0||abs(tab(n,0).a-a.a)>.002) sm+=1.; }
+      sm/=8.; nr=mix(nr,smoothstep(.2,.38,sm),uSmooth); wo=mix(wo,smoothstep(0.,.12,sm),uSmooth); }
+    if(owned){ vec3 A=uInk*.5,B=mix(c,uPale,dark?.9:.6); c=mix(c,dark?mix(A,B,nr):mix(B,A,nr),wo); }
     // beside owned land only the owned side draws the edge, so the ink meets the ground as it is
-    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,near?line:mix(line,a.rgb,.55),near?.42:.15); } }
+    else if(!them){ float l=dot(a.rgb,vec3(.3,.6,.1)); vec3 line=l>.36?uInk:uPale; c=mix(c,mix(mix(line,a.rgb,.55),line,nr),mix(.15,.42,nr)*wo); } }
   else if(edge) c=uRim.a>0.?mix(c,uRim.rgb,uRim.a):mix(c,uInk,b.a<.99?.476:.16); // a style may draw the line between cells as wire or light
   if(land) c=mix(c,uLand,own?.6:.92);
   }
@@ -1911,6 +1924,35 @@ function shoreField(m, cells, reach = 1.8) {
   return out;
 }
 
+/**
+ * p148: for every point of a cell picture m ({ w, h, ids, R }), how far it is from the nearest edge between two cells (or a cell and
+ * the table), as bytes: 0 on an edge, 255 half a cell radius away or more. A two-pass chamfer walk (3 and 4) from the edge pixels, made
+ * once; the painter draws soft lines from it. Pure, so it is tested without a screen.
+ */
+function edgeField(m) {
+  const { w, h, ids } = m, n = w * h, BIG = 1e9, d = new Float32Array(n).fill(BIG);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x, id = ids[k];
+    if (x < w - 1 && ids[k + 1] !== id) d[k] = d[k + 1] = 0;
+    if (y < h - 1 && ids[k + w] !== id) d[k] = d[k + w] = 0;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; let v = d[k];
+    if (x > 0) v = Math.min(v, d[k - 1] + 3);
+    if (y > 0) { v = Math.min(v, d[k - w] + 3); if (x > 0) v = Math.min(v, d[k - w - 1] + 4); if (x < w - 1) v = Math.min(v, d[k - w + 1] + 4); }
+    d[k] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x; let v = d[k];
+    if (x < w - 1) v = Math.min(v, d[k + 1] + 3);
+    if (y < h - 1) { v = Math.min(v, d[k + w] + 3); if (x < w - 1) v = Math.min(v, d[k + w + 1] + 4); if (x > 0) v = Math.min(v, d[k + w - 1] + 4); }
+    d[k] = v;
+  }
+  const out = new Uint8Array(n), far = Math.max(1, m.R * 0.5 * 3);
+  for (let k = 0; k < n; k++) out[k] = Math.min(255, Math.round((d[k] / far) * 255));
+  return out;
+}
+
 class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -1989,6 +2031,7 @@ class Painter {
     this.rows = Math.ceil((m.n + 1) / 64);
     this.table = new Uint8Array(256 * this.rows * 4);
     this.textures = [make(0, g.RG8, m.w, m.h, g.RG, new Uint8Array(m.ids.buffer), g.NEAREST), make(1, g.R8, m.hw, m.hh, g.RED, m.height, g.LINEAR), make(2, g.RGBA8, 256, this.rows, g.RGBA, this.table, g.NEAREST)];
+    this.textures.push(make(6, g.R8, m.w, m.h, g.RED, edgeField(m), g.LINEAR)); // p148: the distance to the nearest cell edge
   }
   /**
    * p76 (desktop): how far each point of the board is from land, in one picture made once (0 on the coast, 255 a little over two
@@ -2036,7 +2079,7 @@ class Painter {
     f4("uRim", sf.rim); f4("uCont", sf.contour); f4("uSea", sf.sea); g.uniform4f(u.uMore, sf.own, sf.wood, sf.spacing, st.grid); g.uniform4f(u.uGrade, ...o.style.grade); g.uniform3f(u.uTone, st.tone[0] / 255, st.tone[1] / 255, st.tone[2] / 255);
     g.uniform3f(u.uRule, st.rule[0] / 255, st.rule[1] / 255, st.rule[2] / 255); g.uniform2f(u.uWoodK, st.wood[0], st.wood[1]);
     if (o.table) { const T = o.table, f = feltOf(st.baize); g.uniform4f(u.uFelt, ...T.felt); g.uniform4f(u.uRail, T.rail, T.round, T.rise, T.rule); f3("uFeltLo", f.lo); f3("uFeltHi", f.hi); } // p126: the table, its cloth the style's (or the look's)
-    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2);
+    g.uniform1i(u.uId, 0); g.uniform1i(u.uHt, 1); g.uniform1i(u.uTab, 2); g.uniform1i(u.uEdge, 6); g.uniform1f(u.uSmooth, 1);
     if (u.uWater) { g.uniform1f(u.uWater, o.water && this.shoreTex ? 1 : 0); g.uniform1i(u.uShore, 5); if (this.shoreTex) { g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, this.shoreTex); } } // p76
     g.uniform2f(u.uSize, m.w, m.h); g.uniform2f(u.uView, cam.W, cam.H); g.uniform2f(u.uMid, cam.mx, cam.my); g.uniform2f(u.uC, cam.cx, cam.cy);
     g.uniform2f(u.uYaw, cam.cw, cam.sw); g.uniform2f(u.uTilt, cam.ct, cam.st); g.uniform2f(u.uLight, o.style.sun[0], o.style.sun[1]);
@@ -2051,7 +2094,7 @@ class Painter {
   destroy() { this.g.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
 
-$x.joinSea = joinSea; $x.shoreField = shoreField; $x.Painter = Painter;
+$x.joinSea = joinSea; $x.shoreField = shoreField; $x.edgeField = edgeField; $x.Painter = Painter;
 return $x; })({});
 $m[14] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3603,6 +3646,67 @@ class Dressing {
 
 $x.capoModels = capoModels; $x.Dressing = Dressing;
 return $x; })({});
+$m[22] = (($x) => {
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Outlines that cross or touch themselves, made into simple loops. The land's triangles come from ear clipping (kit.js ears),
+// which only holds for a simple outline; the real world's rings, once their corners are rounded, cross themselves here and
+// there (Greenland's coast most of all), and a crossed ring clipped as it stands leaves grey wedges and gaps.
+
+const key = (p) => p[0] + "," + p[1];
+const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** The ring with a shared point put into both of any two sides that cross. Returns a new ring of the same shape. */
+function cut(ring) {
+  const n = ring.length;
+  if (n < 4) return ring;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of ring) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  const cols = Math.max(1, Math.min(256, Math.round(Math.sqrt(n)))), w = (x1 - x0) / cols || 1, h = (y1 - y0) / cols || 1;
+  const cell = (v, o, s) => Math.max(0, Math.min(cols - 1, Math.floor((v - o) / s)));
+  const grid = Array.from({ length: cols * cols }, () => []);
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n];
+    const cx0 = cell(Math.min(a[0], b[0]), x0, w), cx1 = cell(Math.max(a[0], b[0]), x0, w), cy0 = cell(Math.min(a[1], b[1]), y0, h), cy1 = cell(Math.max(a[1], b[1]), y0, h);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) grid[cy * cols + cx].push(i);
+  }
+  const ins = new Map(), seen = new Int32Array(n).fill(-1);
+  const add = (i, t, pt) => { if (!ins.has(i)) ins.set(i, []); ins.get(i).push([t, pt]); };
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n];
+    const cx0 = cell(Math.min(a[0], b[0]), x0, w), cx1 = cell(Math.max(a[0], b[0]), x0, w), cy0 = cell(Math.min(a[1], b[1]), y0, h), cy1 = cell(Math.max(a[1], b[1]), y0, h);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const j of grid[cy * cols + cx]) {
+      if (j <= i + 1 || (i === 0 && j === n - 1) || seen[j] === i) continue;
+      seen[j] = i;
+      const c = ring[j], d = ring[(j + 1) % n];
+      const o1 = turn(a, b, c), o2 = turn(a, b, d), o3 = turn(c, d, a), o4 = turn(c, d, b);
+      if (!(o1 * o2 < 0 && o3 * o4 < 0)) continue;
+      const t = o3 / (o3 - o4), u = o1 / (o1 - o2), pt = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      add(i, t, pt); add(j, u, pt);
+    }
+  }
+  if (!ins.size) return ring;
+  const out = [];
+  for (let i = 0; i < n; i++) { out.push(ring[i]); const l = ins.get(i); if (l) for (const [, pt] of l.sort((p, q) => p[0] - q[0])) out.push(pt); }
+  return out;
+}
+
+/** The simple loops a ring is made of: each place it crosses or touches itself closes one loop off. A simple ring comes back as it is. */
+function loops(ring) {
+  const pts = cut(ring), out = [], stack = [], at = new Map();
+  for (const p of pts) {
+    const k = key(p), s = at.get(k);
+    if (s === undefined) { at.set(k, stack.length); stack.push(p); continue; }
+    const loop = stack.slice(s);
+    for (let i = s + 1; i < stack.length; i++) at.delete(key(stack[i]));
+    stack.length = s + 1;
+    if (loop.length > 2) out.push(loop);
+  }
+  if (stack.length > 2) out.push(stack);
+  return out;
+}
+
+$x.loops = loops;
+return $x; })({});
 $m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The second ground: a world of provinces as a lit relief map on the table. Capo's map, real or invented.
@@ -3611,11 +3715,13 @@ $m[21] = (($x) => {
 // so a conquest changes a texel, never the shapes) and lit from a picture of heights. The land stands a little above a
 // sunk sea. Camera, lamp, shadows, styles and the mesh layer are the ones the table boards use.
 const { ears } = $m[8];
+const { loops } = $m[22];
 const { DEPTH, HEAD, SHADE, aim, program } = $m[5];
 
 // heights: one byte, 96 is the sea's surface; made from noise when a world brings no picture of its own
 const COMMON = `
 uniform sampler2D uRelief; uniform vec2 uSize; uniform vec4 uWash,uGrade,uCont; uniform float uReal,uSeed,uShade,uRel,uGloss;
+float speck(vec2 p){ vec3 q=fract(vec3(floor(mod(p,4096.)).xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } // p148: no sin(), so no streaks at large arguments
 float grain(vec2 p){ p=floor(p); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float nz(vec2 p){ vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(grain(p),grain(p+vec2(1.,0.)),f.x),mix(grain(p+vec2(0.,1.)),grain(p+1.),f.x),f.y); }
 float hgt(vec2 p){ if(uReal>0.) return texture(uRelief,p/uSize).r; vec2 q=p/uSize.x*9.+uSeed; float r=1.-abs(2.*nz(q*1.7)-1.);
@@ -3627,6 +3733,7 @@ uniform float uDet,uOct;
 vec4 cub(float v){ vec4 n=vec4(1.,2.,3.,4.)-v,s=n*n*n; float x=s.x,y=s.y-4.*s.x,z=s.z-4.*s.y+6.*s.x; return vec4(x,y,z,6.-x-y-z)/6.; }
 float hgtC(vec2 p){ if(uReal<=0.) return hgt(p); vec2 ts=vec2(textureSize(uRelief,0)),uv=p/uSize*ts-.5,f=fract(uv); uv-=f; vec4 xc=cub(f.x),yc=cub(f.y),c=uv.xxyy+vec2(-.5,1.5).xyxy,s=vec4(xc.xz+xc.yw,yc.xz+yc.yw),o=(c+vec4(xc.yw,yc.yw)/s)/ts.xxyy;
   float sx=s.x/(s.x+s.y),sy=s.z/(s.z+s.w); return mix(mix(texture(uRelief,o.yw).r,texture(uRelief,o.xw).r,sx),mix(texture(uRelief,o.yz).r,texture(uRelief,o.xz).r,sx),sy); }
+vec2 slopeS(vec2 p){ float e=uSize.x/420.; return vec2(hgtC(p+vec2(e,0.))-hgtC(p-vec2(e,0.)),hgtC(p+vec2(0.,e))-hgtC(p-vec2(0.,e)))*.5; } // p148: the sea's lighting reads the heights over about four texels, cubic, so the 8-bit steps and the picture's compression blocks do not show as streaks
 vec2 slopeC(vec2 p){ float e=uSize.x/1400.; return vec2(hgtC(p+vec2(e,0.))-hgtC(p-vec2(e,0.)),hgtC(p+vec2(0.,e))-hgtC(p-vec2(0.,e))); }
 vec3 nd(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=grain(mod(i,512.)),b=grain(mod(i+vec2(1.,0.),512.)),c=grain(mod(i+vec2(0.,1.),512.)),d=grain(mod(i+1.,512.));
   return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx)); }
@@ -3658,7 +3765,7 @@ void main(){ float h=hgt(vP),t=clamp((h-.376)/.624,0.,1.); vec2 g=uDet>0.?slopeC
   c=mix(c,uWash.rgb,uWash.a);
   float glow=vC.a<.6?1.:0.,ice=uReal>0.?1.-smoothstep(.55,.95,texture(uRelief,vP/uSize).a):0.; // a province that is lit: chosen, or offered. Ice, where the world's picture marks it
   c=mix(c,vec3(.9,.94,.97),ice);
-  c=mix(c,vC.rgb,uTint*(1.-.45*ice))*clamp(1.-(dot(g,uSun.xy)*uRel+dot(gd,uSun.xy))*26.,.6,1.36)*(.96+.07*grain(vP*uS*1.5));
+  c=mix(c,vC.rgb,uTint*(1.-.45*ice))*clamp(1.-(dot(g,uSun.xy)*uRel+dot(gd,uSun.xy))*26.,.6,1.36)*(.96+.07*speck(vP*uS*1.5));
   if(uCont.a>0.){ float d=abs(fract((h-.4)/.045+.5)-.5)*.045,w=fwidth(h); c=mix(c,uCont.rgb,uCont.a*(1.-.6*uTint)*step(.4,h)*(1.-smoothstep(.3*w,1.2*w,d))); } // styles hook: lit contours, fainter where owners' colours lie
   if(vZ<.99) c=mix(vec3(.2,.17,.14),c,.25+.3*vZ); // the cut side of the coast
   else c*=1.-uShade*shd(vP,uRise);
@@ -3672,10 +3779,10 @@ out vec4 o;
 void main(){ vec2 uv=vec2(gl_FragCoord.x/uDpr,uView.y-gl_FragCoord.y/uDpr)-uMid,p=uC+vec2(uv.x,uv.y/uTilt.x)/uS,hs=uSize*.5; float foot=1./uS;
   vec2 d=abs(p-hs)-hs; float sd=max(d.x,d.y); vec3 c;
   if(sd<0.){ // the sea: pale over the shelves, dark over the deeps, and the only gloss on the map
-    float h=uReal>0.?hgt(p):.2+.1*nz(p/uSize.x*5.+uSeed),dp=clamp((.376-h)/.376,0.,1.); vec2 g=uReal>0.?slope(p):vec2(0.);
+    float h=uReal>0.?hgtC(p):.2+.1*nz(p/uSize.x*5.+uSeed),dp=clamp((.376-h)/.376,0.,1.); vec2 g=uReal>0.?slopeS(p):vec2(0.);
     c=mix(vec3(.33,.52,.6),vec3(.09,.17,.28),smoothstep(0.,.75,dp))*clamp(1.-dot(g,uSun.xy)*6.*uRel,.84,1.16);
     vec2 w=g*9.; vec3 v=vec3(0.,uTilt.y,uTilt.x);
-    c=mix(c,uWash.rgb,uWash.a*.8); c+=.2*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.); c*=(.97+.06*grain(p*uS*1.5))*(1.-uShade*shd(p,0.));
+    c=mix(c,uWash.rgb,uWash.a*.8); c+=.2*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.); c*=(.97+.06*speck(p*uS*1.5))*(1.-uShade*shd(p,0.));
     c*=1.-.35*smoothstep(-14.*foot,0.,sd); }
   else { float mg=max(hs.x,hs.y)*.09,r=mg*.6; d=d-mg+r; float bd=length(max(d,0.))+min(max(d.x,d.y),0.)-r;
     c=texture(uWood,p/(max(hs.x,hs.y)*vec2(1.3,.65))).rgb; c=mix(c,uTone,uWoodK.y)*uWoodK.x; c=mix(c,uRule,uGrid*.16*max(1.-smoothstep(0.,1.5*foot,abs(fract(p.x/(mg*.9))-.5)*mg*.9),1.-smoothstep(0.,1.5*foot,abs(fract(p.y/(mg*.9))-.5)*mg*.9))); c*=1.-.3*smoothstep(mg*.5,0.,bd)*step(0.,bd);
@@ -3690,7 +3797,7 @@ const LAKE_FS = `${HEAD}${COMMON}${SHADE}
 uniform float uRise; in vec2 vP; out vec4 o;
 void main(){ vec2 w=vec2(nz(vP*1.7)-.5,nz(vP*1.7+7.)-.5)*.35; vec3 v=vec3(0.,uTilt.y,uTilt.x),c=vec3(.22,.38,.47)*(.97+.04*nz(vP*.05));
   c=mix(c,uWash.rgb,uWash.a*.8); c+=.22*uGloss*pow(max(dot(normalize(vec3(-w,1.)),normalize(normalize(uSun)+v)),0.),30.);
-  c*=(.97+.06*grain(vP*uS*1.5))*(1.-uShade*shd(vP,uRise)); o=vec4(c,1.); }`;
+  c*=(.97+.06*speck(vP*uS*1.5))*(1.-uShade*shd(vP,uRise)); o=vec4(c,1.); }`;
 
 class WorldGround {
   constructor(canvas) {
@@ -3717,13 +3824,19 @@ class WorldGround {
     const inside = (p, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
     // a province with a hole in it (another's land inside) is drawn first, and whatever fills the hole is drawn over it
     const first = provinces.map((p, i) => i).sort((a, b) => (provinces[b].rings.length > 1) - (provinces[a].rings.length > 1));
+    const size2 = (ring) => { let s = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]; return Math.abs(s); };
+    // p148: a hole lies wholly inside a larger ring of its own province, so a dozen points spread round it must all be inside (two were not enough: a ring that merely bent round another passed)
+    const hole = (ring, rings, k, sizes) => { const step = Math.max(1, Math.floor(ring.length / 12)); return rings.some((other, j) => { if (j === k || other.length < 3 || sizes[j] <= sizes[k]) return false; for (let n = 0; n < ring.length; n += step) if (!inside(ring[n], other)) return false; return true; }); };
     for (const i of first) {
-      const rings = provinces[i].rings;
+      const rings = provinces[i].rings, sizes = rings.length > 1 ? rings.map(size2) : null;
       rings.forEach((ring, k) => {
-        if (ring.length < 3 || (rings.length > 1 && rings.some((other, j) => j !== k && other.length > 2 && inside(ring[0], other) && inside(ring[ring.length >> 1], other)))) return; // a hole
-        const at = pts.length / 4, t = ears(ring);
-        for (const [x, y] of ring) pts.push(x, y, i, 1);
-        for (const v of t) idx.push(at + v);
+        if (ring.length < 3 || (sizes && hole(ring, rings, k, sizes))) return;
+        // p148: a ring that crosses or touches itself (Greenland's coast, once its corners are rounded) is cut into simple loops first; ear clipping a crossed ring left grey wedges
+        for (const loop of loops(ring)) {
+          const at = pts.length / 4, t = ears(loop);
+          for (const [x, y] of loop) pts.push(x, y, i, 1);
+          for (const v of t) idx.push(at + v);
+        }
       });
     }
     for (const [i, line] of coast) for (let k = 0; k + 1 < line.length; k++) {
@@ -3801,7 +3914,7 @@ class WorldGround {
 
 $x.WorldGround = WorldGround;
 return $x; })({});
-$m[22] = (($x) => {
+$m[23] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dealt colours on any graph of who borders whom: the deal Rhapsody of Realms made for its starts (src/map/inkmap.js), lifted out so
 // Capo's countries can take it too (capo-improve 3.3). Looks only: nothing here is a rule, and nothing here is read by the rules.
@@ -3922,7 +4035,7 @@ function lateMarks(touching, dealtOf, start = []) {
 
 $x.LIKE = LIKE; $x.hsl = hsl; $x.apartRGB = apartRGB; $x.hex = hex; $x.parseColour = parseColour; $x.dealGraph = dealGraph; $x.COUNTRY_HUES = COUNTRY_HUES; $x.COUNTRY_STEPS = COUNTRY_STEPS; $x.COUNTRY_PALETTE = COUNTRY_PALETTE; $x.alike = alike; $x.dealCountries = dealCountries; $x.lateMarks = lateMarks;
 return $x; })({});
-$m[23] = (($x) => {
+$m[24] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // War on Capo's map, the parts that need no page (capo-improve 3.2, ruling 180): who stands where, the front lines between
 // countries at war, the teeth that point at the side under pressure, and a turn's receipt told as a short list of moments.
@@ -4088,7 +4201,7 @@ function moments(receipt, { before = new Map(), stands = () => null, most = MOST
 
 $x.POSTURE = POSTURE; $x.MOST = MOST; $x.heldOf = heldOf; $x.frontsOf = frontsOf; $x.pressed = pressed; $x.frontArcs = frontArcs; $x.inside = inside; $x.leftOf = leftOf; $x.teeth = teeth; $x.moments = moments;
 return $x; })({});
-$m[24] = (($x) => {
+$m[25] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where a country's name goes (capo-improve 3.1, option A): straight, in the middle of its largest body joined by land, so
 // "Russia" is printed over Siberia, not in Chukotka, and the United States over the lower 48, not in Alaska.
@@ -4202,7 +4315,7 @@ function lettersAlong(pts, widths, spacing = 0) {
 
 $x.areaOf = areaOf; $x.inside = inside; $x.bodiesOf = bodiesOf; $x.nameSpot = nameSpot; $x.nameCurve = nameCurve; $x.lettersAlong = lettersAlong;
 return $x; })({});
-$m[25] = (($x) => {
+$m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Smoothing for the map's lines (p132): Chaikin's corner cutting, done once when a map is unpacked, so province fills,
 // borders, coasts and rivers come out rounded instead of pointy. Looks only: no rule reads any of it, and the map file
@@ -4231,7 +4344,7 @@ function chaikin(pts, rounds = 2) {
 
 $x.chaikin = chaikin;
 return $x; })({});
-$m[27] = (($x) => {
+$m[28] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The detail of an invented world (capo-improve 3.4): relief, cover, rivers and towns, made from the grid the generator
 // worked the world out on (makeWorld(...).grid), not from noise picked by a number. Whole-number maths and fixed orders, so
@@ -4441,14 +4554,14 @@ function roadsOf(towns, touch, most = 64) {
 
 $x.DETAIL = DETAIL; $x.STREAM = STREAM; $x.worldDetail = worldDetail; $x.closeFacts = closeFacts; $x.riversBy = riversBy; $x.roadsOf = roadsOf;
 return $x; })({});
-$m[26] = (($x) => {
+$m[27] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The close band of Capo's map (capo-improve 3.1 and 3.4), split from site/worldmap.js: what an invented world's own detail
 // gives the map (relief, cover, rivers and towns from src/map/worlddetail.js), the smaller towns of the real world fetched
 // when first needed, roads between towns, and names written along a curve: a country's along its land, a river's along
 // its course. Looks only: no rule reads any of it.
-const { closeFacts, riversBy, roadsOf, worldDetail } = $m[27];
-const { lettersAlong } = $m[24];
+const { closeFacts, riversBy, roadsOf, worldDetail } = $m[28];
+const { lettersAlong } = $m[25];
 
 /**
  * An invented world's detail, laid on its unpacked map: rivers by rank as paths (as maps/waters.json gives the real one),
@@ -4587,7 +4700,7 @@ function writeAlong(ctx, text, pts, px, weight, taken, { fill = "#f3ead2", ink =
 
 $x.layDetail = layDetail; $x.layWaters = layWaters; $x.boxOf = boxOf; $x.pictureOf = pictureOf; $x.fetchTowns = fetchTowns; $x.RELIEF_PACK = RELIEF_PACK; $x.bundledRelief = bundledRelief; $x.packRelief = packRelief; $x.townsOn = townsOn; $x.roadsPath = roadsPath; $x.facts = facts; $x.writeAlong = writeAlong;
 return $x; })({});
-$m[29] = (($x) => {
+$m[30] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where this copy's source code can be read. Anyone who runs a changed copy puts their own address here.
 const SOURCE_URL = "https://github.com/ada-arnote/Overture-of-Empires-Capo";
@@ -4596,7 +4709,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "ec50344c";
+const BUILD = "b98e1587";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -4669,7 +4782,7 @@ const PLAY_ADDRESSES = [
 
 $x.SOURCE_URL = SOURCE_URL; $x.SITE_URL = SITE_URL; $x.VERSION = VERSION; $x.BUILD = BUILD; $x.WEB_TRIM = WEB_TRIM; $x.MARK_EARLY = MARK_EARLY; $x.SHOW_TEST_SKINS = SHOW_TEST_SKINS; $x.PUBLIC_TEST_SKINS = PUBLIC_TEST_SKINS; $x.AI_LINKS = AI_LINKS; $x.AI_BASES = AI_BASES; $x.LIVE_ADDRESSES = LIVE_ADDRESSES; $x.PLAY_ADDRESSES = PLAY_ADDRESSES;
 return $x; })({});
-$m[28] = (($x) => {
+$m[29] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bridge: the one way a page saves (docs/plans/bridge.md). In the desktop app the shell gives globalThis.bridge,
 // and this module passes calls through to it. On the website it is a small stand-in built on what the pages did before:
@@ -4678,7 +4791,7 @@ $m[28] = (($x) => {
 // back, the shell makes each AI call and adds the key, it relays the page's calls to the Capo bridge with a token the
 // page never sees, update tells of a newer version and installs it, packs gets asset packs, and prefs keeps the launcher's look. The web has none of these and its can does not
 // name them: site/ai.js and site/aimore.js do as before.
-const { VERSION } = $m[29];
+const { VERSION } = $m[30];
 
 /** The web's own bridge. env lends document, URL, Blob and setTimeout, so tests can give fakes. */
 function webBridge(env = globalThis) {
@@ -4784,7 +4897,7 @@ function saveTo(kind, name, data, say, b = bridge) {
 
 $x.webBridge = webBridge; $x.makeBridge = makeBridge; $x.bridge = bridge; $x.storySaveWords = storySaveWords; $x.SAVE_NAMES = SAVE_NAMES; $x.saveTo = saveTo;
 return $x; })({});
-$m[30] = (($x) => {
+$m[31] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The model shelf as the pages reach it: a sculpted piece is fetched from site/models/ only when a board in 3D first shows it,
 // and the credits players can read from every game's About (CC BY asks for a credit line they can reach).
@@ -4827,16 +4940,16 @@ const { Meshes } = $m[5];
 const { models } = $m[7];
 const { STYLE_KEY, wear } = $m[9];
 const { WorldGround } = $m[21];
-const { dealCountries, hex, lateMarks, parseColour } = $m[22];
-const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[23];
-const { areaOf, nameCurve, nameSpot } = $m[24];
-const { chaikin } = $m[25];
-const { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[26];
-const { bridge } = $m[28];
-const { VERSION } = $m[29];
+const { dealCountries, hex, lateMarks, parseColour } = $m[23];
+const { frontArcs, frontsOf, leftOf, pressed, teeth } = $m[24];
+const { areaOf, nameCurve, nameSpot } = $m[25];
+const { chaikin } = $m[26];
+const { boxOf, bundledRelief, facts, fetchTowns, layDetail, layWaters, packRelief, pictureOf, roadsPath, writeAlong } = $m[27];
+const { bridge } = $m[29];
+const { VERSION } = $m[30];
 // figures hook
 const { eraOf, figures } = $m[10];
-const { shelf } = $m[30];
+const { shelf } = $m[31];
 
 /** Fetch and unpack a world: absolute points for every arc, a path, box and middle for every province. */
 async function loadWorld(url, disputesUrl = "") {
@@ -5535,7 +5648,7 @@ function worldMap(canvas, world, o) {
 
 $x.loadWorld = loadWorld; $x.unpackWorld = unpackWorld; $x.dealWorld = dealWorld; $x.ownerColour = ownerColour; $x.onLand = onLand; $x.worldMap = worldMap;
 return $x; })({});
-$m[32] = (($x) => {
+$m[33] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written by tools/early.mjs from release/standing.json: do not edit by hand. The pages under their bar, or with no score
 // yet (the slip rule), by surface, as page keys. Scores: beta-1, with beta-3's desktop Capo and launcher (2026-12-06).
@@ -5544,13 +5657,13 @@ const EARLY = { desktop: ["game", "home", "glass", "inch", "banners", "fable"], 
 
 $x.EARLY = EARLY;
 return $x; })({});
-$m[31] = (($x) => {
+$m[32] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // "Marked early" (the slip rule, RELEASING.md): a small badge and one plain line on a page under its bar. Which pages are
 // early is in site/early.js (written by tools/early.mjs from release/standing.json). Nothing is shown until MARK_EARLY in
 // site/config.js is on: off in the repository, on in the release's copy (tools/release.mjs).
-const { MARK_EARLY } = $m[29];
-const { EARLY } = $m[32];
+const { MARK_EARLY } = $m[30];
+const { EARLY } = $m[33];
 
 /** The one plain line the mark reads as. */
 const EARLY_LINE = "Early: still being polished";
@@ -5607,7 +5720,7 @@ function markPage(doc, key = pageKey(), surface = surfaceOf(), on = MARK_EARLY, 
 
 $x.EARLY_LINE = EARLY_LINE; $x.isEarly = isEarly; $x.surfaceOf = surfaceOf; $x.pageKey = pageKey; $x.earlyMark = earlyMark; $x.markCards = markCards; $x.markPage = markPage;
 return $x; })({});
-$m[34] = (($x) => {
+$m[35] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A game's page on the launcher's stage (ruling 166.5; docs/plans/unified-ui.md, B1): its side of the messages. The launcher's
 // side is site/stage.js. A page joins only when the desktop app's launcher (overture://app/site/home.html) is its parent and
@@ -5688,13 +5801,13 @@ function joinStage() {
 
 $x.staged = staged; $x.onTheStage = onTheStage; $x.stageHidden = stageHidden; $x.onStage = onStage; $x.MENUS_CLOCK_KEY = MENUS_CLOCK_KEY; $x.MENUS_CLOCK = MENUS_CLOCK; $x.menusClock = menusClock; $x.setMenusClock = setMenusClock; $x.menusHold = menusHold; $x.tellStage = tellStage; $x.joinStage = joinStage;
 return $x; })({});
-$m[33] = (($x) => {
+$m[34] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A page shown inside another site's frame could be dressed up to mislead a player. It shows a plain link instead.
 // The one frame it stands aside for is the desktop app's own stage: an app page framed by the app's launcher, which is the top
 // page (site/stagelink.js, ruling 166.6). The shell keeps everything else out (desktop/frames.js); on the website the protocol is
 // https, so nothing changes there.
-const { joinStage, staged } = $m[34];
+const { joinStage, staged } = $m[35];
 // Daylight or lamplight, as the table games' Light setting last left it; every page starts here. The front page has one theme.
 try { const t = localStorage.getItem("capo-tent-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch { /* no page, or storage is off: the system's choice stands */ }
 
@@ -5713,7 +5826,7 @@ function guard() {
 
 $x.guard = guard;
 return $x; })({});
-$m[36] = (($x) => {
+$m[37] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Game skins: the words a table game shows and the look it wears, never its rules. A skin changes no rule, rule key, save,
 // link, replay, match record or hash: it only renames what is shown, and may name a style pack (src/map/style.js) to wear.
@@ -6047,15 +6160,15 @@ const skinPieces = (skin = currentSkin()) => (skin.pieces === "models" || skin.p
 
 $x.SKINS = SKINS; $x.GAMES = GAMES; $x.gameTerms = gameTerms; $x.TITLES = TITLES; $x.SKIN_KEY = SKIN_KEY; $x.setTestSkins = setTestSkins; $x.testSkins = testSkins; $x.skinsShown = skinsShown; $x.currentSkin = currentSkin; $x.setSkin = setSkin; $x.skinStyle = skinStyle; $x.WORN_KEY = WORN_KEY; $x.wearSkin = wearSkin; $x.plural = plural; $x.aOrAn = aOrAn; $x.skinSay = skinSay; $x.term = term; $x.SKIN_FORMAT = SKIN_FORMAT; $x.SKIN_MAX = SKIN_MAX; $x.WORD_MAX = WORD_MAX; $x.WORDS_PER_GAME = WORDS_PER_GAME; $x.CUSTOM_KEY = CUSTOM_KEY; $x.CUSTOM_MAX = CUSTOM_MAX; $x.PIECES = PIECES; $x.plainWord = plainWord; $x.normaliseSkin = normaliseSkin; $x.readSkin = readSkin; $x.writeSkin = writeSkin; $x.customId = customId; $x.customSkins = customSkins; $x.addCustomSkin = addCustomSkin; $x.removeCustomSkin = removeCustomSkin; $x.loadCustomSkins = loadCustomSkins; $x.skinPieces = skinPieces;
 return $x; })({});
-$m[35] = (($x) => {
+$m[36] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The words a page says differently in the app and on the website, and with a mouse or a finger.
 // The app is told by the bridge (info().kind); the first guess, before it answers, is whether a shell is there, as site/target.js guesses.
 // A touch screen keeps tap and pinch; a mouse gets click and scroll. Nothing here touches the page, so it is tested in Node.
-const { bridge } = $m[28];
+const { bridge } = $m[29];
 // skins hook: the current game skin's words for the game on this page (src/skins/skins.js), and whether test skins show
-const { setTestSkins, skinSay, term: skinTerm } = $m[36];
-const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[29];
+const { setTestSkins, skinSay, term: skinTerm } = $m[37];
+const { PUBLIC_TEST_SKINS, SHOW_TEST_SKINS } = $m[30];
 
 /** The words for one place (app true: the desktop app) and one hand (touch true: a finger). */
 function wordsFor(app, touch) {
@@ -6155,10 +6268,10 @@ $m[0] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A first look at the world province map that Capo's story worlds will be played on.
 const { loadWorld, worldMap } = $m[1];
-const { BUILD, SOURCE_URL, VERSION } = $m[29];
-const { markPage } = $m[31];
-const { guard } = $m[33];
-const { known, say } = $m[35];
+const { BUILD, SOURCE_URL, VERSION } = $m[30];
+const { markPage } = $m[32];
+const { guard } = $m[34];
+const { known, say } = $m[36];
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
