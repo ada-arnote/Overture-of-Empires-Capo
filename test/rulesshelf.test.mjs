@@ -26,8 +26,8 @@ function step(m, dice) {
 const begin = (g, seed = "shelf") => createMatch(g, { seed, options: { style: "classic", seats: g.options.seats.values[0] } });
 
 test("rules shelf: each older version, where it differs from today's, each with its own hash in the line", async () => {
-  // v0.10.13's versions, then banners 9 and glass 6 (ruling 165), fable 9 (the Slay numbers), glass 7 (ruling 175), margins 3 (ruling 177), banners 10 (ruling 176), inch 13 (ruling 174), banners 11 (ruling 170), banners 12 (ruling 194), stacking 4 (fidelity review, tier 3), and tile 3 and garden 2 (ruling 191), glass 8 (rules 9: free trading, the building step), tile 3 and garden 2 (ruling 191), margins 4 (ruling 194), margins 5 (the sea, ruling 194), banners 13 (ruling 198), newest first
-  const want = { banners: "13,12,11,10,9,8", fable: "10,9,8", garden: "2,1", glass: "8,7,6", inch: "13,12", margins: "5,4,3,2", stacking: "5,4,3", tile: "3,1" };
+  // v0.10.13's versions, then banners 9 and glass 6 (ruling 165), fable 9 (the Slay numbers), glass 7 (ruling 175), margins 3 (ruling 177), banners 10 (ruling 176), inch 13 (ruling 174), banners 11 (ruling 170), banners 12 (ruling 194), stacking 4 (fidelity review, tier 3), and tile 3 and garden 2 (ruling 191), glass 8 (rules 9: free trading, the building step), tile 3 and garden 2 (ruling 191), margins 4 (ruling 194), margins 5 (the sea, ruling 194), margins 6 and banners 13 (ruling 198), newest first
+  const want = { banners: "13,12,11,10,9,8", fable: "10,9,8", garden: "2,1", glass: "8,7,6", inch: "13,12", margins: "6,5,4,3,2", stacking: "5,4,3", tile: "3,1" };
   assert.deepEqual(Object.fromEntries(Object.entries(OLD).map(([id, l]) => [id, l.map((g) => g.version).join()])), want);
   assert.deepEqual(Object.fromEntries(Object.entries(shelfOf(root)).map(([id, l]) => [id, l.join()])), want);
   const m = await manifest();

@@ -3,6 +3,7 @@
 // fleets. units.js stays as it was (older rules on the shelf read it); this is its adjudication, grown to the sea:
 //   hold                    { at, kind: "hold" }
 //   move                    { at, kind: "move", to }           a fleet into a headland lands on the coast it sails along
+//                           { at, kind: "move", to, coast }    from rules 7, where it could land on either coast: on that one
 //   support                 { at, kind: "support", from, to }    from === to: a hold; else the unit at `from` into `to`
 //   convoy (fleets at sea)  { at, kind: "convoy", from, to }     carries the army at port `from` to port `to`
 // An army's move to a port that is not beside it by land goes by convoy: it moves only if an unbroken chain of fleets
@@ -48,7 +49,7 @@ export function adjudicate(b, unit, fleet, coast, sheets) {
   const helpOf = (m) => orders.filter((s) => s.kind === "support" && s.valid && s.from === m.at && s.to === m.to);
   const holdHelp = (p) => orders.filter((s) => s.kind === "support" && s.valid && s.from === p && s.to === p);
 
-  const landsOn = (m) => stepsOf(b, m.at, 1, coast[m.at]).find((x) => x.to === m.to)?.coast ?? -1;
+  const landsOn = (m) => m.coast ?? stepsOf(b, m.at, 1, coast[m.at]).find((x) => x.to === m.to)?.coast ?? -1; // named, where it might land on either
   const state = new Map(), result = new Map(), deps = [], stuck = new Set(); // stuck: convoyed moves set aside by a paradox
   const counted = (list, not = -1) => list.filter((s) => s.of !== not && ok(s)).length;
   const lost = (i) => into[i].some((m) => m.of !== unit[i] && ok(m)); // is the unit at i dislodged? (a convoying fleet never moves)

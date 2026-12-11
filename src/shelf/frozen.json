@@ -195,6 +195,22 @@
   "from": "dc843cc:src/games/margins/rules.js",
   "sha256": "217bb8e29df6e95b5b1d067f11db848d5fdb6f99243d6889cd60d2ab2f3122d3"
  },
+ "margins/v6/bot.js": {
+  "from": "119380d:src/games/margins/bot.js",
+  "sha256": "330feaa724d98c65f4d466754111e83413a447ad5048ecf017cc71288d2a05cb"
+ },
+ "margins/v6/fleets.js": {
+  "from": "119380d:src/games/margins/fleets.js",
+  "sha256": "b1e90ce707c8c60ec51f236c2f492c626fcde28bb2ff28d210320d193ec1ff09"
+ },
+ "margins/v6/rules.js": {
+  "from": "119380d:src/games/margins/rules.js",
+  "sha256": "1a3c30fa8fe0960ad17d971ebad708f48df52f32950e26936607681e8d7c88f4"
+ },
+ "margins/v6/waters.js": {
+  "from": "119380d:src/games/margins/waters.js",
+  "sha256": "a32916116e2daad0fdbb4dc6bff0908a80fcbf33b162177626863f9d76e7a455"
+ },
  "stacking/v3/bot.js": {
   "from": "v0.10.13:src/games/stacking/bot.js",
   "sha256": "13631ae5306d3a77f676cdf933b9f7ca8aa7fc48a86d83250a0129cc62962488"

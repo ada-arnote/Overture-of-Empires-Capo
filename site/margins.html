@@ -92,6 +92,13 @@
       <div class="pick strip" id="talk-where" role="radiogroup" aria-label="Where"></div>
       <p id="talk-preview" class="said"></p>
       <ul id="talk-list" class="words"></ul>
+      <div id="talk-letters" class="vows" hidden>
+        <b>Letters</b>
+        <ul id="letter-list" class="words" aria-label="Letters to you and from you"></ul>
+        <div class="pick strip" id="letter-to" role="radiogroup" aria-label="Letter to"></div>
+        <textarea id="letter-text" class="plain" rows="2" maxlength="280" aria-label="Your letter" placeholder="In your own words; the bots read only the promises"></textarea>
+        <div class="go"><button id="letter-send" type="button" class="quiet">Send the letter</button></div>
+      </div>
       <div class="go"><button id="talk-add" type="button" class="quiet">Say it</button><button id="talk-done" type="button" class="main">Say nothing this season</button></div>
     </div>
     <div id="answer" hidden></div>

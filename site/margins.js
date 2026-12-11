@@ -4,14 +4,14 @@
 // and the ledger marks every promise kept, broken or void. A flat board of three rings round an inner sea, drawn here in SVG.
 // Traditional from rules 4 is the land game (src/games/margins/units.js): a square token for each unit, a mark on each
 // supply city, two clicks for a move and three for a support, then the retreats and winter's adjustments.
-import { HALVES, NONE, WORDS, YEARS, alive, boardOf, buildsAt, centresIn, formsOf, freeHomes, homeOf, isCentre, ledgerFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, retreatsFor, seasonText, strengthOf, toWin, unitReason } from "../src/games/margins/rules.js";
+import { HALVES, LETTER, LETTERS, NONE, WORDS, YEARS, alive, boardOf, buildsAt, centresIn, formsOf, freeHomes, homeOf, isCentre, ledgerFor, lettersFor, margins, mineOf, nameOf, offerOf, orderText, ordersAt, pending, portsOf, reason, retreatOrders, retreatsFor, seasonText, strengthOf, toWin, unitReason } from "../src/games/margins/rules.js";
 import { characterOf, choose, thinking, threats } from "../src/games/margins/bot.js";
 import { formText } from "../src/games/margins/forms.js";
 import { SEA } from "../src/games/margins/map.js";
 import { resolve } from "../src/games/margins/resolve.js";
 import { adjudicate } from "../src/games/margins/units.js";
 import { adjudicate as adjudicateSea } from "../src/games/margins/fleets.js";
-import { DEEP, linksOf } from "../src/games/margins/waters.js";
+import { DEEP, coastsTo, linksOf } from "../src/games/margins/waters.js";
 import { notation } from "../src/games/margins/notation.js";
 import { STYLE_KEY, STYLES, groundOf, stylesFor } from "../src/map/style.js";
 import { $, NAMES, RGB, createTable, el, radio, sheet, sign, toast } from "./table.js";
@@ -29,7 +29,7 @@ let standIns = [];
 const CLOCK_KEY = "capo-margins-clock";
 let clock = (() => { try { return Number(localStorage.getItem(CLOCK_KEY)) || 0; } catch { return 0; } })(), clockAt = { key: "", end: 0 }, ticking = 0;
 // the talk being written: words not yet said, and the form being put together
-let said = [], mode = "promise", whom = null, form = null, where = null, shell = null;
+let said = [], mode = "promise", whom = null, form = null, where = null, shell = null, writeTo = null; // writeTo: whom a letter goes to (rules 7)
 const keyOf = (p) => `${p.round}/${p.stage}/${p.seat}`;
 const named = (p) => (i) => nameOf(p, i), who = (s) => NAMES[s];
 const plainName = (p) => (i) => boardOf(p).names[i]; // the abbreviations are of our own names, under any skin
@@ -92,6 +92,8 @@ function ringBoard(T, stage) {
     title.textContent = skinned(`${nameOf(p, i)}, open water: ${o === NONE ? "no fleet" : `${NAMES[o]}'s fleet`}`);
     path.append(title);
     parts.push(path);
+    if (b.ring[i] === -2 && b.out) // rules 7: a deep channel out to each headland, between its two bays, so either coast lies on the Deep
+      for (let h = 0; h < b.provinces; h++) if (b.out[h]) { const a = g.turn((b.from[h] + b.to[h]) / 2), [x0, y0] = g.pt(DEEP_R - 0.5, a), [x1, y1] = g.pt(R[0], a); parts.push(make("line", { x1: x0.toFixed(2), y1: y0.toFixed(2), x2: x1.toFixed(2), y2: y1.toFixed(2), stroke: `rgb(${fill})`, "stroke-width": 2.6, "stroke-linecap": "round", "pointer-events": "none" })); }
     const [x, y] = g.mid(i), name = make("text", { x: x.toFixed(2), y: (y + 4.6).toFixed(2), class: "name water" });
     name.textContent = skinned(nameOf(p, i));
     tops.push(name);
@@ -127,7 +129,7 @@ function ringBoard(T, stage) {
       const fill = units ? (c >= 0 ? mix(RGB[c], L.tint, ground) : o >= 0 ? mix(RGB[o], L.tint * 0.35, ground || bare) : bare) : o === NONE ? bare : mix(RGB[o], L.tint, ground), path = make("path", { d: wedge(g, i), fill: `rgb(${fill})`, class: `prov${hi.cells.includes(i) ? " can" : ""}${hi.ring === i ? " chosen" : ""}` });
       path.addEventListener("click", () => tap(T, i));
       const title = make("title");
-      title.textContent = skinned(units ? `${nameOf(p, i)}${isCentre(b, i) ? `, a supply city (${c >= 0 ? NAMES[c] : "neutral"}${homeOf(i) >= 0 ? `, ${NAMES[homeOf(i)]}'s home` : ""})` : ""}: ${o === NONE ? "no unit" : `${NAMES[o]}'s ${v.fleet?.[i] ? `fleet${b.coasts?.[i].length > 1 ? `, on the ${nameOf(p, p.coast[i])} coast` : ""}` : "army"}`}` : `${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
+      title.textContent = skinned(units ? `${nameOf(p, i)}${isCentre(b, i) ? `, a supply city (${c >= 0 ? NAMES[c] : "neutral"}${homeOf(i, b) >= 0 ? `, ${NAMES[homeOf(i, b)]}'s home` : ""})` : ""}: ${o === NONE ? "no unit" : `${NAMES[o]}'s ${v.fleet?.[i] ? `fleet${b.coasts?.[i].length > 1 ? `, on the ${nameOf(p, p.coast[i])} coast` : ""}` : "army"}`}` : `${nameOf(p, i)}${b.port[i] ? ", a port" : ""}: ${o === NONE ? "nobody's" : `${NAMES[o]}, ${v.str[i]} strong`}`);
       path.append(title);
       parts.push(path);
       const [x, y] = g.mid(i);
@@ -135,7 +137,7 @@ function ringBoard(T, stage) {
       const name = make("text", { x: x.toFixed(2), y: (y + 4.6).toFixed(2), class: "name" });
       name.textContent = skinned(nameOf(p, i));
       tops.push(name);
-      if (units && isCentre(b, i)) { const [cx, cy] = g.pt((R[b.ring[i]] + R[b.ring[i] + 1]) / 2 + 3.2, g.turn((b.from[i] + b.to[i]) / 2) + 0.12); tops.push(make("circle", { cx: cx.toFixed(2), cy: cy.toFixed(2), r: 1.3, class: `centre${homeOf(i) >= 0 ? " home" : ""}`, fill: c >= 0 ? `rgb(${RGB[c]})` : "#fdf6e4" })); }
+      if (units && isCentre(b, i)) { const [cx, cy] = g.pt((R[b.ring[i]] + R[b.ring[i] + 1]) / 2 + 3.2, g.turn((b.from[i] + b.to[i]) / 2) + 0.12); tops.push(make("circle", { cx: cx.toFixed(2), cy: cy.toFixed(2), r: 1.3, class: `centre${homeOf(i, b) >= 0 ? " home" : ""}`, fill: c >= 0 ? `rgb(${RGB[c]})` : "#fdf6e4" })); }
       if (units && o !== NONE && v.fleet?.[i]) tops.push(ship(x, y, o));
       else if (units && o !== NONE) tops.push(make("rect", { x: (x - 2.8).toFixed(2), y: (y - 3.6).toFixed(2), width: 5.6, height: 5.6, rx: 0.8, fill: `rgb(${RGB[o]})`, stroke: INK, "stroke-width": 0.5, class: "unit" })); // a square token: a unit on land
       const gone = units ? v.lost.find((d) => d.at === i) : null;
@@ -198,14 +200,14 @@ function offers(p, at) {
     transport: all.filter((o) => o.kind === "transport").map((o) => ({ value: `${o.a}:${o.b}`, label: `${nameOf(p, o.a)} and ${nameOf(p, o.b)}`, o: { kind: "transport", a: o.a, b: o.b } })).sort((x, y) => (p.owner[y.o.a] === p.seat || p.owner[y.o.b] === p.seat) - (p.owner[x.o.a] === p.seat || p.owner[x.o.b] === p.seat)),
   };
 }
-const valueOf = (o) => (o.kind === "move" ? o.to : o.kind === "support" ? (o.from !== undefined ? `${o.from}:${o.to}` : `${o.to}:${o.seat}`) : o.kind === "convoy" ? `${o.from}:${o.to}` : o.kind === "transport" ? `${o.a}:${o.b}` : "hold");
+const valueOf = (o) => (o.kind === "move" ? (o.coast !== undefined ? `${o.to}/${o.coast}` : o.to) : o.kind === "support" ? (o.from !== undefined ? `${o.from}:${o.to}` : `${o.to}:${o.seat}`) : o.kind === "convoy" ? `${o.from}:${o.to}` : o.kind === "transport" ? `${o.a}:${o.b}` : "hold");
 
 /** The land game's choices for a unit: hold, a move to a neighbour, or a support (a hold beside it, or a move into a neighbour). */
 function unitOffers(p, at) {
   const all = ordersAt(p, at), b = boardOf(p), whose = (i) => (p.owner[i] === NONE ? "empty" : p.owner[i] === p.seat ? "your unit" : `${NAMES[p.owner[i]]}'s unit`);
   return {
     hold: [{ value: "hold", label: "Hold", o: { kind: "hold" } }],
-    move: all.filter((o) => o.kind === "move").map((o) => ({ value: o.to, label: nameOf(p, o.to), note: `${p.sea && !p.fleet[at] && !b.near[at].includes(o.to) ? "by sea, needs fleets to convoy it; " : ""}${whose(o.to)}${isCentre(b, o.to) ? `; a supply city${p.centre[o.to] >= 0 ? `, ${NAMES[p.centre[o.to]]}'s` : ", neutral"}` : ""}`, rgb: p.owner[o.to] === NONE ? null : RGB[p.owner[o.to]], o: { kind: "move", to: o.to } })),
+    move: all.filter((o) => o.kind === "move").map((o) => ({ value: valueOf(o), label: `${nameOf(p, o.to)}${o.coast !== undefined ? `, on ${nameOf(p, o.coast)}` : ""}`, note: `${p.sea && !p.fleet[at] && !b.near[at].includes(o.to) ? "by sea, needs fleets to convoy it; " : ""}${whose(o.to)}${isCentre(b, o.to) ? `; a supply city${p.centre[o.to] >= 0 ? `, ${NAMES[p.centre[o.to]]}'s` : ", neutral"}` : ""}`, rgb: p.owner[o.to] === NONE ? null : RGB[p.owner[o.to]], o: { kind: "move", to: o.to, ...(o.coast !== undefined ? { coast: o.coast } : {}) } })),
     support: all.filter((o) => o.kind === "support").map((o) => ({ value: `${o.from}:${o.to}`, label: o.from === o.to ? `${NAMES[p.owner[o.from]]} holds ${nameOf(p, o.to)}` : `${NAMES[p.owner[o.from]]}: ${nameOf(p, o.from)} to ${nameOf(p, o.to)}`, rgb: RGB[p.owner[o.from]], o: { kind: "support", from: o.from, to: o.to } })).sort((x, y) => (p.owner[y.o.from] === p.seat) - (p.owner[x.o.from] === p.seat) || x.o.to - y.o.to || x.o.from - y.o.from),
     convoy: all.filter((o) => o.kind === "convoy").map((o) => ({ value: `${o.from}:${o.to}`, label: `Carry ${nameOf(p, o.from)} to ${nameOf(p, o.to)}`, rgb: RGB[p.owner[o.from]], o: { kind: "convoy", from: o.from, to: o.to } })),
   };
@@ -213,6 +215,15 @@ function unitOffers(p, at) {
 
 /** The kind of order a draft is, for the order buttons: a support or a convoy stays one; anything else starts as a move. */
 const kindOf = (o) => (o?.kind === "support" || o?.kind === "convoy" ? o.kind : "move");
+
+/** A fleet that may land on either coast of a headland (rules 7) names one: the first, and each tap on the place again the other; the toast says which. */
+function nextCoast(T, b, u, i) {
+  const list = coastsTo(b, u.at, !!u.fleet, u.coast, i);
+  if (!list.length) return {};
+  const now = draft.get(u.at), k = now?.to === i ? list.indexOf(now.coast) : -1, coast = list[(k + 1) % list.length];
+  toast(`To ${b.names[i]} on ${b.names[coast]}; tap ${b.names[i]} again for the other coast, or another place.`);
+  return { coast };
+}
 
 /** Two clicks write a move (your unit, then where), three a support (your unit, the unit it backs, then where that one goes, or the same unit again to back its hold). */
 function unitTap(T, i) {
@@ -222,7 +233,7 @@ function unitTap(T, i) {
     if (d) { chosen = chosen === i ? null : i; kind = "retreat"; return T.refresh(); }
     if (chosen === null) return toast("Choose a dislodged unit first: it is drawn dashed beside its old province.");
     const from = retreatsFor(p, p.seat).find((x) => x.at === chosen);
-    if (from?.to.includes(i)) { draft.set(chosen, { kind: "retreat", to: i }); chosen = null; return T.refresh(); }
+    if (from?.to.includes(i)) { const c = nextCoast(T, b, from, i); draft.set(chosen, { kind: "retreat", to: i, ...c }); if (c.coast === undefined) chosen = null; return T.refresh(); }
     return toast(`The unit from ${nameOf(p, chosen)} cannot retreat to ${nameOf(p, i)}.`);
   }
   if (p.stage === "adjust") {
@@ -255,7 +266,7 @@ function unitTap(T, i) {
     draft.set(chosen, { kind: "convoy", from: backing, to: i }); backing = null; chosen = null;
     return T.refresh();
   }
-  if (ordersAt(p, chosen).some((o) => o.kind === "move" && o.to === i)) { draft.set(chosen, { kind: "move", to: i }); chosen = null; return T.refresh(); }
+  if (ordersAt(p, chosen).some((o) => o.kind === "move" && o.to === i)) { const c = nextCoast(T, b, { at: chosen, fleet: p.fleet[chosen], coast: p.coast[chosen] }, i); draft.set(chosen, { kind: "move", to: i, ...c }); if (c.coast === undefined) chosen = null; return T.refresh(); }
   return toast(`${nameOf(p, chosen)} cannot reach ${nameOf(p, i)}: ${p.sea ? "an army walks to a neighbour or crosses water by convoy; a fleet keeps to the water and the coasts" : "a move goes to a neighbour"}.`);
 }
 
@@ -304,10 +315,10 @@ function unitPanel(T) {
     $("info").textContent = skinned(`${seasonText(p)}: retreats. A dislodged unit retreats to an empty neighbour, never where its attacker came from nor where moves stood off; two retreating to one place both disband. A unit given no retreat disbands.${chosen === null ? " Choose a dislodged unit, then where it goes." : ` The unit from ${nameOf(p, chosen)}: ${draft.has(chosen) ? orderText(draft.get(chosen), named(p), who) : "disbands unless you send it somewhere"}.`}`);
     radio($("sources"), list.map((d) => ({ value: d.at, label: nameOf(p, d.at), note: draft.has(d.at) ? `${orderText(draft.get(d.at), named(p), who)} (${notation({ at: d.at, ...draft.get(d.at) }, pn, fl)})` : "disbands", rgb: RGB[s] })), chosen, (v) => { chosen = v; T.refresh(); });
     $("kinds").hidden = true;
-    const d = list.find((x) => x.at === chosen), opts = d ? [{ value: -1, label: "Disband", o: { kind: "disband" } }, ...d.to.map((to) => ({ value: to, label: nameOf(p, to), note: isCentre(b, to) ? "a supply city" : "", o: { kind: "retreat", to } }))] : [];
+    const d = list.find((x) => x.at === chosen), opts = d ? [{ value: -1, label: "Disband", o: { kind: "disband" } }, ...retreatOrders(p, d).map(({ at, ...o }) => ({ value: valueOf({ ...o, kind: "move" }), label: `${nameOf(p, o.to)}${o.coast !== undefined ? `, on ${nameOf(p, o.coast)}` : ""}`, note: isCentre(b, o.to) ? "a supply city" : "", o }))] : [];
     $("targets").hidden = !opts.length;
     $("targets").setAttribute("aria-label", "Where to retreat");
-    radio($("targets"), opts, d ? (draft.get(d.at)?.kind === "retreat" ? draft.get(d.at).to : -1) : null, (v) => { const pick = opts.find((x) => x.value === v); if (pick.o.kind === "disband") draft.delete(chosen); else draft.set(chosen, pick.o); T.refresh(); });
+    radio($("targets"), opts, d ? (draft.get(d.at)?.kind === "retreat" ? valueOf({ ...draft.get(d.at), kind: "move" }) : -1) : null, (v) => { const pick = opts.find((x) => x.value === v); if (pick.o.kind === "disband") draft.delete(chosen); else draft.set(chosen, pick.o); T.refresh(); });
     $("do").textContent = skinned("Seal my retreats");
     T.board.light(d ? d.to : list.map((x) => x.at), { ring: chosen ?? -1 });
     return;
@@ -389,6 +400,7 @@ function talkPanel(T) {
   $("talk-list").replaceChildren(...said.map((w, i) => { const li = el("li"); li.append(el("span", `${w.do === "ask" ? `Ask ${NAMES[w.to]}` : w.to < 0 ? "To everyone" : `To ${NAMES[w.to]}`}: ${formText(w, named(p), w.do === "ask")}`), button("Take back", "quiet", () => { said.splice(i, 1); T.refresh(); })); return li; }));
   $("talk-done").textContent = skinned(said.length ? `Say ${said.length === 1 ? "it" : `these ${said.length}`} and finish` : "Say nothing this season");
   $("talk-done").onclick = () => finishTalk(T);
+  lettersPanel(T, p, s, seats, open);
   T.board.clear();
 }
 /** The talk clock: a person's time to talk, shown as it runs down; when it runs out, the talk is finished with what was said. */
@@ -407,6 +419,25 @@ function tickClock(T) {
     if (Date.now() >= clockAt.end) { toast("Time: the talk is over."); finishTalk(T); } else tickClock(T);
   }, 1000);
 }
+/** Letters (rules 7, Traditional): free text to a person at the table, or to everyone. Sent at once; read only by whom it is to; the bots never read them and the ledger never marks them. */
+function lettersPanel(T, p, s, seats, open) {
+  $("talk-letters").hidden = !p.letters;
+  if (!p.letters) return;
+  const people = seats.filter((k) => !isBot(T, k)), to = [{ value: -1, label: "Everyone" }, ...(open ? [] : people.map((k) => ({ value: k, label: NAMES[k], rgb: RGB[k] })))];
+  if (!to.some((x) => x.value === writeTo)) writeTo = open || !people.length ? -1 : null;
+  radio($("letter-to"), to, writeTo, (v) => { writeTo = v; T.refresh(); });
+  const mine = lettersFor(p, s), sent = p.letters.filter((e) => e.by === s && e.year === p.year && e.half === p.half).length;
+  $("letter-list").replaceChildren(...mine.slice(-12).map((e) => el("li", `${e.by === s ? `You to ${e.to < 0 ? "everyone" : NAMES[e.to]}` : `${NAMES[e.by]} to ${e.to < 0 ? "everyone" : "you"}`}, ${seasonText({ year: e.year, half: e.half })}: ${e.text}`)));
+  const box = $("letter-text"), send = $("letter-send");
+  send.disabled = writeTo === null || sent >= LETTERS;
+  send.textContent = sent >= LETTERS ? `${LETTERS} letters sent this season` : "Send the letter";
+  send.onclick = () => {
+    const m = { do: "letter", to: writeTo, text: box.value };
+    if (!T.match.isLegal(m)) return toast(box.value.trim() ? `A letter is at most ${LETTER} characters, to someone still in the game.` : "Write something first.");
+    T.match.play(m); box.value = ""; T.refresh();
+  };
+}
+
 function finishTalk(T) {
   if (!T.ready() || T.match.position.stage !== "talk") return;
   for (const { do: d, ...w } of said) T.match.play({ do: d, ...w });
@@ -597,14 +628,15 @@ function unitRules(p, years) {
   const press = p?.press || "full";
   return [
     "This is Traditional: the classic land game. Capo, the other rule set, keeps our own strength rules.",
-    `Three to five nations, or seven, share a land of three rings round ${p && !p.sea ? SEA : `an inner sea: a bay off each march, and ${DEEP} in the middle`}: ports on the shore, midlands, then uplands. Each nation's march has four supply cities, marked with a round dot: its three ports and its home in the midlands. Three are its home cities, where its units start: armies in its home and its first port, a fleet in its middle port. The fourth, the port on its far side, starts neutral.`,
-    "Armies and fleets: an army is a square, a fleet a ship. Armies keep to the land. A fleet sails between a port and its bay, along the coast to another port on the same bay, and from water to water: each bay touches the bays either side and the Deep Water. The first port of each march is a headland between two bays; a fleet there lies on one coast, the one it came in by, and sails only into that bay or along it. Fleets hold and take ports as armies do, but never an inland province.",
+    `Three to five nations, or seven, share a land of three rings round ${p && !p.sea ? SEA : `an inner sea: a bay off each march, and ${DEEP} in the middle`}: ports on the shore, midlands, then uplands. ${p?.world ? "Seven nations play a wider world: thirty-four supply cities, marked with a round dot. Each march has four: its three ports and its home in the midlands. Three are home cities, where its units start: armies in its home and its headland, a fleet in its middle port; one nation also holds the high pass on the edge of its march, with a third army, for four. Every far port, and the high pass on the edge of five other marches, starts neutral. Eighteen wins." : "Each nation's march has four supply cities, marked with a round dot: its three ports and its home in the midlands. Three are its home cities, where its units start: armies in its home and its first port, a fleet in its middle port. The fourth, the port on its far side, starts neutral."}`,
+    `Armies and fleets: an army is a square, a fleet a ship. Armies keep to the land. A fleet sails between a port and its bay, along the coast to another port on the same bay, and from water to water: each bay touches the bays either side and the Deep Water. The first port of each march is a headland between two bays; a fleet there lies on one coast, the one it came in by, and sails only into that bay or along it.${p?.world ? ` With seven, ${DEEP} reaches in between the two bays to every headland, so a fleet sailing from it to a headland names the coast it lands on: tap the headland again for the other.` : ""} Fleets hold and take ports as armies do, but never an inland province.`,
     `Convoy: a fleet at sea may carry an army from a port to another port across the water. Every fleet on the way writes the same convoy, and the army writes a move. ${wording().Tap} the fleet, choose Convoy, ${wording().tap} the army, then where it lands. If a fleet on the way is dislodged, the army stays home.`,
     "One unit to a province, and every unit is equal, army or fleet. Strength comes only from support.",
     `A year has a spring and an autumn, then winter. Each season: ${press === "none" ? "no talk (this table plays without it), " : press === "public" ? "talk, in public only, " : "talk, answers, "}orders, the adjudication, and retreats if any unit was dislodged. Winter is for builds.`,
     ...(press === "none" ? ["No talk: this table plays without promises, as the hobby's games without talks do. The ledger stays empty."] : [
       press === "public" ? `Talk, public only: each nation may pledge up to ${WORDS} things to everyone, in fixed forms: I will not enter a province; I will hold one; I will not move into anyone's province. Nobody bargains in private.` : `Talk: each nation in turn may say up to ${WORDS} things, in fixed forms: I will not enter a province; I will support your move into one; I will support your hold of one; I will hold one; I will not move into any province of yours. A promise goes to one power, or to everyone as a public pledge. You may also ask a nation for a promise in return; it accepts or declines all you said to it.`,
       "The ledger: after the adjudication every promise in force is marked kept, broken, or void when it could not apply. The game never enforces a promise.",
+      ...(p?.letters ? [`Letters: beside the promises, people at the table may write to one another in their own words, up to ${LETTERS} letters a season of ${LETTER} characters each${press === "public" ? ", to everyone only" : ", to one person or to everyone"}. Only whom a letter is to reads it. The bots read only the promises, and the ledger marks only those: a letter binds nobody.`] : []),
     ]),
     "Orders: every nation writes one order for each of its units, in secret. A unit with no order holds. When the last sheet is sealed, every order is revealed at once, and each says what happened to it and why, with its written notation: A Amb - Cad for a move, A Amb S A Cad - Elm for a support, H to hold, F for a fleet, and F InB C A Amb - Sal for a convoy.",
     `Move: into a neighbouring province. ${wording().Tap} your unit, then where it goes.`,
@@ -640,7 +672,7 @@ const table = createTable({
   summary: (T) => { const r = T.match.result; return `${r.winners.map((s) => NAMES[s]).join(" and ")} ${r.why}.`; },
   report(T) { const box = el("div", undefined, "paper-note"); box.append(el("h3", "The ledger"), ledgerBody(T, true, false), el("h3", "At this table"), castBody(T)); return box; },
   about: {
-    classic: `Traditional: the classic land game.\nThree to five nations, or seven, round an inner sea, one unit to a province, every unit equal: strength comes only from support. Armies hold the land; fleets hold the bays and the Deep Water and the coasts, and a chain of fleets can carry an army across the water. Each nation starts with two armies and a fleet. Before each season everyone may make promises in fixed forms, and bargain; then every nation writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply cities change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in.\nOurs: the map, names, promise forms and ledger.`,
+    classic: `Traditional: the classic land game.\nThree to five nations, or seven, round an inner sea, one unit to a province, every unit equal: strength comes only from support. Armies hold the land; fleets hold the bays and the Deep Water and the coasts, and a chain of fleets can carry an army across the water. Each nation starts with two armies and a fleet; with seven, on a wider world of thirty-four supply cities, one nation starts with a third army. Before each season everyone may make promises in fixed forms, and bargain; then every nation writes an order for every unit, in secret, and all are revealed at once. Equal strengths stand off; a dislodged unit retreats or disbands; supply cities change hands after autumn, and each winter units are built or disbanded to match them. Every order says what happened to it and why, and a ledger marks every promise kept or broken; people may also write letters in their own words. No dice. Hold more than half the supply cities at a winter to win, with no limit of years; or agree a draw with every nation still in. A unit left to disband in civil disorder goes farthest from home first, a fleet before an army, then by name.\nOurs: the map, names, promise forms and ledger.`,
     ours: "Capo: our own evening game.\nFour scored years. At each winter you score 1 for each port you hold, and in each land 3 for holding the most provinces there and 1 for the next most. The most points after the last winter wins; more ports, then fewer promises broken, then more provinces and strength, break a tie.\nEarly: coin, depots and standing come later.",
   },
   choices: [
@@ -717,7 +749,7 @@ const table = createTable({
     T.board.light(reach, { ring: chosen ?? -1 });
   },
   changed(T) { handBack(T); },
-  listing: (T) => { const p = T.match.position, b = boardOf(p); if (p.units) return { head: ["Province", "Unit", "Supply city", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "" : NAMES[o], isCentre(b, i) ? (p.centre[i] === NONE ? "Neutral" : `${NAMES[p.centre[i]]}${homeOf(i) === p.centre[i] ? ", home" : ""}`) : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; return { head: ["Province", "Whose", "Strong", "Port", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "Nobody's" : NAMES[o], p.str[i], b.port[i] ? "Port" : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
+  listing: (T) => { const p = T.match.position, b = boardOf(p); if (p.units) return { head: ["Province", "Unit", "Supply city", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "" : NAMES[o], isCentre(b, i) ? (p.centre[i] === NONE ? "Neutral" : `${NAMES[p.centre[i]]}${homeOf(i, b) === p.centre[i] ? ", home" : ""}`) : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; return { head: ["Province", "Whose", "Strong", "Port", "Land", "Borders"], rows: p.owner.map((o, i) => [nameOf(p, i), o === NONE ? "Nobody's" : NAMES[o], p.str[i], b.port[i] ? "Port" : "", b.lands[b.land[i]], b.near[i].map((j) => nameOf(p, j)).join(", ")]) }; },
   keys(T, k) {
     if (replaying(T)) { if (k === "n" || k === "arrowright") $("replay-next").click(); else if (k === "arrowleft" && reveal.step) $("replay-back").click(); return; }
     if (k === "escape") { chosen = null; backing = null; T.refresh(); } else if (k === "e") { if (T.match.position.stage === "talk") finishTalk(T); else seal(T); }
