@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { canon, createMatch } from "../src/core/index.js";
 import { glass } from "../src/games/glass/rules.js";
 import { DECKS, POINT_CARDS, handLimit } from "../src/games/glass/cities.js";
+import { choose } from "../src/games/glass/bot.js";
+import { direct } from "./fixtures/bots.js";
 
 const start = (seats, more = {}, seed = "c") => createMatch(glass, { seed, options: { style: "classic", seats, ...more } });
 /** A plain seeded walk through the legal moves, trades left out so the game moves on. */
@@ -53,5 +55,13 @@ test("games play to the end at two to six seats, alone and with seafaring, and n
     walk(m, 7 * seats + (sea ? 1 : 0));
     assert.ok(m.position.over, `${seats} seats ${sea ?? "land"} ends`);
     assert.deepEqual(goods(m.position), before, "goods kept");
+  }
+});
+
+test("bots play the add-on legally to the end at three to six seats, alone and with seafaring", () => {
+  for (const seats of [3, 4, 5, 6]) for (const sea of [undefined, "four"]) {
+    const k = {}, r = direct(glass, choose, { seed: `cities ${seats} ${sea}`, options: { style: "classic", seats, cities: "on", ...(sea ? { sea } : {}) }, tiers: ["normal", "easy", "random"], each: (p, ev, m) => { k[m.do] = (k[m.do] || 0) + 1; } });
+    assert.ok(r.over, `${seats} seats ${sea ?? "land"} ends`);
+    for (const kind of ["rise", "knight", "prog"]) assert.ok(k[kind] > 0, `${seats} seats: some ${kind}`);
   }
 });
