@@ -17,3 +17,4 @@ desktop/build/
 
 # wrangler dev's local state
 server/worker/.wrangler/
+.audio-cache/

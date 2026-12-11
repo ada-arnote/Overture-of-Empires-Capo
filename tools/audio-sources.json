@@ -1,0 +1,305 @@
+{
+  "sources": {
+    "casino": {
+      "title": "Casino sound effects",
+      "maker": "Kenney",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips",
+      "pick": "kenney_casino-audio\\.zip"
+    },
+    "rpg": {
+      "title": "RPG sound effects",
+      "maker": "Kenney",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/50-rpg-sound-effects",
+      "pick": "RPGsounds_Kenney\\.zip"
+    },
+    "ui": {
+      "title": "UI sound effects",
+      "maker": "Kenney",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+      "pick": "UI_SFX_Set\\.zip"
+    },
+    "swish": {
+      "title": "Swishes sound pack",
+      "maker": "artisticdude",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/swishes-sound-pack",
+      "pick": "swishes\\.zip"
+    },
+    "rpg80": {
+      "title": "80 CC0 RPG SFX",
+      "maker": "rubberduck",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "pick": "80-CC0-RPG-SFX"
+    },
+    "sfx100": {
+      "title": "100 CC0 SFX #2",
+      "maker": "rubberduck",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/100-cc0-sfx-2",
+      "pick": "sfx_100_v2\\.zip"
+    },
+    "levelup": {
+      "title": "Level up, power up, coin get (13 sounds)",
+      "maker": "wobbleboxx",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/level-up-power-up-coin-get-13-sounds",
+      "pick": "SoundPack01\\.zip"
+    },
+    "inn": {
+      "title": "Medieval: The Old Tower Inn",
+      "maker": "RandomMind",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/medieval-the-old-tower-inn",
+      "pick": "Loop_The_Old_Tower_Inn\\.wav"
+    },
+    "town": {
+      "title": "Town Theme RPG",
+      "maker": "cynicmusic",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/town-theme-rpg",
+      "pick": "TownTheme\\.mp3"
+    },
+    "battle": {
+      "title": "Battle Theme A",
+      "maker": "cynicmusic",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/battle-theme-a",
+      "pick": "battleThemeA\\.mp3"
+    },
+    "desert": {
+      "title": "Desert theme (Caravan)",
+      "maker": "yd",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/desert-theme",
+      "pick": "caravan"
+    }
+  },
+  "items": [
+    {
+      "src": "casino",
+      "member": "^dice-throw-1\\.(ogg|wav|aif)$",
+      "out": "cue-dice-1",
+      "role": "cue:dice"
+    },
+    {
+      "src": "casino",
+      "member": "^dice-throw-2\\.(ogg|wav|aif)$",
+      "out": "cue-dice-2",
+      "role": "cue:dice"
+    },
+    {
+      "src": "casino",
+      "member": "^dice-throw-3\\.(ogg|wav|aif)$",
+      "out": "cue-dice-3",
+      "role": "cue:dice"
+    },
+    {
+      "src": "casino",
+      "member": "^dice-shake-1\\.(ogg|wav|aif)$",
+      "out": "cue-rethrow-1",
+      "role": "cue:rethrow"
+    },
+    {
+      "src": "casino",
+      "member": "^dice-shake-2\\.(ogg|wav|aif)$",
+      "out": "cue-rethrow-2",
+      "role": "cue:rethrow"
+    },
+    {
+      "src": "casino",
+      "member": "^chips-handle-1\\.(ogg|wav|aif)$",
+      "out": "cue-gather-1",
+      "role": "cue:gather"
+    },
+    {
+      "src": "casino",
+      "member": "^chips-handle-3\\.(ogg|wav|aif)$",
+      "out": "cue-gather-2",
+      "role": "cue:gather"
+    },
+    {
+      "src": "casino",
+      "member": "^chips-stack-2\\.(ogg|wav|aif)$",
+      "out": "cue-gather-3",
+      "role": "cue:gather"
+    },
+    {
+      "src": "rpg",
+      "member": "^handleSmallLeather\\.(ogg|wav|aif)$",
+      "out": "cue-steal-1",
+      "role": "cue:steal"
+    },
+    {
+      "src": "rpg",
+      "member": "^handleSmallLeather2\\.(ogg|wav|aif)$",
+      "out": "cue-steal-2",
+      "role": "cue:steal"
+    },
+    {
+      "src": "rpg",
+      "member": "^handleCoins\\.(ogg|wav|aif)$",
+      "out": "cue-steal-3",
+      "role": "cue:steal"
+    },
+    {
+      "src": "rpg",
+      "member": "^footstep02\\.(ogg|wav|aif)$",
+      "out": "cue-march-1",
+      "role": "cue:march"
+    },
+    {
+      "src": "rpg",
+      "member": "^footstep05\\.(ogg|wav|aif)$",
+      "out": "cue-march-2",
+      "role": "cue:march"
+    },
+    {
+      "src": "rpg",
+      "member": "^footstep08\\.(ogg|wav|aif)$",
+      "out": "cue-march-3",
+      "role": "cue:march"
+    },
+    {
+      "src": "rpg",
+      "member": "^metalLatch\\.(ogg|wav|aif)$",
+      "out": "cue-capture-1",
+      "role": "cue:capture"
+    },
+    {
+      "src": "rpg",
+      "member": "^doorClose_1\\.(ogg|wav|aif)$",
+      "out": "cue-capture-2",
+      "role": "cue:capture"
+    },
+    {
+      "src": "rpg80",
+      "member": "^wood_01\\.(ogg|wav|aif)$",
+      "out": "cue-build-1",
+      "role": "cue:build"
+    },
+    {
+      "src": "rpg80",
+      "member": "^wood_03\\.(ogg|wav|aif)$",
+      "out": "cue-build-2",
+      "role": "cue:build"
+    },
+    {
+      "src": "rpg80",
+      "member": "^item_wood_02\\.(ogg|wav|aif)$",
+      "out": "cue-build-3",
+      "role": "cue:build"
+    },
+    {
+      "src": "rpg80",
+      "member": "^blade_01\\.(ogg|wav|aif)$",
+      "out": "cue-attacked-1",
+      "role": "cue:attacked"
+    },
+    {
+      "src": "rpg80",
+      "member": "^blade_02\\.(ogg|wav|aif)$",
+      "out": "cue-attacked-2",
+      "role": "cue:attacked"
+    },
+    {
+      "src": "rpg80",
+      "member": "^metal_02\\.(ogg|wav|aif)$",
+      "out": "cue-attacked-3",
+      "role": "cue:attacked"
+    },
+    {
+      "src": "rpg",
+      "member": "^knifeSlice\\.(ogg|wav|aif)$",
+      "out": "cue-raid-1",
+      "role": "cue:raid"
+    },
+    {
+      "src": "rpg",
+      "member": "^knifeSlice2\\.(ogg|wav|aif)$",
+      "out": "cue-raid-2",
+      "role": "cue:raid"
+    },
+    {
+      "src": "levelup",
+      "member": "^Downer01\\.(ogg|wav|aif)$",
+      "out": "cue-out-1",
+      "role": "cue:out",
+      "maxSec": 2
+    },
+    {
+      "src": "levelup",
+      "member": "^Upper01\\.(ogg|wav|aif)$",
+      "out": "cue-finished-1",
+      "role": "cue:finished",
+      "maxSec": 2
+    },
+    {
+      "src": "levelup",
+      "member": "^Rise03\\.(ogg|wav|aif)$",
+      "out": "cue-finished-2",
+      "role": "cue:finished",
+      "maxSec": 2
+    },
+    {
+      "src": "levelup",
+      "member": "^Rise06\\.(ogg|wav|aif)$",
+      "out": "cue-age-1",
+      "role": "cue:age",
+      "maxSec": 2.5
+    },
+    {
+      "src": "levelup",
+      "member": "^Rise04\\.(ogg|wav|aif)$",
+      "out": "cue-age-2",
+      "role": "cue:age",
+      "maxSec": 2.5
+    },
+    {
+      "src": "levelup",
+      "member": "^FX01\\.(ogg|wav|aif)$",
+      "out": "cue-truce-1",
+      "role": "cue:truce",
+      "maxSec": 2.5
+    },
+    {
+      "src": "levelup",
+      "member": "^FX02\\.(ogg|wav|aif)$",
+      "out": "cue-truceEnd-1",
+      "role": "cue:truceEnd",
+      "maxSec": 2
+    },
+    {
+      "src": "inn",
+      "member": "^Loop_The_Old_Tower_Inn\\.wav$",
+      "out": "bed-menu-inn",
+      "role": "bed:menu",
+      "loop": true,
+      "level": 0.35
+    },
+    {
+      "src": "town",
+      "member": "^TownTheme\\.mp3$",
+      "out": "bed-menu-town",
+      "role": "bed:menu",
+      "level": 0.35
+    },
+    {
+      "src": "battle",
+      "member": "^battleThemeA\\.mp3$",
+      "out": "bed-banners-battle",
+      "role": "bed:banners",
+      "level": 0.35
+    },
+    {
+      "src": "desert",
+      "member": "^caravan",
+      "out": "bed-banners-caravan",
+      "role": "bed:banners",
+      "level": 0.35
+    }
+  ]
+}

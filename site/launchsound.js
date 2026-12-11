@@ -2,8 +2,11 @@
 // The launcher's sounds: a soft tick when a link or button is pressed, and a fainter one when the pointer comes onto one.
 // Off until the player turns them on in Settings (they are the launcher's alone, kept here as SOUND_KEY). They are made
 // with the Web Audio API, as the games' cues are (site/shell.js), at the games' own volume setting, and stay silent until
-// a press has woken them. A sound is never needed: any failure is silent.
+// a press has woken them. A sound is never needed: any failure is silent. With the desktop app's free music and sounds pack
+// installed (site/soundpack.js), the launcher also has a quiet music bed under it, under the same switch.
 import { settings } from "./shell.js";
+import { bridge } from "./bridge.js";
+import { makeBeds, makePack } from "./soundpack.js";
 
 export const SOUND_KEY = "capo-launcher-sound";
 /** Whether the launcher's sounds are on in this store: off unless "on" was kept. */
@@ -20,7 +23,8 @@ const GAP = { press: 0.06, hover: 0.09 };
 export function hookSounds(doc, on) {
   let ctx = null;
   const last = {};
-  const wake = () => { if (!on()) return; try { ctx ||= new (doc.defaultView.AudioContext)(); if (ctx.state === "suspended") ctx.resume(); } catch { ctx = null; } };
+  const beds = bridge?.packs ? makeBeds(makePack(bridge), { audio: () => (on() && ctx && ctx.state === "running" && settings.volume ? ctx : null) }) : null;
+  const wake = () => { if (!on()) return; try { ctx ||= new (doc.defaultView.AudioContext)(); if (ctx.state === "suspended") ctx.resume(); beds?.start("menu"); } catch { ctx = null; } };
   function play(name) {
     if (!on() || !ctx || ctx.state !== "running" || !settings.volume) return;
     const t = ctx.currentTime + 0.005;
@@ -43,5 +47,5 @@ export function hookSounds(doc, on) {
   doc.addEventListener("keydown", wake, true);
   doc.addEventListener("click", (e) => { if (target(e)) play("press"); }, true);
   doc.addEventListener("pointerover", (e) => { const t = target(e); if (t && !t.contains(e.relatedTarget)) play("hover"); });
-  return { play, wake };
+  return { play, wake, beds };
 }
