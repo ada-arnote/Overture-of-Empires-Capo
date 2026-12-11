@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Concerto of Conquest on the table: place strength, attack with dice, move in, move once.
-import { BAG, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
+import { BAG, BOX, EXPANSIONS, FORT, HAND, NONE, SAFETY, SWITCHES, banners, bonusOf, bordersOf, boardOf, capsHeld, capsToWin, cellsOf, gain, goalOf, landOf, muster, nameOf, odds, setWorth, setsOf, stands, suitOf, terms, toll, wholeOf } from "../src/games/banners/rules.js";
 import { choose, thinking } from "../src/games/banners/bot.js";
 import { DICE } from "../src/games/banners/dice.js";
 // p81 (rulings 168 and 169): the Rolls sheet, counted again from the seed and moves, and the leader the bots cool toward
@@ -14,10 +14,10 @@ import { hexBoard } from "./hexboard.js";
 import { groundOf } from "../src/map/style.js";
 // words hook (p21-table): click or tap, the app or this browser (site/words.js)
 import { wording, skinned, term } from "./words.js";
-/** A card suit in the skin's words: one card's (Drum) or many (Drums). The skin names them "drum suit" and so on, so a place or a
+/** A card suit in the skin's words: one card's (Foot) or many (Horses). The skin names them "drum suit" and so on, so a place or a
  *  banner that shares the word keeps it. */
 const SUIT_KEYS = ["drum suit", "horn suit", "banner suit", "crown"];
-const suitName = (k, many = false) => term(many ? (k === 3 ? "crowns" : `${SUIT_KEYS[k]}s`) : SUIT_KEYS[k], many ? `${SUITS[k]}s` : SUITS[k]);
+const suitName = (k, many = false) => term(many ? (k === 3 ? "crowns" : `${SUIT_KEYS[k]}s`) : SUIT_KEYS[k], many ? SUIT_PLURALS[k] : SUITS[k]);
 // motion hook
 import { bannersDice, sail } from "./motion.js";
 // p122: a ship over the water when a move or an attack crosses the sea (src/map/drift.js)
@@ -25,7 +25,7 @@ import { crossingPath } from "../src/map/drift.js";
 // legacy hook: campaigns (early), behind "Campaign (early)" in the setup
 import { campaign } from "./legacy.js";
 // p65: the feel of the game: a battle throw by throw, strength and why, lands won whole or broken, the hand, a bot's turn, the story (site/bannersview.js)
-import { SUITS, battleOf, battleText, fightDice, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } from "./bannersview.js";
+import { SUITS, SUIT_PLURALS, battleOf, battleText, fightDice, handView, landShift, musterLine, musterParts, percent, shiftLine, storyFor, tellTurn, turnOf } from "./bannersview.js";
 
 const SEA = [68, 108, 122], LAND = [[222, 190, 150], [206, 206, 150], [228, 200, 180], [190, 206, 178], [214, 190, 200], [226, 214, 158], [196, 200, 214], [210, 180, 150], [178, 204, 200], [224, 206, 190]];
 let source = null, target = null, much = -1, shown = null, shownTie = false, shownBattle = null; // what is chosen, and the last dice thrown (p65: and that battle, throw by throw)
@@ -69,7 +69,7 @@ function tap(T, i) {
   if (i >= p.owner.length) { source = target = null; return T.refresh(); }
   if (p.phase === "occupy") return toast("Choose how many more move in.");
   if (p.phase === "claim" || p.phase === "place" || p.phase === "setup") {
-    if (!o.sources.includes(i)) return toast(p.phase === "claim" ? "That province is taken." : o.sources.length ? "Choose one of your own provinces." : "Hand in a set of cards first.");
+    if (!o.sources.includes(i)) return toast(p.phase === "claim" ? "That province is taken." : o.sources.length ? "Choose one of your own provinces." : "Hand in a set of territory cards first.");
     source = i;
     return T.refresh();
   }
@@ -266,7 +266,7 @@ const LESSON = {
     { when: (T) => pos(T).phase === "setup", at: (T) => (source === null ? aim(pos(T))?.[0] : $("do")), or: () => $("sources"), done: (T, ev) => has(ev, "place"),
       say: "Win by holding 80% of the provinces. The islands are dealt out between you and a gentle bot: choose a province of yours, on the map or in the list, then press Place to add strength there." },
     { when: (T) => pos(T).phase !== "setup", at: () => $("info"), next: true, done: (T) => !["setup", "place"].includes(pos(T).phase), // the setup's placing does not count
-      say: (T) => { const p = pos(T), all = muster(p, p.seat).all, lean = p.round === 1 && p.rule.opening === "lean" && p.seats === 2 && p.step === 0; return `Each turn starts with new strength to place: 1 for every three provinces you hold, at least 3, and more for every land you hold whole. ${lean ? `Moving first, you place a third of your ${all} in this first turn: ${Math.floor(all / 3)}.` : `This turn you place ${all}.`} Place it now, the same way.`; } },
+      say: (T) => { const p = pos(T), all = muster(p, p.seat).all, lean = p.round === 1 && p.rule.opening === "lean" && p.seats === 2 && p.step === 0; return `Each turn starts with new strength to place: 1 for every three provinces you hold, at least 3, and more for every region you hold whole. ${lean ? `Moving first, you place a third of your ${all} in this first turn: ${Math.floor(all / 3)}.` : `This turn you place ${all}.`} Place it now, the same way.`; } },
     { when: (T) => pos(T).phase === "attack", at: (T) => (source === null ? aim(pos(T))?.[0] : target === null ? best(pos(T), source) ?? $("targets") : $("do")), or: () => $(source === null ? "sources" : "targets"), done: (T, ev) => (target !== null && pos(T).owner[target] !== pos(T).seat) || has(ev, "fight"),
       say: "Now attack: choose a province of yours with 2 or more, then a neighbour that is not yours." },
     { when: (T) => pos(T).phase === "attack" && target !== null, at: () => $("do"), done: (T, ev) => has(ev, "fight"), pass: (T, ev) => has(ev, "done", "move"),
@@ -278,14 +278,14 @@ const LESSON = {
     { when: (T) => pos(T).round > 1 && pos(T).phase === "place", at: (T) => exposed(pos(T)) ?? null, or: () => $("sources"), done: (T, ev) => has(ev, "place"),
       say: (T) => { const p = pos(T), at = exposed(p); return `Guard your border: a province with 1 or 2 beside a rival is easy to take.${at === undefined ? "" : ` ${nameOf(p, at)} has ${p.str[at]}.`} Place some of your ${p.left} there.`; } },
     { when: (T) => pos(T).round > 1, at: (T) => landToShow(pos(T)).at, next: true,
-      say: (T) => { const p = pos(T), b = boardOf(p), { k, whole } = landToShow(p); return whole ? `You hold all of ${b.lands[k]}, so it adds ${bonusOf(b, k)} to what you place every turn; gold lines mark each land.` : `Gold lines mark the lands: hold every province of ${b.lands[k]} and it adds ${bonusOf(b, k)} to what you place every turn.`; } },
+      say: (T) => { const p = pos(T), b = boardOf(p), { k, whole } = landToShow(p); return whole ? `You hold all of ${b.lands[k]}, so it adds ${bonusOf(b, k)} to what you place every turn; gold lines mark each region.` : `Gold lines mark the regions: hold every province of ${b.lands[k]} and it adds ${bonusOf(b, k)} to what you place every turn.`; } },
     { when: (T) => pos(T).round > 1, at: () => ($("trades").children.length ? $("trades") : $("hand").hidden ? null : $("hand")), next: true, done: (T, ev) => has(ev, "trade"),
-      say: (T) => (setsOf(pos(T), pos(T).seat).length && pos(T).phase === "place" ? "You have a set: hand it in now for more strength to place." : `${pos(T).hands[pos(T).seat].length ? "You took land, so you drew a card" : "Take a province in a turn and you draw a card"}: three alike, or one of each, hand in for more strength.`) },
+      say: (T) => (setsOf(pos(T), pos(T).seat).length && pos(T).phase === "place" ? "You have a set: hand it in now for more strength to place." : `${pos(T).hands[pos(T).seat].length ? "You took land, so you drew a territory card" : "Take a province in a turn and you draw a territory card"}: three alike, or one of each, hand in for more strength.`) },
     { at: () => $("land"), next: true,
       say: "The bar shows each side's share of the provinces, and the bright mark is the goal: 80% of them. That is the lesson; play on." },
   ],
 };
-const NICE = { forts: ["Forts", "Spend 4 of what you muster to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
+const NICE = { forts: ["Forts", "Spend 4 of your reinforcements to build one. It throws one more die in defence."], leaders: ["Leaders", "Each player has one. It adds 1 to your best die where it stands, and comes back two rounds after it is lost."], capitals: ["Capitals", "Hold more than half of them at the start of your turn and you win. They add 1 to the defender's best die."], secrets: ["Secret goals", "Each player is dealt one. It counts at the start of your turn."], events: ["Seasons", "Each turn may bring a harvest or a storm that closes the crossings, for the side moving only. Unrest comes at the start of a round."] };
 
 /**
  * p65: a turn ends. A bot's turn is told in one line: what it took and from whom, the lands it made whole, what it holds now.
@@ -304,7 +304,7 @@ const T = createTable({
   // bots do not linger: moving in and placing are quick, a fight is given time to be read
   pace: (p) => (p.phase === "occupy" ? 110 : p.phase === "attack" ? (p.owner.length > 40 ? 300 : 380) : 220),
   placeOf: (p, s) => (p.points ? 1000 * p.points[s] + cellsOf(p, s) : cellsOf(p, s)),
-  stands: "That move stands: dice once rolled, or a card once drawn, are not taken back.", // take back stops here (table.js)
+  stands: "That move stands: dice once rolled, or a territory card once drawn, are not taken back.", // take back stops here (table.js)
   roundText: (p) => (p.points ? `Round ${Math.min(p.round, p.rounds)} of ${p.rounds}` : ""),
   report(T) {
     const { rows, bold } = recordOf(T.match), p = T.match.position, box = el("div"), story = T.demo || !T.match.list.length ? [] : storyFor(T.match, NAMES);
@@ -317,9 +317,9 @@ const T = createTable({
   markOf: (p, s) => leadMark(p, s), // p81: the leader's mark beside the name (ruling 169)
   landText: (c, goal) => `${c}, goal ${goal}`, // the goal said as one: "14/46" read as a map of 46 provinces
   about: {
-    classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world at the classic size, 42 provinces in 6 lands: all land dealt out, place your armies, attack with up to 3 dice against up to 2, move once, cards in sets for more armies (put a player out and you take theirs), and play until one player holds 80% of the land. Ours: the map, the lands and what they pay, and our own card values.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
-    custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top. At three or more players, whoever trails far behind places 2 more each turn.",
-    ours: "Capo: our own variation.\nTen scored rounds. Each player starts alone on one province in empty land. From round 2 you score at the start of your turn for what you still hold: 1 for every three provinces and each whole land's bonus. After round 10 everyone scores once more and the most points wins; holding 65% of the land wins at once. Nobody is put out: your last province cannot be attacked, so you can always build up there and come back, and at three or more players whoever holds the fewest provinces, under two thirds of an equal share, places 2 more each turn. Ties cost both sides, cards are always worth the same, and in the first round whoever moves later places more.",
+    classic: "Traditional: inspired by Risk.\nThe standard world-conquest rules as players know them, on our own world at the classic size, 42 provinces in 6 regions of 9, 4, 7, 6, 12 and 4: all land dealt out, 40 to 20 armies each by players, place your armies, attack with up to 3 dice against up to 2, move in at least as many as you threw, regroup once, territory cards in sets of rising value for more armies (put a player out and you take theirs), and play until one player holds all of it. Two players share the land with a third army that never moves. Ours: the map and its borders.\nNot affiliated with or endorsed by its makers. Our own map, names and art.",
+    custom: "Custom: your own rules.\nSet every rule yourself: how the game starts, the dice and their luck, what each turn brings, the territory cards, how much land wins, the number of rounds, and how strongly empty land is held. Add any expansions on top. At three or more players, whoever trails far behind places 2 more each turn.",
+    ours: "Capo: our own variation.\nTen scored rounds. Each player starts alone on one province in empty land. From round 2 you score at the start of your turn for what you still hold: 1 for every three provinces and each whole region's bonus. After round 10 everyone scores once more and the most points wins; holding 65% of the land wins at once. Nobody is put out: your last province cannot be attacked, so you can always build up there and come back, and at three or more players whoever holds the fewest provinces, under two thirds of an equal share, places 2 more each turn. Ties cost both sides, territory cards are always worth the same, and in the first round whoever moves later places more.",
     coda: "Campaigns: coming soon.", // names hook: the words shown are table.js CAMPAIGNS
   },
   choices: [{ key: "map", label: "Map", normal: "world", values: [["world", "The world"], ["isles", "An archipelago"], ["grown", "An inland sea"]] },
@@ -329,7 +329,10 @@ const T = createTable({
     { key: "start", label: "Start", normal: SWITCHES.start.normal, values: [["dealt", "Land dealt out"], ["claimed", "Claim in turn"], ["far", "One capital each"]] },
     { key: "dice", label: "Dice", normal: SWITCHES.dice.normal, values: [["standard", "3 against 2, ties to defender"], ["guard", "4 against 3, ties to defender"], ["even", "4 against 3, ties cost both"], ["open", "3 against 3, ties cost both"], ["heavy", "5 against 3, ties to defender"]] },
     { key: "muster", label: "Each turn", normal: SWITCHES.muster.normal, values: [["floor", "1 for every 3 provinces, at least 3"], ["plus", "3, and 1 for every 3 provinces"]] },
-    { key: "cards", label: "Cards", normal: SWITCHES.cards.normal, values: [["rising", "Worth more each time"], ["flat", "Always the same"], ["none", "None"]] },
+    { key: "cards", label: "Territory cards", normal: SWITCHES.cards.normal, values: [["rising", "Worth more each time"], ["standard", "4, 6, 8, 10, 12, 15, then 5 more; 2 on a province of yours"], ["flat", "Always the same"], ["none", "None"]] },
+    { key: "armies", label: "Starting armies", normal: SWITCHES.armies.normal, values: [["share", "As many as your provinces, at least 6 more"], ["box", "40, 35, 30, 25 or 20 by players"]] },
+    { key: "advance", label: "After a win", normal: SWITCHES.advance.normal, values: [["one", "1 moves in, more by choice"], ["dice", "At least as many as the dice thrown"]] },
+    { key: "third", label: "Two players", normal: SWITCHES.third.normal, values: [["none", "Just the two"], ["army", "A still third army holds a third of the land"]] },
     { key: "goal", label: "To win", normal: SWITCHES.goal.normal, values: [[65, "65% of the land"], [80, "80% of the land"], [100, "All of it"]] },
     { key: "last", label: "Knockouts", normal: SWITCHES.last.normal, values: [["out", "Lose your last province and you are out"], ["stands", "Nobody knocked out: a last province cannot be attacked"]] }, // p81 (ruling 169): the elimination switch, near the top
     { key: "rounds", label: "Rounds", normal: SWITCHES.rounds.normal, values: [[10, "10, quick"], [12, "12"], [20, "20"], [40, "40"], [0, "No limit"]] },
@@ -341,23 +344,23 @@ const T = createTable({
     { key: "neutral", label: "Empty land held by", normal: SWITCHES.neutral.normal, values: [[1, "1"], [2, "2"], [3, "3"]] },
   ],
   expansions: EXPANSIONS.map((key) => ({ key, label: NICE[key][0], note: NICE[key][1] })),
-  stats: (p, s) => [...(p.points ? [["Points", p.points[s]]] : []), ["Army", p.str.reduce((n, v, i) => n + (p.owner[i] === s ? v : 0), 0)], p.caps ? ["Capitals", `${capsHeld(p, s)}/${capsToWin(p)}`] : ["Cards", p.hands[s].length]],
+  stats: (p, s) => [...(p.points ? [["Points", p.points[s]]] : []), ["Army", p.str.reduce((n, v, i) => n + (p.owner[i] === s ? v : 0), 0)], p.caps ? ["Capitals", `${capsHeld(p, s)}/${capsToWin(p)}`] : ["Territory cards", p.hands[s].length]],
   line(e, p) {
     const who = NAMES[e.seat], at = (i) => nameOf(p, i);
     if (e.kind === "place") return `${who} places ${e.n} at ${at(e.at)}.`;
     if (e.kind === "fight") return `${who} attacks ${at(e.to)} from ${at(e.from)}: ${e.lost.attacker} lost, ${e.lost.defender} struck down.`; // won or not, both sides' losses are logged
     if (e.kind === "take") return [`${who} takes ${at(e.at)}${e.was === NONE ? "" : ` from ${NAMES[e.was]}`}.`, ...landShift(e, p).map((x) => shiftLine(x, p, NAMES, e.seat))].join(" "); // p65: a land made whole or broken is said
-    if (e.kind === "out") return `${who} is out. ${NAMES[e.by]} takes their cards.`;
+    if (e.kind === "out") return `${who} is out. ${NAMES[e.by]} takes their territory cards.`;
     if (e.kind === "stand") return `${who} is down to ${at(e.at)}, their last province: nobody can attack it.`;
-    if (e.kind === "spoils") return `${who} holds ${e.n} cards and hands in at once.`;
+    if (e.kind === "spoils") return `${who} holds ${e.n} territory cards and hands in at once.`;
     if (e.kind === "claim") return `${who} claims ${at(e.at)}.`;
-    if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => suitName(suitOf(p, c))).join(", ")}` : "a set"} for ${e.n}.`; // p65: the set, and what it brought
+    if (e.kind === "trade") return `${who} hands in ${e.cards ? `${e.cards.map((c) => suitName(suitOf(p, c))).join(", ")}` : "a set"} for ${e.n}${e.at !== undefined ? `, and 2 go onto ${nameOf(p, e.at)}` : ""}.`; // p65: the set, and what it brought
     if (e.kind === "fort") return `${who} builds a fort at ${at(e.at)}.`;
     if (e.kind === "leader") return `${who}'s leader returns at ${at(e.at)}.`;
     if (e.kind === "leaderlost") return `${who}'s leader is driven off.`;
     if (e.kind === "ready") return "Everything is in place.";
     if (e.kind === "event") return e.what === "harvest" ? "A good harvest: 2 more for the side whose turn it is." : e.what === "storm" ? "Storms: the side whose turn it is cannot cross water this turn." : `Unrest: ${at(e.at)} leaves ${who}.`;
-    if (e.kind === "move") return turnLine(e, p, `${who} moves ${e.n} from ${at(e.from)} to ${at(e.to)}.`);
+    if (e.kind === "move") return turnLine(e, p, `${who} regroups ${e.n} from ${at(e.from)} to ${at(e.to)}.`);
     if (e.kind === "done") return turnLine(e, p, `${who} ends the turn.`);
     if (e.kind === "muster") return musterLine(e, p, NAMES, table ? viewer(table) : -1); // p65: what a turn brings, and why
     if (e.kind === "score") return e.last ? `${who} scores ${e.n} at the end: ${e.all} points.` : `${who} scores ${e.n}: ${e.all} points.`;
@@ -409,12 +412,12 @@ const T = createTable({
     if (target !== null && !o.targets.includes(target)) { target = null; o = offers(T); }
     const who = T.solo() ? "" : `${NAMES[p.seat]}: `, m = o.now[0], fight = p.phase === "attack" && m && rolls(p, m), sums = fight ? [] : keys(o.now, "n");
     if (shown && fight && target !== shown.to) { shown = null; showDice(T); } // the last fight's dice do not sit under the next one
-    $("status").textContent = skinned(who + cap(p.phase === "claim" ? "claim a province" : p.phase === "place" || p.phase === "setup" ? `place ${p.left}` : p.phase === "occupy" ? `${nameOf(p, p.pend.to)} is yours` : target !== null && fight ? `attack ${nameOf(p, target)}` : target !== null ? `move to ${nameOf(p, target)}` : "attack, move once, or end your turn"));
+    $("status").textContent = skinned(who + cap(p.phase === "claim" ? "claim a province" : p.phase === "place" || p.phase === "setup" ? `place ${p.left}` : p.phase === "occupy" ? `${nameOf(p, p.pend.to)} is yours` : target !== null && fight ? `attack ${nameOf(p, target)}` : target !== null ? `regroup to ${nameOf(p, target)}` : "attack, regroup once, or end your turn"));
     const g = muster(p, p.seat);
     cards(T);
     const must = p.phase === "place" && p.hands[p.seat].length >= HAND && setsOf(p, p.seat).length > 0;
-    $("info").textContent = skinned(must ? "You hold five cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : gotLine(T, p, g)) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
-      : p.phase === "occupy" ? "One has moved in. How many more?"
+    $("info").textContent = skinned(must ? "You hold five territory cards or more. Hand in a set first." : p.phase === "claim" ? (source === null ? "Choose an empty province, on the map or in the list." : about(p, source)) : p.phase === "setup" ? (source === null ? `${p.reserve[p.seat]} left to set out, five at a time. Choose a province of yours, on the map or in the list.` : about(p, source)) : p.phase === "place" ? (source === null ? (p.took ? "Place what the cards brought, then attack on." : gotLine(T, p, g)) + `.${p.points && p.round > 1 && !p.took ? ` You scored ${gain(p, p.seat)} for what you held.` : ""} Choose a province of yours, on the map or in the list.` : about(p, source))
+      : p.phase === "occupy" ? (p.pend.least ? `One has moved in. At least ${p.pend.least} more follow, as many as the dice you threw. How many more?` : "One has moved in. How many more?")
         : fight ? `${p.str[source] - 1} against ${p.str[target]}. If you keep rolling, ${percent(odds(p, source, target))} in 100 to take it, at a likely cost of ${Math.round(toll(p, source, target) / 1000)}.`
           : target !== null ? "Moving ends your turn." : source !== null ? about(p, source) : "Choose a province of yours, then where to: on the map or in the lists.");
     $("sources").hidden = !o.sources.length;
@@ -423,7 +426,7 @@ const T = createTable({
     radio($("sources"), [...o.sources].sort((x, y) => rank(x) - rank(y) || nameOf(p, x).localeCompare(nameOf(p, y))).map((i) => ({ value: i, label: nameOf(p, i), note: p.owner[i] === p.seat ? `${p.str[i]} strong${front(i) ? ", at the front" : ""}` : "No one's" })), source, (v) => { source = v; target = null; much = -1; T.refresh(); });
     $("targets").hidden = !o.targets.length;
     const order = (i) => (p.owner[i] === p.seat ? 2000000 : -odds(p, source, i));
-    radio($("targets"), [...o.targets].sort((x, y) => order(x) - order(y) || x - y).map((i) => ({ value: i, label: p.owner[i] === p.seat ? `To ${nameOf(p, i)}` : nameOf(p, i), note: p.owner[i] === p.seat ? "move" : `${p.owner[i] === NONE ? "No one's" : NAMES[p.owner[i]]}, ${p.str[i]} strong, ${percent(odds(p, source, i))} in 100`, rgb: p.owner[i] === NONE ? LAND[0] : RGB[p.owner[i]] })), target, (v) => { target = v; much = -1; T.refresh(); });
+    radio($("targets"), [...o.targets].sort((x, y) => order(x) - order(y) || x - y).map((i) => ({ value: i, label: p.owner[i] === p.seat ? `To ${nameOf(p, i)}` : nameOf(p, i), note: p.owner[i] === p.seat ? "regroup" : `${p.owner[i] === NONE ? "No one's" : NAMES[p.owner[i]]}, ${p.str[i]} strong, ${percent(odds(p, source, i))} in 100`, rgb: p.owner[i] === NONE ? LAND[0] : RGB[p.owner[i]] })), target, (v) => { target = v; much = -1; T.refresh(); });
     $("amount").hidden = sums.length < 2;
     if (much < 0 || much >= sums.length) much = sums.length - 1;
     $("much").max = String(Math.max(0, sums.length - 1));
@@ -437,7 +440,7 @@ const T = createTable({
       $("more").disabled = much >= sums.length - 1;
       $("much").setAttribute("aria-valuetext", String(sums[much] ?? ""));
       $("do").disabled = !m;
-      $("do").textContent = skinned(!m ? (["place", "setup", "claim"].includes(p.phase) ? "Choose a province" : "Choose an attack") : p.phase === "claim" ? "Claim it" : p.phase === "place" || p.phase === "setup" ? `Place ${sums[much]}` : p.phase === "occupy" ? (sums[much] ? `Move in ${sums[much]} more` : "Leave it at one") : fight ? "Roll it out" : `Move ${sums[much]}, end turn`);
+      $("do").textContent = skinned(!m ? (["place", "setup", "claim"].includes(p.phase) ? "Choose a province" : "Choose an attack") : p.phase === "claim" ? "Claim it" : p.phase === "place" || p.phase === "setup" ? `Place ${sums[much]}` : p.phase === "occupy" ? (sums[much] ? `Move in ${sums[much]} more` : "Leave it at one") : fight ? "Roll it out" : `Regroup ${sums[much]}, end turn`);
     };
     $("much").oninput = () => { much = Number($("much").value); say(); };
     // the stepper and the number box: every amount can be chosen exactly; a number out of range is brought inside it
@@ -478,27 +481,30 @@ const T = createTable({
     else if (k === "escape") { source = target = null; T.refresh(); } else if (k === "enter" && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.id !== "do")) { e.preventDefault(); $("do").click(); }
   },
   more: {
-    label: "Lands and dice",
-    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); const all = el("button", "Every roll, against fair dice"); all.type = "button"; all.onclick = () => rollsSheet(T); box.append(el("h3", "Every die thrown"), tally(T), all, ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The lands"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
+    label: "Regions and dice",
+    body(T) { const p = T.match.position, b = boardOf(p), u = el("ul"), box = el("div"); const all = el("button", "Every roll, against fair dice"); all.type = "button"; all.onclick = () => rollsSheet(T); box.append(el("h3", "Every die thrown"), tally(T), all, ...(p.bag ? [el("h3", "The bag of throws"), el("p", `Left in the bag: ${p.bag.map((c, f) => `${c} ${FACES[f]}`).join(", ")}; ${p.bag.reduce((n, c) => n + c, 0)} in all. Each die is drawn from it at random, by the game's seed. It starts with ${BAG.each} of each face, and a fresh set goes in when fewer than ${BAG.low} are left.`)] : []), el("h3", "The regions"), u); u.append(...b.lands.map((n, k) => { const s = [0, 1, 2, 3, 4, 5].find((x) => x < p.seats && wholeOf(p, x).includes(k)); return el("li", `${cap(n)}: ${b.sizes[k]} provinces, ${bordersOf(b, k)} on its borders, worth ${bonusOf(b, k)} a turn. ${s === undefined ? "Nobody holds it whole." : `${NAMES[s]} holds it whole.`}`); })); return box; },
   },
   rules: (_, p) => {
     const r = p?.rule, d = DICE[r?.dice || SWITCHES.dice.normal];
     return [
-      ...(r ? [`This game: ${r.start === "dealt" ? "land dealt out" : r.start === "claimed" ? "land claimed in turn" : "one capital each"}; hold ${r.goal}% of the land${r.last === "stands" ? "" : ", or be the last one left"}; ${p.rounds ? `after ${p.rounds} rounds the most ${p.points ? "points" : "land"} wins` : `no round limit, but a war still running after ${SAFETY} rounds is called off and the most land wins`}.`] : []),
-      "Each turn: hand in cards if you like, place new strength, attack as often as you like, then move once or end your turn.",
-      `You place ${r?.muster === "plus" ? "3, and 1 for every three provinces you hold" : "1 for every three provinces you hold, at least 3"}, and more for every land you hold whole. Gold lines mark the lands; the number by a land's name is what it pays: a third of its provinces and half of those on its borders.`,
+      ...(r ? [`This game: ${r.start === "dealt" ? "land dealt out" : r.start === "claimed" ? "land claimed in turn" : "one capital each"}; ${r.goal === 100 ? "hold all of the land" : `hold ${r.goal}% of the land`}${r.last === "stands" ? "" : ", or be the last one left"}; ${p.rounds ? `after ${p.rounds} rounds the most ${p.points ? "points" : "land"} wins` : `no round limit, but a war still running after ${SAFETY} rounds is called off and the most land wins`}.`] : []),
+      "Each turn: hand in territory cards if you like, place new strength, attack as often as you like, then regroup once or end your turn.",
+      `You place ${r?.muster === "plus" ? "3, and 1 for every three provinces you hold" : "1 for every three provinces you hold, at least 3"}, and more for every region you hold whole. Gold lines mark the regions; the number by a region's name is what it pays${p && boardOf(p).pay ? ", the same in every game" : ": a third of its provinces and half of those on its borders"}.`,
+      ...(r?.armies === "box" && r.start !== "far" ? [`You start with ${p ? BOX[p.seats] : "40, 35, 30, 25 or 20"} armies${p ? "" : " at 2 to 6 players"}, one on each province you are dealt among them.`] : []),
+      ...(r?.third === "army" && p?.seats === 2 && r.start === "dealt" ? [`Two players: a third army holds a third of the land with ${BOX[2]} armies spread over it. It never attacks, places or moves; you win by putting the other player out or by holding all the land.`] : []),
       `To attack, ${wording().tap} a province of yours with 2 or more, then one beside it. Dashed lines over water are crossings.`,
       `You throw a die for each of your strength but one, ${d.a} at most. The defender throws one for each of theirs, ${d.d} at most. Highest meets highest: the lower one loses 1. ${d.tie === "both" ? "If they tie, both lose 1." : "Ties go to the defender."}`,
-      ...(p?.points ? [`Scored rounds: from round 2, at the start of your turn you score for what you still hold: 1 for every three provinces, and each whole land's bonus${p.caps ? ", and 2 for each capital" : ""}. After round ${p.rounds} everyone left scores once more. Level on points, the most land wins.`] : []),
+      ...(p?.points ? [`Scored rounds: from round 2, at the start of your turn you score for what you still hold: 1 for every three provinces, and each whole region's bonus${p.caps ? ", and 2 for each capital" : ""}. After round ${p.rounds} everyone left scores once more. Level on points, the most land wins.`] : []),
       ...(r?.trail && p.seats >= 3 ? [`The trailing hand, at three or more players: at the start of your turn, if you hold the fewest provinces and fewer than two thirds of an equal share of the land (under ${Math.ceil((2 * p.owner.length) / (3 * p.seats))} of ${p.owner.length} at ${p.seats} players), you place ${r.trail} more. Players tied for the fewest all get it; when everyone holds the same, nobody trails.`] : []),
       ...(r?.last === "stands" ? ["The last stand: nobody is put out. A player's last province cannot be attacked, so whoever is driven back to one province keeps it, places there each turn and can break out again. Their points stay, and the game runs all its rounds unless someone holds enough of the land."] : []),
       "Roll once, or roll it out until somebody has won. The chance and the likely cost are shown first; the dice and the losses appear on the map. When you win, choose exactly how many move in: drag the slider, press - and +, or type the number.",
-      "Rolls (the button by the dice, L, or Lands and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",
+      ...(r?.advance === "dice" ? ["At least as many move in as the dice you threw last, if you have them."] : []),
+      "Rolls (the button by the dice, L, or Regions and dice in the menu) shows every die thrown: each player's faces against what fair dice give, split into dice thrown attacking, defending and against them, with a plain word on whether the spread is ordinary chance; every throw in order; and the seed's fingerprint, then the seed itself when the game ends. All of it is counted again from the seed and moves, the same in a save, a replay and node tools/rolls.mjs.",
       ...(r?.luck === "bag" ? [`Dice luck, an open bag: every die is drawn from a bag of throws that starts with ${BAG.each} of each face, so over a game each face comes up about as often as the others. What is left in the bag is shown under the dice. When fewer than ${BAG.low} are left, a fresh set of ${6 * BAG.each} goes in. The chances shown are worked out for fair dice, so the bag can shift them a little.`] : []),
-      `Take a province in your turn and you draw a card. Three alike, or one of each, can be handed in for more to place. Crowns stand for any. One more for each card that shows a province of yours. With five cards you must hand in a set.${r?.last === "stands" ? "" : ` Put a player out and you take theirs${r?.spoils === "wait" ? "" : "; if that makes five or more, hand in at once and place what they bring"}.`}`,
+      `Take a province in your turn and you draw a territory card. Three alike, or one of each, can be handed in for more to place. Crowns stand for any. ${r?.cards === "standard" ? "Sets bring 4, 6, 8, 10, 12 and 15 in the order anyone hands them in, then 5 more each. If a card shows a province of yours, 2 more go straight onto it, once a set." : "One more for each card that shows a province of yours."} With five cards you must hand in a set.${r?.last === "stands" ? "" : ` Put a player out and you take theirs${r?.spoils === "wait" ? "" : "; if that makes five or more, hand in at once and place what they bring"}.`}`,
       ...EXPANSIONS.filter((x) => !p || (x === "forts" ? p.forts : x === "leaders" ? p.leaders : x === "capitals" ? p.caps : x === "secrets" ? p.goals : p.event !== undefined)).map((x) => `${NICE[x][0]}: ${NICE[x][1]}`),
       "The leader, marked with a crown beside the name, is the player with the most provinces once that is at least 40% of the land or half again the next player's. The bots weigh attacks on the leader more, and a bot beside the leader neither finishes off nor picks on a much weaker player.",
-      `No gifts: no move hands strength, land or cards to another player by choice.${r?.last === "stands" ? "" : " Cards pass only when a player is put out."}`,
+      `No gifts: no move hands strength, land or territory cards to another player by choice.${r?.last === "stands" ? "" : " Territory cards pass only when a player is put out."}`,
       `A soldier is 1 to 4, a horse 5 to 9, a gun 10 or more. ${wording().zoom}`,
       `${r?.order === "rotate" ? "Whoever moves first changes every round." : "The same order every round."}${r?.opening === "lean" && p.seats === 2 ? " The first player places a third of its strength on its first turn." : r?.opening === "grade" ? " In round 1 each player places a share by its place in the order: the last places it all." : r?.opening === "truce" ? " Nobody attacks in round 1." : ""}`,
       "Keys: Tab and arrows choose, Enter acts, R rolls once, + and - change how many, E ends the turn, L shows the rolls, Escape lets go, U takes back.",
