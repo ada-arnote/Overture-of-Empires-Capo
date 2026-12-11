@@ -152,7 +152,8 @@ export function setupExplore(o, dice) {
     for (let k = 0; k < cand.length; k++) { const c = cand[(t + k) % cand.length]; if (!spots.includes(c) && sh.corners[c].near.every((x) => !spots.includes(x))) { spots.push(c); break; } }
   }
   if (spots.length < made) throw new Error(`${layout}: ${spots.length} places for harbour villages`);
-  const home = Array.from({ length: made }, (_, s) => spots[duo ? [0, 2, 1, 3][s] : s]); // the seats' (and neutrals') harbour villages
+  const placed = Array.from({ length: made }, (_, s) => spots[duo ? [0, 2, 1, 3][s] : s]), dealt = dice.shuffle([...placed.slice(0, seats)]);
+  const home = [...dealt, ...placed.slice(seats)]; // the seats' (and neutrals') harbour villages; the seats' places are dealt at random, as colours are chosen in the original
   home.forEach((c, s) => { p.built[c] = s; p.city[c] = 1; });
   const dist2 = (a, b) => (at(a)[0] - at(b)[0]) ** 2 + (at(a)[1] - at(b)[1]) ** 2;
   home.forEach((hc, s) => {
