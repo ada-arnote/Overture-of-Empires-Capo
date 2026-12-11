@@ -119,3 +119,19 @@ test("bots play the variants legally to the end, alone and with the cities add-o
     assert.ok((k.tpick ?? 0) + (k.tgive ?? 0) + (k.trob ?? 0) + (k.quake ?? 0) > 0, `${seats} seats: some event choices`);
   }
 });
+
+test("the table has words for every move and event of the variants", async () => {
+  const { tradeLabel, tradeLine, tradeInfo, tradeRules, eventText } = await import("../site/glasstraders.js");
+  const n = { hexName: (p, i) => `h${i}`, cornerName: (p, c) => `c${c}`, edgeName: (p, e) => `e${e}` }, seen = new Set();
+  for (const seats of [3, 4]) {
+    const r = direct(glass, choose, { seed: `words ${seats}`, options: { style: "classic", seats, ...ALL }, tiers: ["random", "easy", "normal"], each: (p, ev, m) => {
+      if (["tpick", "tgive", "trob", "quake", "repair"].includes(m.do)) { assert.match(tradeLabel(p, m, n), /\w/, m.do); seen.add(m.do); }
+      for (const e of ev) if (["event", "newyear", "flee", "tpick", "tgive", "trob", "quake", "repair"].includes(e.kind) || e.what === "harbour") { assert.match(tradeLine(e, p, 0, n), /\w/, e.kind); seen.add(e.kind); }
+      if (p.phase === "event") assert.match(eventText(p), /\w/);
+      for (const t of tradeInfo(p, 0, n)) assert.match(t, /\w/);
+    } });
+    assert.ok(r.over, `${seats} seats end`);
+  }
+  assert.ok(seen.has("event") && seen.has("tpick"), [...seen].join(","));
+  assert.ok(tradeRules(start(4, ALL).position).length >= 4);
+});

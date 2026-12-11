@@ -10,6 +10,7 @@ import { boardOf } from "../src/games/glass/rules.js";
 // ruling 200: the cities add-on's words and marks
 import { CITY_KINDS, CORNER_MOVES, EDGE_MOVES, GOODS, WARE_RGB, cityInfo, cityLabel, cityLine, cityPieces, cityRules, todoText } from "./glasscities.js";
 import { SEA_MAPS } from "../src/games/glass/sea.js";
+import { TRADE_KINDS, eventText, tradeInfo, tradeLabel, tradeLine, tradeRules } from "./glasstraders.js";
 import { $, NAMES, RGB, el, radio, toast } from "./table.js";
 import { skinned } from "./words.js";
 import { hexBoard } from "./hexboard.js";
@@ -87,6 +88,7 @@ export function cornerTable(ctx) {
   const draft = { who: "bank", give: 0, get: 1 }; // the bank swap being chosen; an offer to a player is drafted in the position itself
 
   function label(p, m) {
+    if (p.traders) { const t = tradeLabel(p, m, NAMERS); if (t) return t; }
     if (p.cities) { const c = cityLabel(p, m, NAMERS); if (c) return c; }
     if (m.do === "roll") return "Roll the dice";
     if (m.do === "swap") return `Give ${cornerRate(p, p.seat, m.give)} ${GOODS[m.give]} for 1 ${GOODS[m.get]}`;
@@ -221,7 +223,7 @@ export function cornerTable(ctx) {
       robber: `Move the bandit: block a hex and take a good from a rival beside it.${roll}`, roads: `Lay your free roads (${p.free} left).`,
       discard: `A 7. ${NAMES[s]} holds more than ${p.rule.hand} goods and loses ${p.need[s]} more.`,
       build: `${NAMES[s]}: the building step. Build or draw a Progress card, then pass.`,
-      todo: p.cities ? todoText(p) : "",
+      todo: p.cities ? todoText(p) : "", event: p.traders ? eventText(p) : "",
       answer: a && (a.countered ? `${NAMES[s === a.from ? a.to : a.from]} sends other terms: ${NAMES[s]} gives ${costText(mineOf(a, s)[0])} and gets ${costText(mineOf(a, s)[1])}.` : `${NAMES[a.from]} offers ${NAMES[s]} ${deal(a)}.`) }[p.phase];
     $("status").textContent = skinned(phase || `${who}.${roll}`);
     const mine = T.human(), cards = p.held[s].length + p.fresh[s].length, aw = Object.entries(AWARDS).filter(([k]) => !(p.cities && k === "army")).map(([k, name]) => {
@@ -229,12 +231,12 @@ export function cornerTable(ctx) {
       return holder === NONE ? `${name} ${count(s)}/${need}` : holder === s ? `${name}: yours with ${count(s)}` : `${name}: ${NAMES[holder]} ${count(holder)}, you ${count(s)}`;
     });
     $("info").replaceChildren(...waresOf(p).map((g, k) => { const b = el("span", `${h[k]} ${g}`); b.style.background = `rgb(${k < 5 ? tiles()[k] : WARE_RGB[k - 5]})`; return b; }), el("span", `${mine ? seenPoints(p, s, s) : shownPoints(p, s)} of ${p.rule.goal} points`),
-      ...(p.cities ? cityInfo(p, s).map((t) => el("span", t)) : []), ...(p.cities ? [] : [el("span", `${cards} Progress ${cards === 1 ? "card" : "cards"}${mine && p.fresh[s].length ? ` (${p.fresh[s].length} new, for next turn)` : ""}`)]), ...aw.map((t) => el("span", t)), ...(p.rolls.some(Boolean) ? [ctx.tally(T)] : []));
+      ...(p.cities ? cityInfo(p, s).map((t) => el("span", t)) : []), ...(p.traders ? tradeInfo(p, s, NAMERS).map((t) => el("span", t)) : []), ...(p.cities ? [] : [el("span", `${cards} Progress ${cards === 1 ? "card" : "cards"}${mine && p.fresh[s].length ? ` (${p.fresh[s].length} new, for next turn)` : ""}`)]), ...aw.map((t) => el("span", t)), ...(p.rolls.some(Boolean) ? [ctx.tally(T)] : []));
     // the build row: every build stays, greyed with what is missing or why; Roll first while the dice wait
     const shown = ["main", "build"].includes(p.phase) ? [...builds(p), ...kinds.filter((k) => !BUILDS[k])] : kinds;
     const left = piecesLeft(p, s), why = (k) => (k === "card" && !p.deck.length ? "none left" : BUILDS[k] && left[k] === 0 ? "no pieces left" : BUILDS[k] && missing(h, k) ? `missing ${missing(h, k)}` : { road: "nowhere to lay one", settlement: "no free corner your roads reach", city: "no village to raise" }[k]);
     $("sources").hidden = !["main", "roll", "build"].includes(p.phase) || kinds.length < (p.phase === "roll" ? 2 : 1); // the dice alone need no row
-    radio($("sources"), [...new Set(shown)].map((k) => ({ value: k, label: KINDS[k] ?? CITY_KINDS[k] ?? k, off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : BUILDS[k] ? costText(PRICE[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
+    radio($("sources"), [...new Set(shown)].map((k) => ({ value: k, label: KINDS[k] ?? CITY_KINDS[k] ?? TRADE_KINDS[k] ?? k, off: !kinds.includes(k), note: !kinds.includes(k) ? why(k) : BUILDS[k] ? costText(PRICE[k]) : undefined })), kind, (v) => { kind = v; where = null; T.refresh(); });
     let list = all.filter((m) => m.do !== "end" && kindOf(m) === kind), m = null, none = p.phase === "robber" ? "Choose a hex, on the board or in the list" : p.phase === "answer" ? "Answer the offer" : "Choose a corner or edge, on the board or in the list";
     const rows = [], row = (name, items, chosen, pick) => { const d = el("div", undefined, "pick"); d.id = `pick-${rows.length}`; d.setAttribute("role", "radiogroup"); d.setAttribute("aria-label", name); radio(d, items, chosen, pick); rows.push(el("p", name, "cap"), d); };
     const set = (k) => (v) => { draft[k] = v; T.refresh(); }, tileOf = (k) => (k < 5 ? tiles()[k] : WARE_RGB[k - 5]), goods = (skip, note, off) => waresOf(p).flatMap((g, i) => (i === skip ? [] : [{ value: i, label: g, rgb: tileOf(i), note: note?.(i), off: off?.(i) }]));
@@ -327,6 +329,7 @@ export function cornerTable(ctx) {
   }
 
   function line(e, p, viewer) {
+    if (p.traders) { const t = tradeLine(e, p, viewer, NAMERS); if (t !== undefined) return t; }
     if (p.cities) { const c = cityLine(e, p, viewer, NAMERS); if (c !== undefined) return c; }
     const who = NAMES[e.seat];
     if (e.kind === "roll") return `${who} rolls ${e.dice[0]} and ${e.dice[1]}: ${e.n}${e.raid ? ": the bandit moves" : ""}.`;
@@ -398,6 +401,7 @@ export function cornerTable(ctx) {
       ...(p.fog?.some(Boolean) || p.sea === "mist" ? ["The mist: a road or ship that reaches a hidden hex turns it over. Land with a number gives you one of its goods; it may be sea."] : []),
     ] : []),
     ...(p?.cities ? cityRules(p) : []),
+    ...(p?.traders ? tradeRules(p) : []),
     "Keys: Tab and arrows choose, Enter acts, T trades, L shows the rolls, E ends the turn, U takes back.",
   ];
 
