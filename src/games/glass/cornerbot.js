@@ -5,8 +5,10 @@
 // cards when they finish a build. They trade with the bank at their best rate and offer one for one, or two for one, to a
 // player who will take it, never to a player two points from winning; an offer of any goods they weigh by how much nearer it
 // brings their next build, and counter an offer once at most. In the building step between turns (five and six seats) they build what they can. The robber goes
-// where it hurts the leader most.
-import { DESERT, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, dealKey, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints, sideOf } from "./corner.js";
+// where it hurts the leader most. With the seafaring add-on (ruling 200) they play it legally rather than well: they sail ships
+// toward a free coast when no road reaches one, take the good their next build lacks from a gold field, and move the pirate as
+// they move the robber, where it takes a card; they never move a ship.
+import { DESERT, GOLD, LIMITS, NONE, PRICE, WAYS, cornerMoves, cornerRate, dealKey, longestOf, piecesLeft, roomAt, settleSpots, shapeFor, shownPoints, sideOf } from "./corner.js";
 /** Offers a bot makes in a turn at most: the rules have no limit (version 10), a bot keeps its own so it never haggles on and on. */
 const OFFERS = 10;
 
@@ -20,7 +22,7 @@ export function incomeOf(p, s) {
   const sh = shapeFor(p), out = [0, 0, 0, 0, 0];
   p.built.forEach((o, c) => {
     if (o !== s) return;
-    for (const i of sh.corners[c].hexes) if (p.good[i] !== DESERT && i !== p.robber) out[p.good[i]] += WAYS[p.num[i]] * (p.city[c] ? 2 : 1);
+    for (const i of sh.corners[c].hexes) if (p.good[i] !== DESERT && p.good[i] !== GOLD && i !== p.robber) out[p.good[i]] += WAYS[p.num[i]] * (p.city[c] ? 2 : 1);
   });
   return out;
 }
@@ -32,6 +34,7 @@ export function cornerWorth(p, s, c, have = incomeOf(p, s)) {
   for (const i of sh.corners[c].hexes) {
     if (p.good[i] === DESERT) continue;
     const g = p.good[i], w = WAYS[p.num[i]] * (i === p.robber ? 0.6 : 1);
+    if (g === GOLD) { n += w * 1.3; continue; } // a gold field pays whatever is lacking
     // early on brick and lumber build the next settlements; later grain and ore make cities
     const lean = early ? [1.1, 0.9, 1.15, 1.15, 1] : [1.15, 1.2, 0.9, 0.9, 0.95];
     n += w * lean[g] * (have[g] === 0 ? 1.6 : have[g] < 5 ? 1.2 : 1);
@@ -63,6 +66,25 @@ function reach(p, s, most = 3) {
   }
   return { dist, first };
 }
+/** Seafaring: free coastal corners a seat's ships can reach, with the first ship toward each: from its buildings and the ends of
+ *  its ships, over free edges on the sea away from the pirate. */
+function reachSea(p, s, most = 6) {
+  const sh = shapeFor(p), dist = new Map(), first = new Map(), queue = [];
+  const wet = (e) => { const h = sh.edges[e].hexes; return (h.length < 2 || h.some((i) => !p.land[i])) && !(p.pirate !== NONE && h.includes(p.pirate)); };
+  p.ship.forEach((o, e) => { if (o === s) for (const c of sh.edges[e].ends) if (p.built[c] === NONE || p.built[c] === s) { dist.set(c, 0); queue.push(c); } });
+  p.built.forEach((o, c) => { if (o === s && !dist.has(c)) { dist.set(c, 0); queue.push(c); } });
+  for (let k = 0; k < queue.length; k++) {
+    const c = queue[k], d = dist.get(c);
+    if (d >= most || (d > 0 && p.built[c] !== NONE && p.built[c] !== s)) continue;
+    for (const e of sh.corners[c].edges) {
+      if (p.road[e] !== NONE || p.ship[e] !== NONE || !wet(e)) continue;
+      const [a, b] = sh.edges[e].ends, x = a === c ? b : a;
+      if (dist.has(x)) continue;
+      dist.set(x, d + 1); first.set(x, d === 0 ? e : first.get(c)); queue.push(x);
+    }
+  }
+  return { dist, first };
+}
 /** The next thing worth building: { cost, move, why }. */
 function target(p, s) {
   const left = piecesLeft(p, s), have = incomeOf(p, s), h = p.hands[s];
@@ -79,6 +101,12 @@ function target(p, s) {
     const goals = [...dist.keys()].filter((c) => dist.get(c) > 0 && roomAt(p, c));
     const goal = best(goals, (c) => cornerWorth(p, s, c, have) - 4 * dist.get(c));
     if (goal !== undefined) return { cost: PRICE.road, move: { do: "road", at: first.get(goal) } };
+  }
+  if (p.sea && left.settlement > 0 && left.ship > 0) { // no road reaches a free corner: sail toward a free coast
+    const { dist, first } = reachSea(p, s), sh = shapeFor(p);
+    const goals = [...dist.keys()].filter((c) => dist.get(c) > 0 && roomAt(p, c) && sh.corners[c].hexes.some((i) => p.land[i]));
+    const goal = best(goals, (c) => cornerWorth(p, s, c, have) - 3 * dist.get(c));
+    if (goal !== undefined) return { cost: PRICE.ship, move: { do: "ship", at: first.get(goal) } };
   }
   if (cityMove) return { cost: PRICE.city, move: cityMove };
   return { cost: PRICE.card, move: { do: "card" } };
@@ -135,6 +163,7 @@ function plan(p, dice, tier) {
   if (p.phase === "discard") { const { cost } = target(p, s); return best(all, (m) => h[m.good] - cost[m.good] + (h[m.good] > cost[m.good] ? 0.1 * h[m.good] : 0)); }
   if (p.phase === "robber") return tier === "easy" ? dice.pick(all) : robberPick(p, s, all);
   if (p.phase === "roads") return roadPick(p, s, all);
+  if (p.phase === "gold") { const { cost } = target(p, s); return best(all, (m) => cost[m.good] - h[m.good] + p.bank[m.good] / 100); }
   const mineBlocked = p.robber !== NONE && shapeFor(p).hexCorners[p.robber].some((c) => p.built[c] === s) && p.good[p.robber] !== DESERT;
   const knight = has({ do: "use", card: "knight" });
   const armyNear = () => p.army !== s && p.knights[s] + 1 >= Math.max(LIMITS.army, p.army === NONE ? 0 : p.knights[p.army] + 1);

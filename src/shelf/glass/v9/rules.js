@@ -8,7 +8,7 @@
 // what Traditional was until version 7 (a raid roll that spoils big hands and moves the toll gate, which takes a good; two
 // awards; a lean opening; offers that stand, at one for one or up to three for one, and one counter-offer to each).
 // Capo adds a market with falling prices and public charters.
-import { hexBoard, joined } from "../../../games/hex.js";
+import { hexBoard, joined } from "./src/games/hex.js";
 import { DEALS, LAYOUTS, cornerApply, cornerMoves, cornerPoints, setupCorner } from "./corner.js";
 
 export const NONE = -1, GOODS = ["Grain", "Stone", "Clay", "Timber"], WASTE = -1;
