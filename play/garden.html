@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-We4CrhuRWwMj0/Ub7AFB+b+7BQKz5mt0JKK6d7rGow0='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VygGYS9VQV4D2OWJ+POEWmo0t2H18alRgdblQe+KMf4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Floral Harmony (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -7552,7 +7552,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "1b3cd60f";
+const BUILD = "f9f9596b";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -15259,7 +15259,7 @@ const LESSON = {
 
 const T = createTable({
   game: garden, key: "garden", title: "Floral Harmony", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
-  lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "ours", rounds: 24 }, pace: () => 520, hard: true,
+  lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "classic", rounds: 24 }, pace: () => 520, hard: true,
   unit: "Ring", landText: (c, goal) => `${c}/${goal}`, cellsOf: (p, s) => (p.grid ? quartersOf(p, s) : meterOf(p, s).parts), goalOf: (p) => (p.grid ? 4 : 6), landOf: (p) => (p.grid ? 8 : 12), // the ring: parts round the pond, or quarters round the centre on Traditional's board
   placeOf: (p, s) => (p.grid ? acrossOf(p, s) : scoreOf(p, s)), nameOf: (p, i) => (p.grid ? pointName(i) : nameOf(p, i)), choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : p.grid ? (p.phase === "play" ? `Round ${p.round}` : "Setting up") : `Round ${p.round} of ${p.rounds}`),

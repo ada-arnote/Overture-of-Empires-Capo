@@ -254,7 +254,7 @@ const LESSON = {
 
 createTable({
   game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Commander.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
-  quick: { style: "ours" }, hard: true, master: true,
+  quick: { style: "classic" }, hard: true, master: true,
   unit: "Stones", cellsOf: (p, s) => (isNine(p) ? p.cells.reduce((n, c) => n + c.filter((st) => own(p, st) === s).length, 0) + inHand(p, s) : stonesOf(p, s)), goalOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) : setOf(p)), landOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) * 2 : setOf(p) * 2), landText: (c) => String(c), nameOf: nm, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : isNine(p) ? (p.phase === "place" ? "Setting up" : `Turn ${p.round}`) : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {

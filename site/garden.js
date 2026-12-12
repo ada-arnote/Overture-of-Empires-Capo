@@ -216,7 +216,7 @@ const LESSON = {
 
 const T = createTable({
   game: garden, key: "garden", title: "Floral Harmony", won: "The garden is yours.", outOf: () => false, seats: [2], normal: 2,
-  lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "ours", rounds: 24 }, pace: () => 520, hard: true,
+  lengths: [[16, "Short"], [24, "Normal"], [32, "Long"]], quick: { style: "classic", rounds: 24 }, pace: () => 520, hard: true,
   unit: "Ring", landText: (c, goal) => `${c}/${goal}`, cellsOf: (p, s) => (p.grid ? quartersOf(p, s) : meterOf(p, s).parts), goalOf: (p) => (p.grid ? 4 : 6), landOf: (p) => (p.grid ? 8 : 12), // the ring: parts round the pond, or quarters round the centre on Traditional's board
   placeOf: (p, s) => (p.grid ? acrossOf(p, s) : scoreOf(p, s)), nameOf: (p, i) => (p.grid ? pointName(i) : nameOf(p, i)), choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : p.grid ? (p.phase === "play" ? `Round ${p.round}` : "Setting up") : `Round ${p.round} of ${p.rounds}`),

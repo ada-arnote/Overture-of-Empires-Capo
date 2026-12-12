@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nt+ypWwh32tzUslIrI3XIRUMvAwxquQSxH5pZbMvHyc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3io9rEIGLGmj7BlGOQnTCqrAEorMUaQriByQ6zgzUF8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Arpeggio Ascent (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -10722,7 +10722,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "9a287f05";
+const BUILD = "968cbec0";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -18521,7 +18521,7 @@ const LESSON = {
 
 createTable({
   game: stacking, key: "stacking", title: "Arpeggio Ascent", won: "You trapped the rival Commander.", outOf: () => false, seats: [2], normal: 2, lengths: [], pace: () => 520,
-  quick: { style: "ours" }, hard: true, master: true,
+  quick: { style: "classic" }, hard: true, master: true,
   unit: "Stones", cellsOf: (p, s) => (isNine(p) ? p.cells.reduce((n, c) => n + c.filter((st) => own(p, st) === s).length, 0) + inHand(p, s) : stonesOf(p, s)), goalOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) : setOf(p)), landOf: (p) => (isNine(p) ? COUNT9.reduce((a, b) => a + b, 0) * 2 : setOf(p) * 2), landText: (c) => String(c), nameOf: nm, choose, thinking, lesson: LESSON,
   roundText: (p) => (p.over ? null : isNine(p) ? (p.phase === "place" ? "Setting up" : `Turn ${p.round}`) : p.phase === "place" ? "Placing stones" : p.goal ? `Puzzle, turn ${p.round} of ${p.goal.turns}` : `Turn ${p.round}${p.rule.limit ? ` of ${turnsOf(p)[0]}` : ""}${p.quiet >= QUIET / 2 ? `, ${(QUIET - p.quiet + 1) >> 1} quiet turns to a draw` : ""}`),
   about: {
