@@ -149,6 +149,7 @@ export function* thinking(p, dice, tier = "normal") {
   if (p.hold) return all[p.bag.length >= p.seats * 3 ? 0 : 1]; // a manor while there is time for things to finish round it
   if (p.sale && p.sale.step !== "lay") return bazaar(p, all);
   if (p.wisp) return shading(p, all);
+  if (p.drove) return herding(p, all);
   if (p.flee) return fleeing(p, all);
   // the sprite: weigh it only by the seat's steward in the biggest unfinished feature (a field counts its tiles too)
   if (all.some((m) => m.sprite)) {
@@ -174,6 +175,7 @@ export function* thinking(p, dice, tier = "normal") {
   const memo = new Map(), hope = hard ? (q) => hopesHard(q, memo) : hopes, now = hope(p);
   /** The worth of where a move leads; a tower raised in reach of someone is worth its best capture. */
   const judge = (after) => {
+    if (after.drove && after.seat === s) return judge(tile.apply(after, { herd: "home" }).position); // judged as brought home: the bag is not peeked at
     if ((after.grab || after.raft) && after.seat === s) return Math.max(...tile.moves(after).map((c) => judge(tile.apply(after, c).position)));
     return value(p, now, hope(after), after, s, tier) + held(p, after, s);
   };
@@ -185,6 +187,7 @@ export function* thinking(p, dice, tier = "normal") {
     if (!pass && m.put === NONE && !m.sprite && !m.oust && !m.back && !(m.barn >= 0) && m.pick !== NONE && v > low) { low = v; bare = m; }
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
     if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
+    if (m.shepherd >= 0) v += 150; // the herder out: sheep to come
     if (m.barn >= 0) v -= 80; // a granary is spent for good
     if (m.pick === NONE && p.row.length) v -= 40; // the square is worth keeping for a hole that needs it
     if (m.put !== undefined && m.put !== NONE) {
@@ -197,6 +200,12 @@ export function* thinking(p, dice, tier = "normal") {
     if (++n % 24 === 0) yield;
   }
   return best;
+}
+/** Knolls and flocks: bring the flock home once the wolf's chance of taking it outweighs what one more sheep would add. */
+function herding(p, all) {
+  const sum = p.herd[p.seat][2].reduce((a, b) => a + b, 0), left = p.fold.length, wolves = p.fold.filter((n) => !n).length, sheep = p.fold.reduce((a, b) => a + b, 0) / Math.max(1, left - wolves), w = wolves / left;
+  const pick = w * sum > (1 - w) * sheep ? "home" : "grow";
+  return all.find((m) => m.herd === pick);
 }
 export function choose(p, dice, tier) {
   const t = thinking(p, dice, tier);
@@ -231,6 +240,8 @@ function reason(p, m, names) {
     return lost ? `It sends ${A(lost, "piece")} of the others home${own ? `, and ${own} of its own` : ""}.` : own ? `Every way costs it something; this way only ${A(own, "piece")}.` : "It eats nothing, and keeps the wyrm off its own pieces.";
   }
   if (m.roll !== undefined) return m.roll ? `Its cart rolls on to a ${WORD[events[0].what]} with no one in it.` : "Its cart comes home: nothing joined to it is worth the ride.";
+  if (m.herd !== undefined) return m.herd === "home" ? "It brings the flock home: the next draw could be the wolf." : "It grows the flock, chancing the wolf.";
+  if (m.shepherd >= 0) return "It sends its herder to a field, to raise a flock.";
   if (m.skip) return "It keeps its fountain square: no hole left is worth it.";
   if (m.barn >= 0) return `It builds a granary: ${A(GRANARY, "point")} for each finished town of the field at the end${mine.length ? ", and the field's stewards score now" : ""}.`;
   if (m.capture !== undefined) {

@@ -138,6 +138,12 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
     g.beginPath(); g.arc(ix + 0.04, iy + 0.03, 0.06, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 2 * w; g.stroke();
     g.fillStyle = P.roof; g.fillRect(ix - 0.08, iy - 0.07, 0.08, 0.07); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.strokeRect(ix - 0.08, iy - 0.07, 0.08, 0.07);
   });
+  if (K.knoll || K.vine) { // a knoll (a low mound) or vines (rows of grapes), in a corner with no town either side
+    const c = [0, 1, 2, 3].find((q) => !K.feats.some((F) => F.kind === "town" && (F.edges.includes(q) || F.edges.includes((q + 1) % 4)))) ?? 1, [cx, cy] = [[0.76, 0.24], [0.76, 0.76], [0.24, 0.76], [0.24, 0.24]][c];
+    if (K.knoll) { g.beginPath(); g.ellipse(cx, cy + 0.04, 0.16, 0.1, 0, Math.PI, 0); g.closePath(); g.fillStyle = P.meadow2; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 1.5 * w; g.stroke(); }
+    else { g.fillStyle = "#6b3d7a"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(cx - 0.06 + (i % 3) * 0.06, cy - 0.04 + ((i / 3) | 0) * 0.08, 0.022, 0, 7); g.fill(); } }
+  }
+  for (const e of K.split || []) { const [mx, my] = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]][e]; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + (0.5 - mx) * 0.4, my + (0.5 - my) * 0.4); g.strokeStyle = "#3f5f2a"; g.lineWidth = 4 * w; g.stroke(); } // a hedge: the two fields either side stay apart
   if (K.lake) { g.beginPath(); g.arc(0.5, 0.5, 0.16, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); } // a lake the roads end at
   if (ends >= 2 && !well && !K.fair && !K.lake) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
@@ -208,6 +214,16 @@ function paintGranary(g, x, y, size, rgb) {
   g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, size / 40);
   g.beginPath(); g.rect(-size * 0.09, -size * 0.04, size * 0.18, size * 0.12); g.fill(); g.stroke();
   g.beginPath(); g.moveTo(-size * 0.12, -size * 0.04); g.lineTo(0, -size * 0.14); g.lineTo(size * 0.12, -size * 0.04); g.closePath(); g.fillStyle = "#7a3b22"; g.fill(); g.stroke();
+  g.restore();
+}
+/** Knolls and flocks: a herder (a crook beside a small figure) and the sheep in its flock, as a number. */
+function paintHerder(g, x, y, s, rgb, n) {
+  g.save(); g.translate(x + s * 0.13, y);
+  g.fillStyle = `rgb(${rgb})`; g.strokeStyle = "#1b140e"; g.lineWidth = Math.max(1, s / 40);
+  g.beginPath(); g.moveTo(-s * 0.05, s * 0.08); g.lineTo(0, -s * 0.05); g.lineTo(s * 0.05, s * 0.08); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.arc(0, -s * 0.08, s * 0.035, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(s * 0.07, s * 0.08); g.lineTo(s * 0.07, -s * 0.1); g.arc(s * 0.09, -s * 0.1, s * 0.02, Math.PI, 0); g.stroke();
+  if (n) { g.fillStyle = "#f4efe2"; g.beginPath(); g.arc(-s * 0.09, s * 0.06, s * 0.05, 0, 7); g.fill(); g.stroke(); g.fillStyle = "#1b140e"; g.font = `bold ${Math.round(s * 0.07)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), -s * 0.09, s * 0.062); }
   g.restore();
 }
 function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false, aide = 0, role = 0) {
@@ -346,6 +362,7 @@ export function squareBoard(T, stage, o) {
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide, role] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0, role || 0); }
     const P0 = o.state();
+    (P0.herd || []).forEach((h, seat) => { if (!h || !laid[h[0]]) return; const [x, y, k, r] = laid[h[0]], a = turned(anchorOf(k, h[1]), r), [sx, sy] = toScreen(x + a[0], y + a[1]); paintHerder(g, sx, sy, s, T.RGB[seat], h[2].reduce((u, v) => u + v, 0)); }); // herders, by their fields
     for (const [t2, , seat, c] of P0.barns || []) { const [x, y] = laid[t2], [sx, sy] = toScreen(x + (c === 1 || c === 2 ? 1 : 0), y + (c >= 2 ? 1 : 0)); paintGranary(g, sx, sy, s, T.RGB[seat]); } // granaries, on their corners
     if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, and the steward on top of any that is finished
       if (!laid[o2]) continue;

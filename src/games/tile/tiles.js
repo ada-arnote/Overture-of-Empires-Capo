@@ -285,6 +285,29 @@ const LAKE_RAW = [
   ["Four roads to a lake", 1, { lane: [[0], [1], [2], [3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]], lake: 1 }],
 ];
 for (const [name, , d] of LAKE_RAW) RAW.push([name, 0, d]);
+/** Knolls and flocks (rules version 5, an option): the original's eighteen tiles. Eight stand on a knoll (knoll: 1: a
+ *  tile laid there buries the next tile of the bag, and a steward on it breaks ties), eight carry vines (vine: 1: a
+ *  finished chapel beside them scores 3 more each), two hold a chapel. split: an edge whose two halves are separate
+ *  fields, so its middle joins nothing. */
+const FLOCK_RAW = [
+  ["Town edge, the field split, with vines", 2, { town: [[0]], meadow: [[7, 6, 5], [2, 3, 4]], vine: 1, split: [2] }],
+  ["Two towns, one at a corner, with vines", 2, { town: [[0, 3], [1]], meadow: [[4, 5]], vine: 1 }],
+  ["Town corner, on a knoll", 1, { town: [[0, 3]], meadow: [[4, 5, 2, 3]], knoll: 1 }],
+  ["Two town edges at a corner, on a knoll", 1, { town: [[0], [3]], meadow: [[2, 3, 4, 5]], knoll: 1 }],
+  ["Town corner, with vines", 1, { town: [[0, 3]], meadow: [[4, 5, 2, 3]], vine: 1 }],
+  ["Two town edges, facing, on a knoll", 1, { town: [[0], [2]], meadow: [[6, 7], [2, 3]], knoll: 1 }],
+  ["Two town edges, facing, with vines", 1, { town: [[3], [1]], meadow: [[0, 1], [4, 5]], vine: 1 }],
+  ["Town edge and a road's end, on a knoll", 1, { town: [[0]], lane: [[2]], meadow: [[7, 6, 5], [2, 3, 4]], knoll: 1 }],
+  ["Town edge, a road bending east to south, on a knoll", 1, { town: [[0]], lane: [[1, 2]], meadow: [[2, 6, 7, 5], [3, 4]], knoll: 1 }],
+  ["Town edge, a road bending east to south, and a chapel", 1, { well: 1, town: [[0]], lane: [[1, 2]], meadow: [[2, 6, 7, 5], [3, 4]] }],
+  ["A road to a chapel, and a road bending north to east", 1, { well: 1, lane: [[2], [0, 1]], meadow: [[3, 4, 5, 6, 7, 0], [1, 2]] }],
+  ["Two town edges and a road's end, with vines", 1, { town: [[0], [3]], lane: [[2]], meadow: [[5], [2, 3, 4]], touch: [[0, 0]], vine: 1 }],
+  ["Two road ends, facing, on a knoll", 1, { lane: [[0], [2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]], knoll: 1 }],
+  ["Two road ends at a corner, on a knoll", 1, { lane: [[3], [2]], meadow: [[7, 0, 1, 2, 3, 4], [5, 6]], knoll: 1 }],
+  ["Town edge, a road bending south to west, on a knoll", 1, { town: [[0]], lane: [[2, 3]], meadow: [[7, 2, 3, 4], [6, 5]], knoll: 1 }],
+  ["Three roads meet, with vines", 1, { lane: [[3, 1], [2]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]], vine: 1 }],
+];
+for (const [name, , d] of FLOCK_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -324,7 +347,7 @@ function compile([name, count, d]) {
     feats.push({ kind: "meadow", halves, towns: [], well: 0, ...(d.herd && !feats.some((G) => G.kind === "meadow") ? { herd: 1 } : {}) });
     for (const h of halves) port[portOf(h)] = f;
   }
-  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
+  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = d.split?.includes(e) ? -1 : port[e * 3]; // the middle of a meadow edge: the meadow either side of it
   if (d.well) { feats.push({ kind: "well" }); if (d.well === 1) feats.find((F) => F.kind === "meadow").well = 1; } // the well stands in the tile's meadow (2: in its town)
   if (d.orchard) feats.push({ kind: "orchard" }); // scores as a well does, but a meadow does not count it
   (d.river || []).forEach((edges) => {
@@ -344,7 +367,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.vine ? { vine: 1 } : {}), ...(d.knoll ? { knoll: 1 } : {}), ...(d.split ? { split: d.split } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -403,6 +426,9 @@ export const withSieges = (counts) => { const c = [...counts]; for (const [k, n]
 export const HERMIT_KINDS = HERMIT_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 export const LAKE_KINDS = LAKE_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 export const withLakes = (counts) => { const c = [...counts]; for (const [k, n] of LAKE_KINDS) c[k] += n; return c; };
+export const FLOCK_KINDS = FLOCK_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** A mix's counts with the knolls and flocks tiles added. */
+export const withFlocks = (counts) => { const c = [...counts]; for (const [k, n] of FLOCK_KINDS) c[k] += n; return c; };
 /** Lake boats: for a lake kind, each pair of its roads a boat may join, as [feature, feature]; null for any other kind. */
 export const PAIRS = KINDS.map((K) => {
   if (!K.lake) return null;

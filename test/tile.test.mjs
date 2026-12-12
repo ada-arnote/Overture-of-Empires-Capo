@@ -28,13 +28,14 @@ test("every tile is whole: each port belongs to one feature, and a field edge is
   assert.equal(ORDER.length, MIX);
   KINDS.forEach((Kd, k) => {
     if (Kd.block) return assert.equal(Kd.count, 0, Kd.name); // the walled city's tiles: never in the box, and their inner walls join nothing (its own test)
-    assert.ok(Kd.port.every((f) => f >= 0 && f < Kd.feats.length), Kd.name);
+    assert.ok(Kd.port.every((f, i) => (f >= 0 && f < Kd.feats.length) || (f === -1 && i % 3 === 1 && Kd.split?.includes((i - 1) / 3))), Kd.name); // a split edge's middle joins nothing
     assert.ok(Kd.feats.length <= 16, `${Kd.name}: a node holds 16 features a tile`);
     for (let e = 0; e < 4 && !Kd.fount; e++) { // the fountain square has no edges of its own: it closes those round it
-      const p3 = [0, 1, 2].map((q) => Kd.port[e * 3 + q]), kinds = p3.map((f) => Kd.feats[f].kind);
+      const p3 = [0, 1, 2].map((q) => Kd.port[e * 3 + q]), kinds = p3.map((f) => Kd.feats[f]?.kind);
       if (Kd.edge[e] === 2) assert.ok(kinds.every((x) => x === "town") && p3[0] === p3[2], `${Kd.name} edge ${e}`);
       else if (Kd.edge[e] === 1) assert.deepEqual(kinds, ["meadow", "lane", "meadow"], `${Kd.name} edge ${e}`);
       else if (Kd.edge[e] === RIVER) assert.deepEqual(kinds, ["meadow", "river", "meadow"], `${Kd.name} edge ${e}`);
+      else if (Kd.split?.includes(e)) assert.ok(p3[1] === -1 && p3[0] !== p3[2] && [p3[0], p3[2]].every((f) => Kd.feats[f].kind === "meadow"), `${Kd.name} edge ${e}`); // two fields, split by a hedge
       else assert.ok(kinds.every((x) => x === "meadow") && p3[0] === p3[1] && p3[1] === p3[2], `${Kd.name} edge ${e}`);
     }
     Kd.feats.forEach((F, f) => { if (F.kind !== "well" && F.kind !== "orchard" && !(F.kind === "meadow" && !F.halves.length)) assert.ok(Kd.ports[f].length, `${Kd.name}: feature ${f} reaches an edge`); }); // but a field ringed by towns (taverns and great halls)
@@ -945,4 +946,37 @@ test("lake boats (version 5): eight lake tiles, a boat on each joining two of it
   const L = KINDS.findIndex((K) => K.name === "Four roads to a lake"), R = shape([[0, 0, L, 0, 0]]), [f0, f1, f2] = PAIRS[L][0].concat(PAIRS[L][5][0]);
   assert.equal(R.find(f0), R.find(f1));
   assert.notEqual(R.find(f0), R.find(f2));
+});
+
+test("knolls and flocks (version 5): 18 tiles, a herder per seat whose flock grows or comes home, knolls that bury a tile and break ties, vines round chapels", async () => {
+  const { shape, worth } = await import("../src/games/tile/rules.js");
+  const a = createMatch(tile, { seed: "hs", options: { style: "classic", seats: 3, flock: true } }).position, b = createMatch(tile, { seed: "hs", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(a.bag.length + a.row.length, b.bag.length + b.row.length + 18);
+  const seen = { flock: 0, wolf: 0, under: 0, pen: 0 };
+  for (let g = 0; g < 6; g++) {
+    let p = createMatch(tile, { seed: "hs" + g, options: { style: "classic", seats: 2 + (g % 4), flock: true, length: "full", ...(g === 2 ? { wyrm: true, boat: true } : g === 4 ? { shade: true, traders: true } : {}) } }).position, n = 0;
+    while (!p.over && n++ < 5000) {
+      const all = tile.moves(p), herders = all.filter((m) => m.shepherd >= 0);
+      const m = p.drove ? all[(n + g) % 2] : herders.length && n % 3 === 0 ? herders[n % herders.length] : all[(n * 7 + g) % all.length];
+      assert.ok(tile.allows(p, m));
+      const r = tile.apply(p, m);
+      for (const e of r.events) { if (seen[e.kind] !== undefined) seen[e.kind]++; if (e.kind === "score" && e.what === "flock") seen.pen++; }
+      p = r.position;
+      assert.equal(p.fold.length + p.herd.reduce((x, h) => x + (h ? h[2].length : 0), 0), 18, "every token is in the bag or a flock");
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+  }
+  assert.ok(seen.flock > 0 && seen.wolf > 0 && seen.under > 0 && seen.pen > 0, JSON.stringify(seen));
+  // the eighteen names are their own, and the split edge keeps its two fields apart from one another
+  const K2 = (name) => { const i = KINDS.findIndex((X) => X.name === name); assert.equal(KINDS.findLastIndex((X) => X.name === name), i, name); return i; };
+  const S = K2("Town edge, the field split, with vines"), M = K2("Three roads meet, with vines"), C = K2("A road to a chapel, and a road bending north to east");
+  const R0 = shape([[0, 0, S, 0], [0, 1, S, 2]]), mead = KINDS[S].feats.flatMap((F, f) => (F.kind === "meadow" ? [f] : []));
+  assert.notEqual(R0.find(mead[0]), R0.find(mead[1]));
+  assert.notEqual(R0.find(16 + mead[0]), R0.find(16 + mead[1]));
+  // a finished chapel with three tiles of vines round it scores 9 + 9
+  const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].map(([x, y], i) => [x, y, i < 3 ? M : K2("Two road ends, facing, on a knoll"), 0]);
+  const R1 = shape([[0, 0, C, 0], ...ring]), well = KINDS[C].feats.findIndex((F) => F.kind === "well"), info = R1.info.get(R1.find(well));
+  assert.equal(info.vines, 3);
+  assert.equal(worth(R1, info, "done"), 18);
 });
