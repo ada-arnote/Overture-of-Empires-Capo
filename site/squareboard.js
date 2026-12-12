@@ -145,7 +145,9 @@ export function paintTile(g, k, r, tint = null, P = tileColours()) {
   }
   for (const e of K.split || []) { const [mx, my] = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]][e]; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + (0.5 - mx) * 0.4, my + (0.5 - my) * 0.4); g.strokeStyle = "#3f5f2a"; g.lineWidth = 4 * w; g.stroke(); } // a hedge: the two fields either side stay apart
   if (K.lake) { g.beginPath(); g.arc(0.5, 0.5, 0.16, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); } // a lake the roads end at
-  if (ends >= 2 && !well && !K.fair && !K.lake) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
+  if (K.tent) { g.beginPath(); g.moveTo(0.36, 0.62); g.lineTo(0.5, 0.36); g.lineTo(0.64, 0.62); g.closePath(); g.fillStyle = "#c8452f"; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.moveTo(0.5, 0.36); g.lineTo(0.5, 0.62); g.stroke(); } // a pavilion the roads end at
+  if (K.tumble) { g.beginPath(); g.arc(0.5, 0.5, 0.14, 0, 7); g.fillStyle = P.meadow2; g.fill(); g.setLineDash([0.03, 0.03]); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.setLineDash([]); } // a tumblers' green
+  if (ends >= 2 && !well && !K.fair && !K.lake && !K.tent && !K.tumble) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town" || F.city) continue; // the walled city is drawn above
     townPath(g, F.edges);
@@ -245,6 +247,7 @@ function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false
     return;
   }
   if (role === 3) g.globalAlpha *= 0.5; // the shade: a see-through steward
+  if (role === 4) { g.beginPath(); g.moveTo(-size * 0.05, -size * 0.2); g.lineTo(size * 0.05, -size * 0.2); g.lineTo(0, -size * 0.3); g.closePath(); g.fillStyle = "#e8c547"; g.fill(); g.stroke(); g.fillStyle = `rgb(${rgb})`; } // the showman: a tall gold hat
   if (aide) { // the mason (a squared block of stone with a peak) or the hog (a round body, a snout, short legs), beside the steward it came with
     g.translate(size * 0.15, size * 0.1);
     g.beginPath();
@@ -362,6 +365,8 @@ export function squareBoard(T, stage, o) {
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide, role] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0, role || 0); }
     const P0 = o.state();
+    for (const [u, st] of Object.entries(P0.stacks || {})) { if (!laid[u]) continue; const [sx, sy] = toScreen(laid[u][0] + 0.5, laid[u][1] + 0.5); st.forEach((seat, i) => paintSteward(g, [sx + (i === 2 ? 0 : i ? 0.09 : -0.09) * s, sy + (i === 2 ? -0.12 : 0.05) * s], T.RGB[seat], false, s * 0.8)); } // tumblers, stacked on their greens
+    if (P0.tent && laid[P0.tent.t]) { const [sx, sy] = toScreen(laid[P0.tent.t][0] + 0.5, laid[P0.tent.t][1] + 0.3); g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy - 0.16 * s); g.lineTo(sx + 0.1 * s, sy - 0.12 * s); g.lineTo(sx, sy - 0.08 * s); g.strokeStyle = "#1b140e"; g.lineWidth = 1.5; g.fillStyle = "#e8c547"; g.fill(); g.stroke(); } // the pennant over the standing pavilion
     (P0.herd || []).forEach((h, seat) => { if (!h || !laid[h[0]]) return; const [x, y, k, r] = laid[h[0]], a = turned(anchorOf(k, h[1]), r), [sx, sy] = toScreen(x + a[0], y + a[1]); paintHerder(g, sx, sy, s, T.RGB[seat], h[2].reduce((u, v) => u + v, 0)); }); // herders, by their fields
     for (const [t2, , seat, c] of P0.barns || []) { const [x, y] = laid[t2], [sx, sy] = toScreen(x + (c === 1 || c === 2 ? 1 : 0), y + (c >= 2 ? 1 : 0)); paintGranary(g, sx, sy, s, T.RGB[seat]); } // granaries, on their corners
     if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, and the steward on top of any that is finished

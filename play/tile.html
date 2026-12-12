@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1623">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-y0r8f0GuBCM6JunElMIGn+SnTsQU7KQyKCSph3EDcUc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nsve8Juz+LGGBEJT/EYW2ddLhhM1ilHzqdX9gE/Jui8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <title>Masonry Melody (early) · Overture of Empires: Capo</title>
 <style>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -3124,6 +3124,27 @@ const FLOCK_RAW = [
   ["Three roads meet, with vines", 1, { lane: [[3, 1], [2]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]], vine: 1 }],
 ];
 for (const [name, , d] of FLOCK_RAW) RAW.push([name, 0, d]);
+/** Fairs and tumblers (rules version 5, an option): the original's twenty tiles. Twelve hold a pavilion (tent: 1), eight
+ *  a tumblers' green (tumble: 1); the roads on them end at it. */
+const TENT_RAW = [
+  ["A tumblers' green", 1, { meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tumble: 1 }],
+  ["A road's end at a tumblers' green", 1, { lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tumble: 1 }],
+  ["Two road ends at a corner, at a tumblers' green", 3, { lane: [[2], [3]], meadow: [[0, 1, 2, 3, 4, 7], [5, 6]], tumble: 1 }],
+  ["Two road ends, facing, at a tumblers' green", 2, { lane: [[0], [2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]], tumble: 1 }],
+  ["Three road ends at a tumblers' green", 1, { lane: [[0], [1], [2]], meadow: [[5, 6, 7, 0], [1, 2], [3, 4]], tumble: 1 }],
+  ["A road's end at a pavilion", 1, { lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tent: 1 }],
+  ["Two road ends at a corner, at a pavilion", 1, { lane: [[1], [2]], meadow: [[0, 1, 2, 5, 6, 7], [3, 4]], tent: 1 }],
+  ["Two road ends, facing, at a pavilion", 1, { lane: [[3], [1]], meadow: [[0, 1, 2, 7], [3, 4, 5, 6]], tent: 1 }],
+  ["Three road ends at a pavilion", 1, { lane: [[2], [3], [1]], meadow: [[0, 1, 2, 7], [5, 6], [3, 4]], tent: 1 }],
+  ["Town edge and a pavilion", 1, { town: [[0]], meadow: [[2, 3, 4, 5, 6, 7]], tent: 1 }],
+  ["Town edge, a road's end from the west, and a pavilion", 1, { town: [[0]], lane: [[3]], meadow: [[7], [2, 3, 4, 5, 6]], tent: 1 }],
+  ["Town edge, a road's end from the south, and a pavilion", 2, { town: [[0]], lane: [[2]], meadow: [[5, 6, 7], [2, 3, 4]], tent: 1 }],
+  ["Town edge, two road ends, and a pavilion", 1, { town: [[0]], lane: [[3], [1]], meadow: [[2], [7], [3, 4, 5, 6]], tent: 1 }],
+  ["Two town edges, facing, and a pavilion", 1, { town: [[0], [2]], meadow: [[6, 7], [2, 3]], tent: 1 }],
+  ["Two town edges at a corner, a road's end, and a pavilion", 1, { town: [[0], [1]], lane: [[2]], meadow: [[4], [5, 6, 7]], tent: 1 }],
+  ["Town corner, two road ends, and a pavilion", 1, { town: [[0, 3]], lane: [[1], [2]], meadow: [[2], [3, 4], [5]], tent: 1 }],
+];
+for (const [name, , d] of TENT_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -3183,7 +3204,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.vine ? { vine: 1 } : {}), ...(d.knoll ? { knoll: 1 } : {}), ...(d.split ? { split: d.split } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.vine ? { vine: 1 } : {}), ...(d.knoll ? { knoll: 1 } : {}), ...(d.split ? { split: d.split } : {}), ...(d.tent ? { tent: 1 } : {}), ...(d.tumble ? { tumble: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 const KINDS = RAW.map(compile);
@@ -3245,6 +3266,9 @@ const withLakes = (counts) => { const c = [...counts]; for (const [k, n] of LAKE
 const FLOCK_KINDS = FLOCK_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** A mix's counts with the knolls and flocks tiles added. */
 const withFlocks = (counts) => { const c = [...counts]; for (const [k, n] of FLOCK_KINDS) c[k] += n; return c; };
+const TENT_KINDS = TENT_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** A mix's counts with the fairs and tumblers tiles added. */
+const withTents = (counts) => { const c = [...counts]; for (const [k, n] of TENT_KINDS) c[k] += n; return c; };
 /** Lake boats: for a lake kind, each pair of its roads a boat may join, as [feature, feature]; null for any other kind. */
 const PAIRS = KINDS.map((K) => {
   if (!K.lake) return null;
@@ -3287,7 +3311,7 @@ const LENGTHS = { short: [36, 45, 52, 55], normal: [48, 60, 76, 75], long: [64, 
 /** "full" (rules version 4): the whole box but its start tile, at every number of seats, as the original plays; not whole rounds. */
 const fullOf = (mix) => MIXES[mix].size - 1;
 
-$x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.RIVER = RIVER; $x.WARES = WARES; $x.KINDS = KINDS; $x.START = START; $x.MIXES = MIXES; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.RIVER_KINDS = RIVER_KINDS; $x.RIVER2_KINDS = RIVER2_KINDS; $x.TAVERN_KINDS = TAVERN_KINDS; $x.TRADER_KINDS = TRADER_KINDS; $x.WYRM_KINDS = WYRM_KINDS; $x.TOWER_KINDS = TOWER_KINDS; $x.REEVE_KINDS = REEVE_KINDS; $x.withReeves = withReeves; $x.FOUNT = FOUNT; $x.COUNT_KINDS = COUNT_KINDS; $x.CROWN_KINDS = CROWN_KINDS; $x.withCrown = withCrown; $x.withTowers = withTowers; $x.withWyrm = withWyrm; $x.withTraders = withTraders; $x.FAIR_KINDS = FAIR_KINDS; $x.withFairs = withFairs; $x.SIEGE_KINDS = SIEGE_KINDS; $x.withSieges = withSieges; $x.HERMIT_KINDS = HERMIT_KINDS; $x.LAKE_KINDS = LAKE_KINDS; $x.withLakes = withLakes; $x.FLOCK_KINDS = FLOCK_KINDS; $x.withFlocks = withFlocks; $x.PAIRS = PAIRS; $x.withHermits = withHermits; $x.SPANS = SPANS; $x.BASE = BASE; $x.withTaverns = withTaverns; $x.ORCHARD_OF = ORCHARD_OF; $x.GARDEN_OF = GARDEN_OF; $x.withOrchards = withOrchards; $x.withGardens = withGardens; $x.evenOrder = evenOrder; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS; $x.fullOf = fullOf;
+$x.MEADOW = MEADOW; $x.LANE = LANE; $x.TOWN = TOWN; $x.RIVER = RIVER; $x.WARES = WARES; $x.KINDS = KINDS; $x.START = START; $x.MIXES = MIXES; $x.ROTS = ROTS; $x.edgeOf = edgeOf; $x.featAt = featAt; $x.RIVER_KINDS = RIVER_KINDS; $x.RIVER2_KINDS = RIVER2_KINDS; $x.TAVERN_KINDS = TAVERN_KINDS; $x.TRADER_KINDS = TRADER_KINDS; $x.WYRM_KINDS = WYRM_KINDS; $x.TOWER_KINDS = TOWER_KINDS; $x.REEVE_KINDS = REEVE_KINDS; $x.withReeves = withReeves; $x.FOUNT = FOUNT; $x.COUNT_KINDS = COUNT_KINDS; $x.CROWN_KINDS = CROWN_KINDS; $x.withCrown = withCrown; $x.withTowers = withTowers; $x.withWyrm = withWyrm; $x.withTraders = withTraders; $x.FAIR_KINDS = FAIR_KINDS; $x.withFairs = withFairs; $x.SIEGE_KINDS = SIEGE_KINDS; $x.withSieges = withSieges; $x.HERMIT_KINDS = HERMIT_KINDS; $x.LAKE_KINDS = LAKE_KINDS; $x.withLakes = withLakes; $x.FLOCK_KINDS = FLOCK_KINDS; $x.withFlocks = withFlocks; $x.TENT_KINDS = TENT_KINDS; $x.withTents = withTents; $x.PAIRS = PAIRS; $x.withHermits = withHermits; $x.SPANS = SPANS; $x.BASE = BASE; $x.withTaverns = withTaverns; $x.ORCHARD_OF = ORCHARD_OF; $x.GARDEN_OF = GARDEN_OF; $x.withOrchards = withOrchards; $x.withGardens = withGardens; $x.evenOrder = evenOrder; $x.MIX = MIX; $x.ORDER = ORDER; $x.LENGTHS = LENGTHS; $x.fullOf = fullOf;
 return $x; })({});
 $m[19] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -3342,13 +3366,15 @@ $m[19] = (($x) => {
 // The crown and the bandit (crown): 5 more tiles. Whoever lays the tile that finishes the first town takes the crown, and
 // keeps it until someone finishes a town of more tiles (a tie does not take it); the bandit goes the same way by lanes.
 // At the end the crown scores 1 for every finished town in the countryside, the bandit 1 for every finished lane.
-const { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, withHermits, withLakes, withFlocks, PAIRS, SPANS, BASE } = $m[18];
+const { KINDS, LENGTHS, MIXES, RIVER, RIVER2_KINDS, RIVER_KINDS, FOUNT, ROTS, COUNT_KINDS, edgeOf, evenOrder, featAt, withGardens, withReeves, withCrown, withOrchards, withTaverns, withTowers, withTraders, withWyrm, withFairs, withSieges, withHermits, withLakes, withFlocks, withTents, PAIRS, SPANS, BASE } = $m[18];
 
 const NONE = -1;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 /** Knolls and flocks: the flock bag, 18 tokens: sheep worth 1 to 4, and two wolves (0). */
 const FLOCK = [1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 0, 0];
+/** Fairs and tumblers: the sixteen acts, each worth its points to every piece round the pavilion. */
+const ACTS = [7, 6, 6, 5, 5, 5, 4, 4, 4, 4, 4, 3, 3, 3, 3, 1];
 /** What the rule sets set. Custom takes each of these as it is given. */
 const SWITCHES = {
   choice: { values: [1, 2, 3], normal: 1 }, // tiles to choose from: one drawn, or two or three face up
@@ -3377,15 +3403,16 @@ const SWITCHES = {
   siege: { values: [false, true], normal: false }, // besieged towns: 4 tiles; a town under siege scores less, and twice in fields (version 5)
   hermit: { values: [false, true], normal: false }, // hermitages: 5 tiles; a steward on one challenges one on a chapel beside it (version 5)
   shade: { values: [false, true], normal: false }, // shades: a second steward for each seat, laid after the first on a turn (version 5)
-  flock: { values: [false, true], normal: false }, // knolls and flocks: 18 tiles, a herder per seat and its flock bag, knolls that break ties, vines that feed chapels (version 5)
+  flock: { values: [false, true], normal: false },
+  tent: { values: [false, true], normal: false }, // fairs and tumblers: 20 tiles, the pavilion and its acts, tumblers' greens, a showman per seat (version 5) // knolls and flocks: 18 tiles, a herder per seat and its flock bag, knolls that break ties, vines that feed chapels (version 5)
   boat: { values: [false, true], normal: false }, // lake boats: 8 lake tiles; a boat on each joins two of its roads, and may be moved (version 5)
 };
 /** The add-ons, all off unless chosen: in Traditional only those it leaves open. */
-const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat", "flock"];
+const ADDONS = ["river", "abbey", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat", "flock", "tent"];
 /** Is there a keeper for each seat: with the gardens or with our orchards. */
 const keeps = (rule) => !!(rule.abbey || rule.gardens);
 /** The switches a rule set leaves to the players: the expansions, in Traditional. */
-const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat", "flock"], ours: [] };
+const OPEN = { classic: ["river", "gardens", "river2", "taverns", "traders", "wyrm", "tower", "reeve", "crown", "count", "fair", "siege", "hermit", "shade", "boat", "flock", "tent"], ours: [] };
 /** Is there an elder for each seat: one piece that counts as two stewards in a feature. */
 const elders = (rule) => !!rule.taverns;
 /** Is there a mason and a hog for each seat, and goods to take. */
@@ -3407,7 +3434,7 @@ const SPAN_STOCK = (seats) => (seats === 5 ? 2 : 3);
 /** Is there a reeve, a cart, a granary and a fountain square for each seat. */
 const reeves = (rule) => !!rule.reeve;
 /** A reeve or a cart in a steward's entry (its seventh place). */
-const MAYOR = 1, CART = 2, SHADE = 3; // a shade: a seat's second steward, see-through
+const MAYOR = 1, CART = 2, SHADE = 3, SHOW = 4; // a showman: a steward that scores more by the fair // a shade: a seat's second steward, see-through
 /** Are there the crown and the bandit. */
 const crowns = (rule) => !!rule.crown;
 /** Is the walled city laid in place of the start tile, with its quarters and the provost. */
@@ -3606,7 +3633,7 @@ function where(p, k) {
 /** A piece goes home: whichever it is, its seat has it back, and the sprite stays on its tile alone. */
 function drop(p, i) {
   const [t, f, s, keeper, elder, aide, role] = p.men[i];
-  if (role === SHADE) p.shade[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (aide === MASON) p.mason[s] = true; else if (aide === HOG) p.hog[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++;
+  if (role === SHADE) p.shade[s] = true; else if (role === SHOW) p.show[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (aide === MASON) p.mason[s] = true; else if (aide === HOG) p.hog[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++;
   p.men.splice(i, 1);
   if (p.sprite && p.sprite[0] === t && p.sprite[1] === f) p.sprite = [t, -1];
   return [t, f, s, aide || 0];
@@ -3735,14 +3762,15 @@ function prey(p, o) {
   return [...p.men.filter(([t, , , , , aide]) => !aide && at.has(t)).map(([t, f]) => [t, f]), ...p.tops.filter(([t]) => at.has(t)).map(([t]) => [t, -1])];
 }
 /** A piece comes back to its seat: 0 a steward, 1 an elder, 2 a keeper, 3 a reeve, 4 a cart. */
-function back(p, s, piece) { if (piece === 5) p.shade[s] = true; else if (piece === 3) p.mayor[s] = true; else if (piece === 4) p.cart[s] = true; else if (piece === 1) p.elder[s] = true; else if (piece === 2) p.keeper[s] = true; else p.home[s]++; }
+function back(p, s, piece) { if (piece === 6) p.show[s] = true; else if (piece === 5) p.shade[s] = true; else if (piece === 3) p.mayor[s] = true; else if (piece === 4) p.cart[s] = true; else if (piece === 1) p.elder[s] = true; else if (piece === 2) p.keeper[s] = true; else p.home[s]++; }
 /** A piece is away from its seat (on top of a tower, or held). */
-function away(p, s, piece) { if (piece === 5) p.shade[s] = false; else if (piece === 3) p.mayor[s] = false; else if (piece === 4) p.cart[s] = false; else if (piece === 1) p.elder[s] = false; else if (piece === 2) p.keeper[s] = false; else p.home[s]--; }
+function away(p, s, piece) { if (piece === 6) p.show[s] = false; else if (piece === 5) p.shade[s] = false; else if (piece === 3) p.mayor[s] = false; else if (piece === 4) p.cart[s] = false; else if (piece === 1) p.elder[s] = false; else if (piece === 2) p.keeper[s] = false; else p.home[s]--; }
 /** A copy of a position that the next step may change. */
 function own(before) {
   const p = { ...before, men: before.men.map((x) => [...x]), score: [...before.score], home: [...before.home], row: [...before.row], bag: [...before.bag], spare: [...before.spare], gone: [...before.gone] };
   for (const k of ["keeper", "elder", "mason", "hog", "aside", "mayor", "cart", "barn", "fount", "coda", "spans", "manor", "shade"]) if (p[k]) p[k] = [...p[k]];
   if (p.herd) { p.herd = p.herd.map((h) => h && [h[0], h[1], [...h[2]]]); p.fold = [...p.fold]; }
+  if (p.acts) { p.acts = [...p.acts]; p.show = [...p.show]; p.stacks = Object.fromEntries(Object.entries(p.stacks).map(([u, st]) => [u, [...st]])); }
   if (p.manors) p.manors = p.manors.map((x) => ({ ...x }));
   if (p.sale) p.sale = { ...p.sale, tiles: [...p.sale.tiles], hand: [...p.sale.hand], row: [...p.sale.row], lay: [...p.sale.lay], asked: [...p.sale.asked] };
   if (p.barns) p.barns = p.barns.map((x) => [...x]);
@@ -3762,7 +3790,7 @@ function capture(p, s, [t, f], events) {
   if (f < 0) { const i = p.tops.findIndex(([x]) => x === t); [, o, piece] = p.tops[i]; p.tops.splice(i, 1); }
   else {
     const i = p.men.findIndex(([mt, mf]) => mt === t && mf === f), m = p.men[i];
-    o = m[2]; piece = m[6] === SHADE ? 5 : m[6] === MAYOR ? 3 : m[6] === CART ? 4 : m[4] ? 1 : m[3] ? 2 : 0;
+    o = m[2]; piece = m[6] === SHADE ? 5 : m[6] === SHOW ? 6 : m[6] === MAYOR ? 3 : m[6] === CART ? 4 : m[4] ? 1 : m[3] ? 2 : 0;
     p.men.splice(i, 1);
     if (p.sprite && p.sprite[0] === t && p.sprite[1] === f) p.sprite = [t, -1];
   }
@@ -3806,6 +3834,10 @@ function award(p, R, root, points, events, when) {
     if (up.length) winners = up;
   }
   for (const s of winners) p.score[s] += points;
+  if (p.acts) for (const [t, f, o, , , , role] of p.men) if (role === SHOW && R.find(t * 16 + f) === root) { // the showman: 2 for each pavilion or green round it, won or lost
+    const n = fairNear(p, t);
+    if (n) { p.score[o] += 2 * n; events.push({ kind: "score", what: "showman", seats: [o], points: 2 * n, when, done: false, cells: [[p.laid[t][0], p.laid[t][1]]] }); }
+  }
   // the sprite's steward: 3 for its seat, most or not; the steward comes home and the sprite stays on its tile
   const fay = fairyMan(p);
   if (fay && R.find(fay[0] * 16 + fay[1]) === root) {
@@ -3817,7 +3849,7 @@ function award(p, R, root, points, events, when) {
   const hogs = i.kind === "meadow" && p.hog && p.rule.scoring !== "older" ? winners.filter((s) => p.men.some(([t, f, o, , , aide]) => o === s && aide === HOG && R.find(t * 16 + f) === root)) : [];
   const fed = hogs.length ? ripe(R, i.towns) : 0;
   for (const s of hogs) p.score[s] += fed;
-  p.men = p.men.filter(([t, f, s, keeper, elder, aide, role]) => { if (R.find(t * 16 + f) !== root) return true; if (role === SHADE) p.shade[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (aide === MASON) p.mason[s] = true; else if (aide === HOG) p.hog[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++; return false; });
+  p.men = p.men.filter(([t, f, s, keeper, elder, aide, role]) => { if (R.find(t * 16 + f) !== root) return true; if (role === SHADE) p.shade[s] = true; else if (role === SHOW) p.show[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (aide === MASON) p.mason[s] = true; else if (aide === HOG) p.hog[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++; return false; });
   if (points > 0 && winners.length) events.push({ kind: "score", what: i.kind, seats: winners, points, when, done: i.kind !== "meadow" && i.open === 0, cells: i.cells.map((t) => [p.laid[t][0], p.laid[t][1]]) });
   if (fed > 0) events.push({ kind: "score", what: "hog", seats: hogs, points: fed, when, done: false, cells: i.cells.map((t) => [p.laid[t][0], p.laid[t][1]]) });
 }
@@ -3950,6 +3982,7 @@ function byTown(p, R, events, when) {
 }
 /** Every claimed feature scores (unfinished ones as `how` says, meadows in full) and every steward comes home. */
 function tally(p, how, events, when) {
+  if (when === "end" && p.acts) curtain(p, events);
   const R = regions(p);
   if (p.rule.scoring === "older" && when === "end") byTown(p, R, events, when);
   for (const root of R.men.keys()) { const i = R.info.get(root); award(p, R, root, worth(R, i, i.open === 0 ? "done" : how), events, when); }
@@ -3962,6 +3995,7 @@ function tally(p, how, events, when) {
   if (p.elder) p.elder = Array(p.seats).fill(true);
   if (p.mason) { p.mason = Array(p.seats).fill(true); p.hog = Array(p.seats).fill(true); }
   if (p.mayor) { p.mayor = Array(p.seats).fill(true); p.cart = Array(p.seats).fill(true); }
+  if (p.show) p.show = Array(p.seats).fill(true);
   // stewards on top of towers stay there, and prisoners stay held
   if (p.tops) { for (const [, s, piece] of p.tops) away(p, s, piece); for (const j of p.jail) for (const [s, piece] of j) away(p, s, piece); }
 }
@@ -4001,9 +4035,9 @@ const tile = {
     // the gardens first, as the box has them; our orchards then turn what plain tiles are left
     // the taverns and great halls go in the box first, then the gardens, then our orchards
     // and the traders' tiles with them
-    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges, rule.hermit && withHermits, rule.boat && withLakes, rule.flock && withFlocks].reduce((c, f) => (f ? f(c) : c), M.counts);
+    const boxed = [rule.taverns && withTaverns, rule.traders && withTraders, rule.wyrm && withWyrm, rule.tower && withTowers, rule.reeve && withReeves, rule.crown && withCrown, rule.fair && withFairs, rule.siege && withSieges, rule.hermit && withHermits, rule.boat && withLakes, rule.flock && withFlocks, rule.tent && withTents].reduce((c, f) => (f ? f(c) : c), M.counts);
     const counts = planted ? [withGardens, withOrchards].reduce((c, f, i) => ([rule.gardens, rule.abbey][i] ? f(c) : c), boxed) : boxed;
-    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege || rule.hermit || rule.boat || rule.flock ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
+    const order = planted || rule.taverns || rule.traders || rule.wyrm || rule.tower || rule.reeve || rule.crown || rule.fair || rule.siege || rule.hermit || rule.boat || rule.flock || rule.tent ? evenOrder(counts) : M.order, full = rule.length === "full", first = dice.below(o.seats);
     // the river: its source is the start tile (the usual start goes in the bag), its pond comes last, the rest first. The
     // second river: its fork first, its pond under the smoking hill last; with both, one spring and the first river's pond go back in the box
     const tiles = (list) => list.flatMap(([k, n]) => Array(n).fill(k)), wet = rule.river || rule.river2;
@@ -4029,6 +4063,7 @@ const tile = {
       ...(rule.shade ? { shade: Array(o.seats).fill(true), wisp: null } : {}),
       ...(rule.boat ? { raft: null, rowed: null } : {}),
       ...(rule.flock ? { herd: Array(o.seats).fill(null), fold: [...FLOCK], luck: dice.below(2 ** 30), drove: null } : {}),
+      ...(rule.tent ? { tent: null, acts: [...ACTS], stacks: {}, show: Array(o.seats).fill(true), ...(rule.flock ? {} : { luck: dice.below(2 ** 30) }) } : {}),
       ...(fairs(rule) ? { spans: Array(o.seats).fill(SPAN_STOCK(o.seats)), spanned: false, manor: Array(o.seats).fill(SPAN_STOCK(o.seats)), manors: [], hold: null, sale: null, bz: false, tick: 0 } : {}),
       score: Array.from({ length: o.seats }, (_, s) => (rule.head && rule.seasons === 1 && s !== (first + o.seats - 1) % o.seats ? HEAD : 0)), home: Array(o.seats).fill(rule.stewards), first, seat: first, turns: 0, round: 1, season: 1, lead: 0, gone: [], last: null, over: null };
     refill(p, []);
@@ -4065,6 +4100,11 @@ const tile = {
         if (p.herd && !p.herd[p.seat] && p.rule.meadows && !(p.rule.wyrm && KINDS[k].hill)) { // the herder, on a field with no herder in it
           const held = new Set(p.herd.flatMap((h) => (h ? [R.find(h[0] * 16 + h[1])] : [])));
           KINDS[k].feats.forEach((F, f) => { if (F.kind === "meadow" && !touching(p, R, at[0], at[1], k, rot, f).some((r) => held.has(r))) out.push(mv(pick, at, rot, NONE, false, false, false, false, false, { shepherd: f })); });
+        }
+        if (p.acts) { // the showman on a feature; a steward as a tumbler on a green by the tile; a full stack of three brought down
+          if (p.show[p.seat]) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push(mv(pick, at, rot, put, false, false, false, false, false, { show: true }));
+          if (room) for (const tumbler of greens(p, at, k)) out.push(mv(pick, at, rot, NONE, false, false, false, false, false, { tumbler }));
+          for (const u of Object.keys(p.stacks)) if (p.stacks[u].length === 3) out.push(mv(pick, at, rot, NONE, false, false, false, false, false, { cheer: +u }));
         }
         if (old) for (const put of freeOf(p, R, at[0], at[1], k, rot)) out.push(mv(pick, at, rot, put, false, false, true));
         if (kin) for (const put of freeOf(p, R, at[0], at[1], k, rot, true)) out.push(mv(pick, at, rot, put, true));
@@ -4115,7 +4155,7 @@ const tile = {
     if (p.drove) return !!m && typeof m === "object" && Object.keys(m).join() === "herd" && (m.herd === "grow" || m.herd === "home");
     if (p.wisp) return !!m && typeof m === "object" && Object.keys(m).join() === "shade" && (m.shade === null || (Array.isArray(m.shade) && wisps(p).some(([t, f]) => m.shade[0] === t && m.shade[1] === f)));
     if (p.flee) return !!m && typeof m === "object" && Object.keys(m).join() === "flee" && (m.flee === -1 || p.flee.list.includes(m.flee));
-    if (wyrms(p.rule) || towers(p.rule) || reeves(p.rule) || cities(p.rule) || fairs(p.rule) || p.rule.flock) { if (!m || typeof m !== "object") return false; const c = canon(m); return tile.moves(p).some((x) => canon(x) === c); }
+    if (wyrms(p.rule) || towers(p.rule) || reeves(p.rule) || cities(p.rule) || fairs(p.rule) || p.rule.flock || p.rule.tent) { if (!m || typeof m !== "object") return false; const c = canon(m); return tile.moves(p).some((x) => canon(x) === c); }
     const ab = keeps(p.rule), el = elders(p.rule), tr = traders(p.rule);
     if (!m || typeof m !== "object" || Object.keys(m).sort().join() !== ["at", "pick", "put", "rot", ...(ab ? ["back", "keeper"] : []), ...(el ? ["elder"] : []), ...(tr ? ["hog", "mason"] : [])].sort().join()) return false;
     const { pick, at, rot, put } = m, k = p.row[pick];
@@ -4189,6 +4229,7 @@ const tile = {
     if (p.elder) p.elder = [...p.elder];
     if (p.shade) p.shade = [...p.shade];
     if (p.herd) { p.herd = p.herd.map((h) => h && [h[0], h[1], [...h[2]]]); p.fold = [...p.fold]; }
+    if (p.acts) { p.acts = [...p.acts]; p.show = [...p.show]; p.stacks = Object.fromEntries(Object.entries(p.stacks).map(([u, st]) => [u, [...st]])); }
     if (p.mason) { p.mason = [...p.mason]; p.hog = [...p.hog]; p.goods = p.goods.map((g) => [...g]); }
     if (p.aside) p.aside = [...p.aside];
     if (p.crown) p.crown = p.crown.map((c) => c && [...c]);
@@ -4196,11 +4237,12 @@ const tile = {
     if (p.tall) { p.tall = { ...p.tall }; p.tops = p.tops.map((x) => [...x]); p.stones = [...p.stones]; p.jail = p.jail.map((j) => j.map((x) => [...x])); }
     if (p.mayor) { for (const x of ["mayor", "cart", "barn", "fount"]) p[x] = [...p[x]]; p.barns = p.barns.map((x) => [...x]); if (k === FOUNT) p.fount[s] = false; }
     const on = m.far >= 0 ? m.far : t; // through a stone ring, the steward goes to a tile laid before
-    if (m.shepherd >= 0) p.herd[s] = [t, m.shepherd, []]; else if (m.top >= 0) { p.tops.push([m.top, s, m.elder ? 1 : 0]); away(p, s, m.elder ? 1 : 0); } else if (m.mason || m.hog) { p.men.push([t, m.put, s, 0, 0, m.mason ? MASON : HOG]); (m.mason ? p.mason : p.hog)[s] = false; } else if (m.mayor || m.cart) { p.men.push([on, m.put, s, 0, 0, 0, m.mayor ? MAYOR : CART]); (m.mayor ? p.mayor : p.cart)[s] = false; } else if (m.elder) { p.men.push([on, m.put, s, 0, 1]); p.elder[s] = false; } else if (m.keeper) { p.men.push([on, m.put, s, 1]); p.keeper[s] = false; } else if (m.put >= 0) { p.men.push([on, m.put, s]); p.home[s]--; }
+    if (m.tumbler >= 0) { p.stacks = { ...p.stacks, [m.tumbler]: [...(p.stacks[m.tumbler] || []), s] }; p.home[s]--; } else if (m.show) { p.men.push([t, m.put, s, 0, 0, 0, SHOW]); p.show[s] = false; } else if (m.shepherd >= 0) p.herd[s] = [t, m.shepherd, []]; else if (m.top >= 0) { p.tops.push([m.top, s, m.elder ? 1 : 0]); away(p, s, m.elder ? 1 : 0); } else if (m.mason || m.hog) { p.men.push([t, m.put, s, 0, 0, m.mason ? MASON : HOG]); (m.mason ? p.mason : p.hog)[s] = false; } else if (m.mayor || m.cart) { p.men.push([on, m.put, s, 0, 0, 0, m.mayor ? MAYOR : CART]); (m.mayor ? p.mayor : p.cart)[s] = false; } else if (m.elder) { p.men.push([on, m.put, s, 0, 1]); p.elder[s] = false; } else if (m.keeper) { p.men.push([on, m.put, s, 1]); p.keeper[s] = false; } else if (m.put >= 0) { p.men.push([on, m.put, s]); p.home[s]--; }
     events.push({ kind: "lay", seat: s, at: [m.at[0], m.at[1]], tile: k, rot: m.rot, put: m.put, what: m.put >= 0 ? KINDS[p.laid[on][2]].feats[m.put].kind : "",
       ...(p.aside ? { far: m.far >= 0 ? [p.laid[m.far][0], p.laid[m.far][1]] : null, sprite: !!m.sprite, oust: !!m.oust } : {}), ...(p.keeper ? { keeper: m.keeper, back: m.back } : {}), ...(p.elder ? { elder: m.elder } : {}), ...(p.mason ? { mason: m.mason, hog: m.hog } : {}), ...(p.mayor ? { mayor: m.mayor, cart: m.cart, barn: m.barn >= 0 } : {}), ...(p.herd ? { shepherd: m.shepherd >= 0 } : {}),
       ...(p.tall ? { tower: m.tower >= 0 ? [p.laid[m.tower][0], p.laid[m.tower][1]] : null, top: m.top >= 0 ? [p.laid[m.top][0], p.laid[m.top][1]] : null } : {}) });
     if (m.shepherd >= 0) flockOf(p, s, t, events);
+    if (m.cheer >= 0) bow(p, m.cheer, events);
     if (p.herd && KINDS[k].knoll && p.bag.length && !(p.river > 0)) { p.gone = [...p.gone, p.bag.pop()]; events.push({ kind: "under", at: [m.at[0], m.at[1]] }); } // a knoll buries the next tile
     if (m.back) { // the keeper comes home and its well or orchard scores what it is worth now, for this seat alone
       const R = regions(p), at = p.men.findIndex((x) => x[2] === s && x[3]), [kt, kf] = p.men[at], i = R.info.get(R.find(kt * 16 + kf)), points = worth(R, i, i.open === 0 ? "done" : "tile");
@@ -4313,7 +4355,7 @@ function rowOut(before, m) {
   return graze(p, by, t, again, events);
 }
 /** Knolls and flocks: a token from the flock bag, at random but the same in every replay. */
-function draw(p) { p.luck = (Math.imul(p.luck, 1664525) + 1013904223) >>> 0; return p.fold.splice(p.luck % p.fold.length, 1)[0]; }
+function draw(p, bag = p.fold) { p.luck = (Math.imul(p.luck, 1664525) + 1013904223) >>> 0; return bag.splice(p.luck % bag.length, 1)[0]; }
 /** The herder just set down draws: a sheep stays with it, the wolf sends it home (and goes back in the bag). */
 function flockOf(p, s, t, events) {
   const n = draw(p), at = [p.laid[t][0], p.laid[t][1]];
@@ -4341,6 +4383,49 @@ function fenced(p, R, root) {
 /** Once the boats are done: if the tile laid grew the field of the mover's herder (another tile's, and not closed by
  *  it), the mover chooses to draw again or to bring the flock home; then the rest of the turn. */
 function graze(p, s, t, again, events) {
+  if (p.acts && KINDS[p.laid[t][2]].tent && p.tent?.t !== t) showTime(p, t, events); // a new pavilion: the old one's act, then it moves
+  return herding(p, s, t, again, events);
+}
+/** Fairs and tumblers: the tiles holding a pavilion or a green among the nine round tile t (its own too). */
+function fairNear(p, t) {
+  const [x, y] = p.laid[t];
+  return p.laid.filter(([u, v, k]) => Math.abs(u - x) <= 1 && Math.abs(v - y) <= 1 && (KINDS[k].tent || KINDS[k].tumble)).length;
+}
+/** The greens a tumbler may go to: the new tile's own, and those round it, each holding fewer than three. */
+function greens(p, at, k) {
+  const g = gridOf(p.laid), out = KINDS[k].tumble ? [p.laid.length] : [];
+  for (const [dx, dy] of RING) { const u = g.get(key(at[0] + dx, at[1] + dy)); if (u !== undefined && KINDS[p.laid[u][2]].tumble && (p.stacks[u]?.length || 0) < 3) out.push(u); }
+  return out;
+}
+/** The act under the pavilion at tile t: every steward and tumbler on the nine tiles round it scores its points. */
+function act(p, t, n, events) {
+  const [x, y] = p.laid[t], near = (u) => Math.abs(p.laid[u][0] - x) <= 1 && Math.abs(p.laid[u][1] - y) <= 1, got = Array(p.seats).fill(0);
+  for (const [u, , s, , , aide] of p.men) if (!aide && near(u)) got[s]++;
+  for (const [u, st] of Object.entries(p.stacks)) if (near(+u)) for (const s of st) got[s]++;
+  events.push({ kind: "act", n, at: [x, y] });
+  got.forEach((c, s) => { if (c) { p.score[s] += c * n; events.push({ kind: "score", what: "act", seats: [s], points: c * n, when: "now", done: false, cells: [[x, y]] }); } });
+}
+/** A pavilion tile laid: the act under the standing pavilion plays, then the pavilion moves here over a new act. */
+function showTime(p, t, events) {
+  if (p.tent) act(p, p.tent.t, p.tent.n, events);
+  p.tent = p.acts.length ? { t, n: draw(p, p.acts) } : null;
+  if (p.tent) events.push({ kind: "tent", at: [p.laid[t][0], p.laid[t][1]] });
+}
+/** A stack of three brought down: each tumbler scores 5 for its seat and comes home. */
+function bow(p, u, events) {
+  const st = p.stacks[u], stacks = { ...p.stacks };
+  delete stacks[u];
+  p.stacks = stacks;
+  for (const s of st) { p.score[s] += 5; p.home[s]++; }
+  for (const s of new Set(st)) events.push({ kind: "score", what: "tumblers", seats: [s], points: 5 * st.filter((o) => o === s).length, when: "now", done: false, cells: [[p.laid[u][0], p.laid[u][1]]] });
+}
+/** The end: the standing pavilion's act plays once more, and every tumbler scores 5, its stack full or not. */
+function curtain(p, events) {
+  if (p.tent) act(p, p.tent.t, p.tent.n, events);
+  p.tent = null;
+  for (const u of Object.keys(p.stacks)) bow(p, +u, events);
+}
+function herding(p, s, t, again, events) {
   const h = p.herd?.[s];
   if (h && h[0] !== t) {
     const R = regions(p), root = R.find(h[0] * 16 + h[1]);
@@ -4464,8 +4549,8 @@ function flee(before, m) {
   if (m.flee >= 0) {
     const [t, , s, keeper, elder, , role] = p.men[m.flee];
     p.men = p.men.filter((_, n) => n !== m.flee);
-    if (role === SHADE) p.shade[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++;
-    events.push({ kind: "flee", seat: s, piece: role === SHADE ? 5 : role === MAYOR ? 3 : role === CART ? 4 : elder ? 1 : keeper ? 2 : 0, cells: [[p.laid[t][0], p.laid[t][1]]] });
+    if (role === SHADE) p.shade[s] = true; else if (role === SHOW) p.show[s] = true; else if (role === MAYOR) p.mayor[s] = true; else if (role === CART) p.cart[s] = true; else if (elder) p.elder[s] = true; else if (keeper) p.keeper[s] = true; else p.home[s]++;
+    events.push({ kind: "flee", seat: s, piece: role === SHADE ? 5 : role === SHOW ? 6 : role === MAYOR ? 3 : role === CART ? 4 : elder ? 1 : keeper ? 2 : 0, cells: [[p.laid[t][0], p.laid[t][1]]] });
   } else events.push({ kind: "stay", seat: by });
   p.flee = null;
   p.fled = true;
@@ -4732,7 +4817,7 @@ function ending(p, events) {
   return p;
 }
 
-$x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.keeps = keeps; $x.elders = elders; $x.traders = traders; $x.MASON = MASON; $x.HOG = HOG; $x.wyrms = wyrms; $x.HUNT = HUNT; $x.towers = towers; $x.fairs = fairs; $x.sieges = sieges; $x.SPAN_STOCK = SPAN_STOCK; $x.reeves = reeves; $x.MAYOR = MAYOR; $x.CART = CART; $x.SHADE = SHADE; $x.crowns = crowns; $x.cities = cities; $x.QUARTERS = QUARTERS; $x.GRANARY = GRANARY; $x.STONES = STONES; $x.RANSOM = RANSOM; $x.GOODS = GOODS; $x.gridOf = gridOf; $x.tileAt = tileAt; $x.fits = fits; $x.spots = spots; $x.placements = placements; $x.shape = shape; $x.regions = regions; $x.aidesOf = aidesOf; $x.freeOf = freeOf; $x.steps = steps; $x.farOf = farOf; $x.corners = corners; $x.holes = holes; $x.rolls = rolls; $x.oustOf = oustOf; $x.rising = rising; $x.reach = reach; $x.prey = prey; $x.worth = worth; $x.ripe = ripe; $x.HEAD = HEAD; $x.SPARE = SPARE; $x.tilesLeft = tilesLeft; $x.pointsOf = pointsOf; $x.tile = tile; $x.escapes = escapes; $x.inQuarter = inQuarter;
+$x.NONE = NONE; $x.SWITCHES = SWITCHES; $x.keeps = keeps; $x.elders = elders; $x.traders = traders; $x.MASON = MASON; $x.HOG = HOG; $x.wyrms = wyrms; $x.HUNT = HUNT; $x.towers = towers; $x.fairs = fairs; $x.sieges = sieges; $x.SPAN_STOCK = SPAN_STOCK; $x.reeves = reeves; $x.MAYOR = MAYOR; $x.CART = CART; $x.SHADE = SHADE; $x.SHOW = SHOW; $x.crowns = crowns; $x.cities = cities; $x.QUARTERS = QUARTERS; $x.GRANARY = GRANARY; $x.STONES = STONES; $x.RANSOM = RANSOM; $x.GOODS = GOODS; $x.gridOf = gridOf; $x.tileAt = tileAt; $x.fits = fits; $x.spots = spots; $x.placements = placements; $x.shape = shape; $x.regions = regions; $x.aidesOf = aidesOf; $x.freeOf = freeOf; $x.steps = steps; $x.farOf = farOf; $x.corners = corners; $x.holes = holes; $x.rolls = rolls; $x.oustOf = oustOf; $x.rising = rising; $x.reach = reach; $x.prey = prey; $x.worth = worth; $x.ripe = ripe; $x.HEAD = HEAD; $x.SPARE = SPARE; $x.tilesLeft = tilesLeft; $x.pointsOf = pointsOf; $x.tile = tile; $x.escapes = escapes; $x.inQuarter = inQuarter;
 return $x; })({});
 $m[21] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -5017,6 +5102,8 @@ function* thinking(p, dice, tier = "normal") {
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
     if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
     if (m.shepherd >= 0) v += 150; // the herder out: sheep to come
+    if (m.tumbler >= 0) v += 10 * (p.stacks[m.tumbler]?.length || 0) - 40; // a tumbler: 5 at the latest, more on a stack near full
+    if (m.show) v -= 20; // the showman: one of a kind
     if (m.barn >= 0) v -= 80; // a granary is spent for good
     if (m.pick === NONE && p.row.length) v -= 40; // the square is worth keeping for a hole that needs it
     if (m.put !== undefined && m.put !== NONE) {
@@ -5071,6 +5158,9 @@ function reason(p, m, names) {
   if (m.roll !== undefined) return m.roll ? `Its cart rolls on to a ${WORD[events[0].what]} with no one in it.` : "Its cart comes home: nothing joined to it is worth the ride.";
   if (m.herd !== undefined) return m.herd === "home" ? "It brings the flock home: the next draw could be the wolf." : "It grows the flock, chancing the wolf.";
   if (m.shepherd >= 0) return "It sends its herder to a field, to raise a flock.";
+  if (m.tumbler >= 0) return "It sends a tumbler to a green, to stand in a stack of three.";
+  if (m.cheer >= 0) return "It brings a full stack of tumblers down: 5 each to their players.";
+  if (m.show) return "It sends its showman out, who scores more beside the fair.";
   if (m.skip) return "It keeps its fountain square: no hole left is worth it.";
   if (m.barn >= 0) return `It builds a granary: ${A(GRANARY, "point")} for each finished town of the field at the end${mine.length ? ", and the field's stewards score now" : ""}.`;
   if (m.capture !== undefined) {
@@ -5230,7 +5320,7 @@ return $x; })({});
 $m[26] = (($x) => {
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Made by node tools/manifest.mjs --gen. Do not edit: npm run check stops while it is not current.
-const LINE = "ca275d666a367c280418fb9e585c02670c6731ce1e8bcbb19e4859fe99fc4da7";
+const LINE = "979311ddd4d03f708d3471f938fb835daef9772f348d1b4b51998a75f749a8b7";
 const RULES = {
   banners: { version: "14", hash: "6b72eef41e793dab0d774adef5b5c75669f4129ce4847b38c8e6e7323aed8cc1" },
   fable: { version: "11", hash: "d84847c77ef1246a3009e4c61ac5dfbbd3f12b81abd9a8150b39a8ce64b699cb" },
@@ -5239,7 +5329,7 @@ const RULES = {
   inch: { version: "15", hash: "f3c3bf4ca746259b43ffed4e7231ae54e44fea14a0964ee7a6d9fd833c887a69" },
   margins: { version: "7", hash: "437e306c78df2b7fac83493cfeb6a032c79c75a09ccc183d3d8d73dda4db6e3d" },
   stacking: { version: "7", hash: "d691ba9beaeb312f65697ccdd1082fb7c20e9f8cfb5323d9e036b9451797f71f" },
-  tile: { version: "5", hash: "929ccd51b712717ecab2aab2729764c5f8d18f177ff1b4cc6837494342da5b22" },
+  tile: { version: "5", hash: "ff654f1a8836192cc4753ccb663a618fb5c11468557542ef3510201256837937" },
 };
 const SHELF = {
   banners: [{ version: "13", hash: "34f430d9518b40953eb33cb6f6726d79bda41bc7b2e7149c98551e19d3bd2257" }, { version: "12", hash: "2c7d6a3cff44c0e5b3529605b9a28eebf4d48a7ca2df6c673d1a2c07768dc975" }, { version: "11", hash: "de0796a099990a45420388d5584abb578d64c1a6d96a31b9fae8491b7516c766" }, { version: "10", hash: "8d33b19a975c0a7293f31d26eb389cf55846723e9ed7f9a144ad74cd82f87cb6" }, { version: "9", hash: "fef9a93a1754aa9c88f630caa991ac98d761592d339c768e16ca8059f0520d12" }, { version: "8", hash: "267de8b5bd5683c19f8eb30d1fedbe0a1e59589467fad859642addca4e29ee6e" }],
@@ -8733,7 +8823,7 @@ const SITE_URL = "https://ada-arnote.github.io/Overture-of-Empires-Capo/play/";
 const VERSION = "0.14.0";
 // "dev" in the pages as written; tools/bundle.mjs stamps each built page with a short fingerprint of its own code, so two games'
 // pages from one build show different ones (the footer calls it "page code"; one frozen beta is named by its stamp after the version)
-const BUILD = "c1625d63";
+const BUILD = "d0e7628c";
 // The website keeps every game, set and option until the owner turns this on at release. On, the website offers only
 // what the web target in src/core/targets.js lists, and opens other tables as replays. Only site/target.js reads it.
 const WEB_TRIM = false;
@@ -9221,7 +9311,7 @@ const TRADITIONAL = {
     "the crown and the bandit": "Count, King & Robber", crown: "King", bandit: "Robber Baron",
     "the walled city": "the City", provost: "Count", "chapter house": "cathedral", forge: "blacksmith", citadel: "castle",
     "causeways, manors and fairs": "Bridges, Castles & Bazaars", causeways: "bridges", causeway: "bridge", manors: "castles", manor: "castle", fairs: "bazaars", fair: "bazaar", "besieged towns": "The Cathars", "under siege": "besieged by Cathars", hermitages: "Shrines & Heretics", hermitage: "shrine", "a hermitage": "a shrine", shades: "The Phantom", shade: "phantom", "lake boats": "The Ferries", boats: "ferries", boat: "ferry",
-      "knolls and flocks": "Hills & Sheep", herders: "shepherds", herder: "shepherd", knolls: "hills", knoll: "hill", vines: "vineyards",
+      "fairs and tumblers": "Under the Big Top", pavilions: "big tops", pavilion: "big top", tumblers: "acrobats", tumbler: "acrobat", showmen: "ringmasters", showman: "ringmaster", "knolls and flocks": "Hills & Sheep", herders: "shepherds", herder: "shepherd", knolls: "hills", knoll: "hill", vines: "vineyards",
   },
   // abstract stacking-tower games
   stacking: {
@@ -16350,7 +16440,9 @@ function paintTile(g, k, r, tint = null, P = tileColours()) {
   }
   for (const e of K.split || []) { const [mx, my] = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]][e]; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + (0.5 - mx) * 0.4, my + (0.5 - my) * 0.4); g.strokeStyle = "#3f5f2a"; g.lineWidth = 4 * w; g.stroke(); } // a hedge: the two fields either side stay apart
   if (K.lake) { g.beginPath(); g.arc(0.5, 0.5, 0.16, 0, 7); g.fillStyle = P.river; g.fill(); g.strokeStyle = P.riverEdge; g.lineWidth = 3 * w; g.stroke(); } // a lake the roads end at
-  if (ends >= 2 && !well && !K.fair && !K.lake) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
+  if (K.tent) { g.beginPath(); g.moveTo(0.36, 0.62); g.lineTo(0.5, 0.36); g.lineTo(0.64, 0.62); g.closePath(); g.fillStyle = "#c8452f"; g.fill(); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.beginPath(); g.moveTo(0.5, 0.36); g.lineTo(0.5, 0.62); g.stroke(); } // a pavilion the roads end at
+  if (K.tumble) { g.beginPath(); g.arc(0.5, 0.5, 0.14, 0, 7); g.fillStyle = P.meadow2; g.fill(); g.setLineDash([0.03, 0.03]); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.stroke(); g.setLineDash([]); } // a tumblers' green
+  if (ends >= 2 && !well && !K.fair && !K.lake && !K.tent && !K.tumble) { g.fillStyle = P.roof; g.fillRect(0.4, 0.4, 0.2, 0.2); g.strokeStyle = P.wall; g.lineWidth = 2 * w; g.strokeRect(0.4, 0.4, 0.2, 0.2); }
   for (const F of K.feats) {
     if (F.kind !== "town" || F.city) continue; // the walled city is drawn above
     townPath(g, F.edges);
@@ -16450,6 +16542,7 @@ function paintSteward(g, [x, y], rgb, lying, size, keeper = false, elder = false
     return;
   }
   if (role === 3) g.globalAlpha *= 0.5; // the shade: a see-through steward
+  if (role === 4) { g.beginPath(); g.moveTo(-size * 0.05, -size * 0.2); g.lineTo(size * 0.05, -size * 0.2); g.lineTo(0, -size * 0.3); g.closePath(); g.fillStyle = "#e8c547"; g.fill(); g.stroke(); g.fillStyle = `rgb(${rgb})`; } // the showman: a tall gold hat
   if (aide) { // the mason (a squared block of stone with a peak) or the hog (a round body, a snout, short legs), beside the steward it came with
     g.translate(size * 0.15, size * 0.1);
     g.beginPath();
@@ -16567,6 +16660,8 @@ function squareBoard(T, stage, o) {
     if (last) { const [sx, sy] = toScreen(last[0], last[1]); g.strokeStyle = "rgba(255, 244, 214, .9)"; g.lineWidth = 2; g.strokeRect(sx + 1, sy + 1, s - 2, s - 2); }
     for (const [t2, f, seat, kp, eld, aide, role] of men) { const [x, y, k, r] = laid[t2], a = turned(anchorOf(k, f), r); paintSteward(g, toScreen(x + a[0], y + a[1]), T.RGB[seat], KINDS[k].feats[f].kind === "meadow", s, !!kp, !!eld, aide || 0, role || 0); }
     const P0 = o.state();
+    for (const [u, st] of Object.entries(P0.stacks || {})) { if (!laid[u]) continue; const [sx, sy] = toScreen(laid[u][0] + 0.5, laid[u][1] + 0.5); st.forEach((seat, i) => paintSteward(g, [sx + (i === 2 ? 0 : i ? 0.09 : -0.09) * s, sy + (i === 2 ? -0.12 : 0.05) * s], T.RGB[seat], false, s * 0.8)); } // tumblers, stacked on their greens
+    if (P0.tent && laid[P0.tent.t]) { const [sx, sy] = toScreen(laid[P0.tent.t][0] + 0.5, laid[P0.tent.t][1] + 0.3); g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy - 0.16 * s); g.lineTo(sx + 0.1 * s, sy - 0.12 * s); g.lineTo(sx, sy - 0.08 * s); g.strokeStyle = "#1b140e"; g.lineWidth = 1.5; g.fillStyle = "#e8c547"; g.fill(); g.stroke(); } // the pennant over the standing pavilion
     (P0.herd || []).forEach((h, seat) => { if (!h || !laid[h[0]]) return; const [x, y, k, r] = laid[h[0]], a = turned(anchorOf(k, h[1]), r), [sx, sy] = toScreen(x + a[0], y + a[1]); paintHerder(g, sx, sy, s, T.RGB[seat], h[2].reduce((u, v) => u + v, 0)); }); // herders, by their fields
     for (const [t2, , seat, c] of P0.barns || []) { const [x, y] = laid[t2], [sx, sy] = toScreen(x + (c === 1 || c === 2 ? 1 : 0), y + (c >= 2 ? 1 : 0)); paintGranary(g, sx, sy, s, T.RGB[seat]); } // granaries, on their corners
     if (P0.tall) for (const [o2, h] of Object.entries(P0.tall)) { // towers, and the steward on top of any that is finished
@@ -17026,11 +17121,11 @@ const KEEP = 100, BACK = 200, ELDER = 300, MASON = 400, HOG = 500;
 const code = (m) => (m.hog ? HOG + m.put : m.mason ? MASON + m.put : m.elder ? ELDER + m.put : m.back ? BACK : m.keeper ? KEEP + m.put : m.put);
 const decode = (v) => ({ put: v >= HOG ? v - HOG : v >= MASON ? v - MASON : v >= ELDER ? v - ELDER : v >= BACK ? NONE : v >= KEEP ? v - KEEP : v, keeper: v >= KEEP && v < BACK, back: v === BACK, elder: v >= ELDER && v < MASON, mason: v >= MASON && v < HOG, hog: v >= HOG });
 /** A move that lays the tile with no piece at all (calling the keeper home is a different move to the same place). */
-const bare = (m) => m.put === NONE && !(m.shepherd >= 0) && !m.back && !m.sprite && !m.oust && !(m.tower >= 0) && !(m.top >= 0) && !(m.barn >= 0);
+const bare = (m) => m.put === NONE && !(m.shepherd >= 0) && !(m.tumbler >= 0) && !(m.cheer >= 0) && !m.back && !m.sprite && !m.oust && !(m.tower >= 0) && !(m.top >= 0) && !(m.barn >= 0);
 /** With the lady and the wyrm, a placement may also move the sprite, send a steward home or go through a stone ring:
  *  those choices are listed by their place in the list (WYRM and up), since no feature number says them. */
 const WYRM = 1000, DIRS = ["north", "east", "south", "west"], DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const odd = (m) => !!(m.shepherd >= 0 || m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0 || m.mayor || m.cart || m.barn >= 0);
+const odd = (m) => !!(m.shepherd >= 0 || m.tumbler >= 0 || m.cheer >= 0 || m.show || m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0 || m.mayor || m.cart || m.barn >= 0);
 const PIECE = ["steward", "elder", "keeper", "reeve", "cart", "shade"];
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 /** Hints off (Traditional only): no Suggest, no trap warning, no meadow plates. Kept in this browser. */
@@ -17067,6 +17162,9 @@ function featureNote(p, x, y, k, r, f) {
 
 /** One of the lady-and-wyrm choices, in the pieces list. */
 function oddChoice(p, m, i) {
+  if (m.tumbler >= 0) return { value: WYRM + i, label: m.tumbler === p.laid.length ? "Tumbler on this tile's green" : `Tumbler on the green at ${placeName(p.laid[m.tumbler])}`, note: `the stack holds ${p.stacks[m.tumbler]?.length || 0} of 3` };
+  if (m.cheer >= 0) return { value: WYRM + i, label: `Bring down the stack at ${placeName(p.laid[m.cheer])}`, note: "5 for each tumbler, to its player" };
+  if (m.show) { const k = kindOf(p, m.pick), F = FEATURE[KINDS[k].feats[m.put].kind]; return { value: WYRM + i, label: `Showman on the ${F}, ${sideOf(k, m.rot, m.put)}`, note: "2 more for each pavilion or green round it when it scores" }; }
   if (m.shepherd >= 0) { const k = kindOf(p, m.pick); return { value: WYRM + i, label: `Herder on the field, ${sideOf(k, m.rot, m.shepherd)}`, note: "draws a sheep, or the wolf" }; }
   if (m.barn >= 0) return { value: WYRM + i, label: `Granary on the ${CORNER[m.barn]} corner`, note: `${GRANARY} a finished town of its field at the end` };
   if ((m.mayor || m.cart) && !(m.far >= 0)) { const k = kindOf(p, m.pick), F = FEATURE[KINDS[k].feats[m.put].kind]; return { value: WYRM + i, label: `${m.mayor ? "Reeve" : "Cart"} on the ${F}, ${sideOf(k, m.rot, m.put)}`, note: featureNote(p, m.at[0], m.at[1], k, m.rot, m.put) }; }
@@ -17445,6 +17543,7 @@ const TABLE = createTable({
     { key: "hermit", label: "Hermitages", normal: SWITCHES.hermit.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "shade", label: "Shades", normal: SWITCHES.shade.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "flock", label: "Knolls and flocks", normal: SWITCHES.flock.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "tent", label: "Fairs and tumblers", normal: SWITCHES.tent.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "boat", label: "Lake boats", normal: SWITCHES.boat.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
@@ -17463,6 +17562,7 @@ const TABLE = createTable({
     { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
     { key: "hermit", label: "Hermitages", note: "Five more tiles, each with a hermitage, which scores as a chapel does. A hermitage may not stand beside two chapels, nor a chapel beside two hermitages. A steward on a hermitage beside a chapel with a steward (or the other way round) challenges it: the first finished scores 9, and the other's steward goes home with nothing. Both finished at once: both score." },
     { key: "shade", label: "Shades", note: "Each player has a shade, a see-through steward that counts as one. After your tile and its piece, the shade may go to another free feature of the same tile; it is always the last piece of a turn." },
+    { key: "tent", label: "Fairs and tumblers", note: "Twenty more tiles: a pavilion whose act pays every piece round it, greens where tumblers stack three high, and a showman for each player." },
     { key: "flock", label: "Knolls and flocks", note: "Eighteen more tiles: knolls that break ties, vines that feed chapels, and a herder for each player, whose flock grows until it is brought home or the wolf comes." },
     { key: "boat", label: "Lake boats", note: "Eight more tiles, each with a lake its roads end at. A boat joins two of a lake's roads into one; whoever lays a road on to a boat may move that boat." },
     { key: "siege", label: "Besieged towns", note: "Four more town tiles, each with a siege. A town with a siege in it scores 1 a tile and banner when finished (2 with a great hall) and nothing if not, but counts twice for a field. At the end of your turn, if a chapel stands on one of the eight cells round a siege tile, you may take one of your pieces home from that town while it is unfinished." },
@@ -17510,6 +17610,9 @@ const TABLE = createTable({
     if (e.kind === "again") return `${NAMES[e.seat]}'s mason's road or town grew: ${NAMES[e.seat]} lays one more tile.`;
     if (e.kind === "flock") return `${e.n} sheep ${e.n === 1 ? "joins" : "join"} ${NAMES[e.seat]}'s flock.`;
     if (e.kind === "wolf") return `The wolf! ${who(e.seats)} ${e.seats.length > 1 ? "lose their herders" : "loses the herder"}${e.sheep ? ` and ${e.sheep} sheep` : ""}.`;
+    if (e.kind === "act") return `The act at the pavilion at ${placeName(e.at)} plays: ${e.n} for every piece round it.`;
+    if (e.kind === "tent") return `The pavilion moves to ${placeName(e.at)}, over a new act.`;
+    if (e.kind === "score" && (e.what === "act" || e.what === "tumblers" || e.what === "showman")) return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} ${e.what === "act" ? "from the act" : e.what === "tumblers" ? "for tumblers" : "for the showman by the fair"}.`;
     if (e.kind === "under") return `The knoll at ${placeName(e.at)} buries a tile from the bag.`;
     if (e.kind === "score" && e.what === "flock") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for a flock brought home.`;
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${FEATURE[e.what]}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
@@ -17602,7 +17705,7 @@ const TABLE = createTable({
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
     $("do").disabled = !move;
-    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.shepherd >= 0 ? ", with the herder" : move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : move.tower >= 0 ? ", raising a tower" : move.top >= 0 ? ", topping a tower" : move.barn >= 0 ? ", building a granary" : move.far >= 0 ? ", through the stone ring" : move.mayor ? ", with the reeve" : ", with the cart") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
+    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.shepherd >= 0 ? ", with the herder" : move.tumbler >= 0 ? ", with a tumbler" : move.cheer >= 0 ? ", bringing a stack down" : move.show ? ", with the showman" : move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : move.tower >= 0 ? ", raising a tower" : move.top >= 0 ? ", topping a tower" : move.barn >= 0 ? ", building a granary" : move.far >= 0 ? ", through the stone ring" : move.mayor ? ", with the reeve" : ", with the cart") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
     // p76: hand, the tile in hand for the see-through preview on a lit place: turned as chosen if it fits there that way, else its first way
     const rotAt = (x, y) => { const w = mine.filter((m) => bare(m) && same(m.at, [x, y])).map((m) => m.rot); return w.includes(rot) ? rot : w.length ? w[0] : -1; };
@@ -17657,6 +17760,10 @@ const TABLE = createTable({
       "Growing the flock: when the tile you lay adds to your herder's field, choose. Draw again, and if it is the wolf every herder in that field goes home and all their sheep go back in the bag. Or bring the flock home: each player with a herder in the field scores all the sheep there, and the herders and sheep go back. A field closed in on every side scores its flocks at once. Sheep still out at the end score nothing.",
       "Knolls: a tile on a knoll buries the next tile of the bag unseen. When players tie for most stewards in a road, town or field, those of them with a steward on a knoll tile of it score, and the others tied with them do not.",
       "Vines: a finished chapel scores 3 more for each tile with vines among the eight around it."] : []),
+    ...(r.tent ? ["Fairs and tumblers: twenty more tiles. Twelve hold a pavilion and eight a tumblers' green; the roads on them end there.",
+      "The pavilion: the first pavilion tile laid takes the pavilion over a hidden act worth 1 to 7. Each later one, once what it finished has scored, plays the act: every steward of any player on the pavilion's tile and the eight around it scores the act's points. The pavilion then moves to the new tile over a new act. It plays once more before the final scoring.",
+      "Tumblers: instead of a steward on a feature, you may put one as a tumbler on a green of the tile you lay or of a tile around it, up to three on each green. In a later turn you may lay your tile with no piece at all and bring a stack of three down: each tumbler scores 5 for its player and comes home. At the end every tumbler scores 5.",
+      "The showman: each player has one, put on a feature instead of a steward and counted as one. When its feature scores it earns 2 more for each pavilion or green on its tile and the eight around it, most stewards or not."] : []),
     ...(r.boat ? ["Lake boats: eight more tiles, each with a small lake in the middle that three or four roads end at. When you lay one, after your piece (a steward may go on any one of its roads), you put a boat on the lake joining two of its roads into one road; any other road there ends at the lake.",
       "Moving boats: when the tile you lay carries on a road that runs to a boat (one of the two roads it joins), you may move that boat to join any two roads of its lake. Only the first boat along each road out of your tile may move, each boat once a turn, and a lake laid this turn gets its boat first. Then whatever is finished scores."] : []),
     ...(r.shade ? ["Shades: each player also has a shade, a see-through steward. It counts as a steward in every way. After you lay your tile and place your piece (or none), you may send your shade to another free feature of the same tile, or through that tile's stone ring if your first piece did not go through it. The shade is always the last piece of your turn, so no mason or hog may follow it on that turn. If the lady sent a steward home, the shade stays home that turn. It comes home as a steward does."] : []),

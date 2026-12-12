@@ -980,3 +980,35 @@ test("knolls and flocks (version 5): 18 tiles, a herder per seat whose flock gro
   assert.equal(info.vines, 3);
   assert.equal(worth(R1, info, "done"), 18);
 });
+
+test("fairs and tumblers (version 5): 20 tiles, the pavilion's acts, tumblers stacked three high, a showman per seat", () => {
+  const a = createMatch(tile, { seed: "bt", options: { style: "classic", seats: 3, tent: true } }).position, b = createMatch(tile, { seed: "bt", options: { style: "classic", seats: 3 } }).position;
+  assert.equal(a.bag.length + a.row.length, b.bag.length + b.row.length + 20);
+  const seen = { act: 0, tent: 0, tumblers: 0, showman: 0, tumbler: 0, show: 0, cheer: 0 };
+  for (let g = 0; g < 6; g++) {
+    let p = createMatch(tile, { seed: "bt" + g, options: { style: "classic", seats: 2 + (g % 4), tent: true, length: "full", ...(g === 2 ? { flock: true, boat: true } : g === 4 ? { shade: true, traders: true } : {}) } }).position, n = 0;
+    while (!p.over && n++ < 5000) {
+      const all = tile.moves(p), extra = all.filter((m) => m.tumbler >= 0 || m.cheer >= 0 || m.show);
+      const m = p.drove ? all[(n + g) % 2] : extra.length && n % 2 === 0 ? extra[n % extra.length] : all[(n * 7 + g) % all.length];
+      assert.ok(tile.allows(p, m));
+      if (m.tumbler >= 0) seen.tumbler++;
+      if (m.show) seen.show++;
+      if (m.cheer >= 0) { seen.cheer++; assert.equal(p.stacks[m.cheer].length, 3); }
+      const r = tile.apply(p, m);
+      for (const e of r.events) { if (e.kind === "act" || e.kind === "tent") seen[e.kind]++; if (e.kind === "score" && (e.what === "tumblers" || e.what === "showman")) seen[e.what]++; }
+      p = r.position;
+      assert.ok(Object.values(p.stacks).every((st) => st.length <= 3));
+      assert.ok(p.show.length === p.seats && p.men.filter((x) => x[6] === 4).length + p.show.filter(Boolean).length === p.seats, "one showman a seat");
+      if (!p.over) for (let s = 0; s < p.seats; s++) assert.equal(p.home[s] + p.men.filter(([, , o, k, e, aide, role]) => o === s && !k && !e && !aide && !role).length + Object.values(p.stacks).flat().filter((o) => o === s).length, p.rule.stewards);
+    }
+    assert.ok(p.over, `game ${g} ended`);
+    assert.equal(Object.keys(p.stacks).length, 0, "every tumbler came home at the end");
+  }
+  assert.ok(Object.values(seen).every((v) => v > 0), JSON.stringify(seen));
+  // the twenty names are their own; a road ends at the pavilion; the town corner's west-side field meets the town
+  const K2 = (name) => { const i = KINDS.findIndex((X) => X.name === name); assert.equal(KINDS.findLastIndex((X) => X.name === name), i, name); return i; };
+  const C = KINDS[K2("Town corner, two road ends, and a pavilion")], G = KINDS[K2("Two road ends at a corner, at a tumblers' green")];
+  assert.ok(C.tent && G.tumble && !C.tumble);
+  assert.deepEqual(C.feats.filter((F) => F.kind === "meadow").map((F) => F.towns.length), [1, 0, 1]);
+  assert.equal(G.feats.filter((F) => F.kind === "lane").length, 2);
+});

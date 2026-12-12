@@ -188,6 +188,8 @@ export function* thinking(p, dice, tier = "normal") {
     // a steward is a piece that may not come back: worth sending only for a feature that pays for it
     if (m.sprite && p.men.every(([t, f, o]) => o !== s || !p.sprite || t !== p.sprite[0] || f !== p.sprite[1])) v += 200; // the sprite by a steward of its own
     if (m.shepherd >= 0) v += 150; // the herder out: sheep to come
+    if (m.tumbler >= 0) v += 10 * (p.stacks[m.tumbler]?.length || 0) - 40; // a tumbler: 5 at the latest, more on a stack near full
+    if (m.show) v -= 20; // the showman: one of a kind
     if (m.barn >= 0) v -= 80; // a granary is spent for good
     if (m.pick === NONE && p.row.length) v -= 40; // the square is worth keeping for a hole that needs it
     if (m.put !== undefined && m.put !== NONE) {
@@ -242,6 +244,9 @@ function reason(p, m, names) {
   if (m.roll !== undefined) return m.roll ? `Its cart rolls on to a ${WORD[events[0].what]} with no one in it.` : "Its cart comes home: nothing joined to it is worth the ride.";
   if (m.herd !== undefined) return m.herd === "home" ? "It brings the flock home: the next draw could be the wolf." : "It grows the flock, chancing the wolf.";
   if (m.shepherd >= 0) return "It sends its herder to a field, to raise a flock.";
+  if (m.tumbler >= 0) return "It sends a tumbler to a green, to stand in a stack of three.";
+  if (m.cheer >= 0) return "It brings a full stack of tumblers down: 5 each to their players.";
+  if (m.show) return "It sends its showman out, who scores more beside the fair.";
   if (m.skip) return "It keeps its fountain square: no hole left is worth it.";
   if (m.barn >= 0) return `It builds a granary: ${A(GRANARY, "point")} for each finished town of the field at the end${mine.length ? ", and the field's stewards score now" : ""}.`;
   if (m.capture !== undefined) {

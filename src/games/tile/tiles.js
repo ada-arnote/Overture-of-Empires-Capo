@@ -308,6 +308,27 @@ const FLOCK_RAW = [
   ["Three roads meet, with vines", 1, { lane: [[3, 1], [2]], meadow: [[7, 0, 1, 2], [3, 4, 5, 6]], vine: 1 }],
 ];
 for (const [name, , d] of FLOCK_RAW) RAW.push([name, 0, d]);
+/** Fairs and tumblers (rules version 5, an option): the original's twenty tiles. Twelve hold a pavilion (tent: 1), eight
+ *  a tumblers' green (tumble: 1); the roads on them end at it. */
+const TENT_RAW = [
+  ["A tumblers' green", 1, { meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tumble: 1 }],
+  ["A road's end at a tumblers' green", 1, { lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tumble: 1 }],
+  ["Two road ends at a corner, at a tumblers' green", 3, { lane: [[2], [3]], meadow: [[0, 1, 2, 3, 4, 7], [5, 6]], tumble: 1 }],
+  ["Two road ends, facing, at a tumblers' green", 2, { lane: [[0], [2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]], tumble: 1 }],
+  ["Three road ends at a tumblers' green", 1, { lane: [[0], [1], [2]], meadow: [[5, 6, 7, 0], [1, 2], [3, 4]], tumble: 1 }],
+  ["A road's end at a pavilion", 1, { lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]], tent: 1 }],
+  ["Two road ends at a corner, at a pavilion", 1, { lane: [[1], [2]], meadow: [[0, 1, 2, 5, 6, 7], [3, 4]], tent: 1 }],
+  ["Two road ends, facing, at a pavilion", 1, { lane: [[3], [1]], meadow: [[0, 1, 2, 7], [3, 4, 5, 6]], tent: 1 }],
+  ["Three road ends at a pavilion", 1, { lane: [[2], [3], [1]], meadow: [[0, 1, 2, 7], [5, 6], [3, 4]], tent: 1 }],
+  ["Town edge and a pavilion", 1, { town: [[0]], meadow: [[2, 3, 4, 5, 6, 7]], tent: 1 }],
+  ["Town edge, a road's end from the west, and a pavilion", 1, { town: [[0]], lane: [[3]], meadow: [[7], [2, 3, 4, 5, 6]], tent: 1 }],
+  ["Town edge, a road's end from the south, and a pavilion", 2, { town: [[0]], lane: [[2]], meadow: [[5, 6, 7], [2, 3, 4]], tent: 1 }],
+  ["Town edge, two road ends, and a pavilion", 1, { town: [[0]], lane: [[3], [1]], meadow: [[2], [7], [3, 4, 5, 6]], tent: 1 }],
+  ["Two town edges, facing, and a pavilion", 1, { town: [[0], [2]], meadow: [[6, 7], [2, 3]], tent: 1 }],
+  ["Two town edges at a corner, a road's end, and a pavilion", 1, { town: [[0], [1]], lane: [[2]], meadow: [[4], [5, 6, 7]], tent: 1 }],
+  ["Town corner, two road ends, and a pavilion", 1, { town: [[0, 3]], lane: [[1], [2]], meadow: [[2], [3, 4], [5]], tent: 1 }],
+];
+for (const [name, , d] of TENT_RAW) RAW.push([name, 0, d]);
 /** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
  *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
  *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
@@ -367,7 +388,7 @@ function compile([name, count, d]) {
     F.towns.sort((a, b) => a - b);
   });
   const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
-  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.vine ? { vine: 1 } : {}), ...(d.knoll ? { knoll: 1 } : {}), ...(d.split ? { split: d.split } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
+  return { name, count, edge, port, feats, ports, ...(d.hill ? { hill: 1 } : {}), ...(d.vine ? { vine: 1 } : {}), ...(d.knoll ? { knoll: 1 } : {}), ...(d.split ? { split: d.split } : {}), ...(d.tent ? { tent: 1 } : {}), ...(d.tumble ? { tumble: 1 } : {}), ...(d.bridge ? { bridge: 1 } : {}), ...(d.sty ? { sty: 1 } : {}), ...(d.wyrm ? { wyrm: 1 } : {}), ...(d.ring ? { ring: 1 } : {}), ...(d.lady !== undefined ? { lady: d.lady } : {}), ...(d.tower ? { tower: 1 } : {}), ...(d.block ? { block: 1 } : {}), ...(d.fair ? { fair: 1 } : {}), ...(d.nocastle ? { nocastle: 1 } : {}), ...(d.siege ? { siege: 1 } : {}), ...(d.hermit ? { hermit: 1 } : {}), ...(d.lake ? { lake: 1 } : {}), ...(d.span ? { span: d.span } : {}) };
 }
 
 export const KINDS = RAW.map(compile);
@@ -429,6 +450,9 @@ export const withLakes = (counts) => { const c = [...counts]; for (const [k, n] 
 export const FLOCK_KINDS = FLOCK_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
 /** A mix's counts with the knolls and flocks tiles added. */
 export const withFlocks = (counts) => { const c = [...counts]; for (const [k, n] of FLOCK_KINDS) c[k] += n; return c; };
+export const TENT_KINDS = TENT_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+/** A mix's counts with the fairs and tumblers tiles added. */
+export const withTents = (counts) => { const c = [...counts]; for (const [k, n] of TENT_KINDS) c[k] += n; return c; };
 /** Lake boats: for a lake kind, each pair of its roads a boat may join, as [feature, feature]; null for any other kind. */
 export const PAIRS = KINDS.map((K) => {
   if (!K.lake) return null;

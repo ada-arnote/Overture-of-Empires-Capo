@@ -31,11 +31,11 @@ const KEEP = 100, BACK = 200, ELDER = 300, MASON = 400, HOG = 500;
 const code = (m) => (m.hog ? HOG + m.put : m.mason ? MASON + m.put : m.elder ? ELDER + m.put : m.back ? BACK : m.keeper ? KEEP + m.put : m.put);
 const decode = (v) => ({ put: v >= HOG ? v - HOG : v >= MASON ? v - MASON : v >= ELDER ? v - ELDER : v >= BACK ? NONE : v >= KEEP ? v - KEEP : v, keeper: v >= KEEP && v < BACK, back: v === BACK, elder: v >= ELDER && v < MASON, mason: v >= MASON && v < HOG, hog: v >= HOG });
 /** A move that lays the tile with no piece at all (calling the keeper home is a different move to the same place). */
-const bare = (m) => m.put === NONE && !(m.shepherd >= 0) && !m.back && !m.sprite && !m.oust && !(m.tower >= 0) && !(m.top >= 0) && !(m.barn >= 0);
+const bare = (m) => m.put === NONE && !(m.shepherd >= 0) && !(m.tumbler >= 0) && !(m.cheer >= 0) && !m.back && !m.sprite && !m.oust && !(m.tower >= 0) && !(m.top >= 0) && !(m.barn >= 0);
 /** With the lady and the wyrm, a placement may also move the sprite, send a steward home or go through a stone ring:
  *  those choices are listed by their place in the list (WYRM and up), since no feature number says them. */
 const WYRM = 1000, DIRS = ["north", "east", "south", "west"], DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const odd = (m) => !!(m.shepherd >= 0 || m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0 || m.mayor || m.cart || m.barn >= 0);
+const odd = (m) => !!(m.shepherd >= 0 || m.tumbler >= 0 || m.cheer >= 0 || m.show || m.sprite || m.oust || m.far >= 0 || m.tower >= 0 || m.top >= 0 || m.mayor || m.cart || m.barn >= 0);
 const PIECE = ["steward", "elder", "keeper", "reeve", "cart", "shade"];
 const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 /** Hints off (Traditional only): no Suggest, no trap warning, no meadow plates. Kept in this browser. */
@@ -72,6 +72,9 @@ function featureNote(p, x, y, k, r, f) {
 
 /** One of the lady-and-wyrm choices, in the pieces list. */
 function oddChoice(p, m, i) {
+  if (m.tumbler >= 0) return { value: WYRM + i, label: m.tumbler === p.laid.length ? "Tumbler on this tile's green" : `Tumbler on the green at ${placeName(p.laid[m.tumbler])}`, note: `the stack holds ${p.stacks[m.tumbler]?.length || 0} of 3` };
+  if (m.cheer >= 0) return { value: WYRM + i, label: `Bring down the stack at ${placeName(p.laid[m.cheer])}`, note: "5 for each tumbler, to its player" };
+  if (m.show) { const k = kindOf(p, m.pick), F = FEATURE[KINDS[k].feats[m.put].kind]; return { value: WYRM + i, label: `Showman on the ${F}, ${sideOf(k, m.rot, m.put)}`, note: "2 more for each pavilion or green round it when it scores" }; }
   if (m.shepherd >= 0) { const k = kindOf(p, m.pick); return { value: WYRM + i, label: `Herder on the field, ${sideOf(k, m.rot, m.shepherd)}`, note: "draws a sheep, or the wolf" }; }
   if (m.barn >= 0) return { value: WYRM + i, label: `Granary on the ${CORNER[m.barn]} corner`, note: `${GRANARY} a finished town of its field at the end` };
   if ((m.mayor || m.cart) && !(m.far >= 0)) { const k = kindOf(p, m.pick), F = FEATURE[KINDS[k].feats[m.put].kind]; return { value: WYRM + i, label: `${m.mayor ? "Reeve" : "Cart"} on the ${F}, ${sideOf(k, m.rot, m.put)}`, note: featureNote(p, m.at[0], m.at[1], k, m.rot, m.put) }; }
@@ -450,6 +453,7 @@ const TABLE = createTable({
     { key: "hermit", label: "Hermitages", normal: SWITCHES.hermit.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "shade", label: "Shades", normal: SWITCHES.shade.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "flock", label: "Knolls and flocks", normal: SWITCHES.flock.normal, values: [[false, "Off"], [true, "On"]] },
+    { key: "tent", label: "Fairs and tumblers", normal: SWITCHES.tent.normal, values: [[false, "Off"], [true, "On"]] },
     { key: "boat", label: "Lake boats", normal: SWITCHES.boat.normal, values: [[false, "Off"], [true, "On"]] },
   ],
   // Traditional's extras, under Expansions on its card: the original's own add-ons (ruling 200); our orchards are Custom's
@@ -468,6 +472,7 @@ const TABLE = createTable({
     { key: "fair", label: "Causeways, manors and fairs", note: "Twelve more tiles, and for each player three causeways and three manors (two each with five players). Once a turn a causeway may carry a road across a field on the tile you lay or one beside it. A finished town of two tiles may become a manor instead of scoring; later it scores the best feature finished beside it. A tile with a fair sends as many tiles as players to market, bought and sold for points, before the next turn." },
     { key: "hermit", label: "Hermitages", note: "Five more tiles, each with a hermitage, which scores as a chapel does. A hermitage may not stand beside two chapels, nor a chapel beside two hermitages. A steward on a hermitage beside a chapel with a steward (or the other way round) challenges it: the first finished scores 9, and the other's steward goes home with nothing. Both finished at once: both score." },
     { key: "shade", label: "Shades", note: "Each player has a shade, a see-through steward that counts as one. After your tile and its piece, the shade may go to another free feature of the same tile; it is always the last piece of a turn." },
+    { key: "tent", label: "Fairs and tumblers", note: "Twenty more tiles: a pavilion whose act pays every piece round it, greens where tumblers stack three high, and a showman for each player." },
     { key: "flock", label: "Knolls and flocks", note: "Eighteen more tiles: knolls that break ties, vines that feed chapels, and a herder for each player, whose flock grows until it is brought home or the wolf comes." },
     { key: "boat", label: "Lake boats", note: "Eight more tiles, each with a lake its roads end at. A boat joins two of a lake's roads into one; whoever lays a road on to a boat may move that boat." },
     { key: "siege", label: "Besieged towns", note: "Four more town tiles, each with a siege. A town with a siege in it scores 1 a tile and banner when finished (2 with a great hall) and nothing if not, but counts twice for a field. At the end of your turn, if a chapel stands on one of the eight cells round a siege tile, you may take one of your pieces home from that town while it is unfinished." },
@@ -515,6 +520,9 @@ const TABLE = createTable({
     if (e.kind === "again") return `${NAMES[e.seat]}'s mason's road or town grew: ${NAMES[e.seat]} lays one more tile.`;
     if (e.kind === "flock") return `${e.n} sheep ${e.n === 1 ? "joins" : "join"} ${NAMES[e.seat]}'s flock.`;
     if (e.kind === "wolf") return `The wolf! ${who(e.seats)} ${e.seats.length > 1 ? "lose their herders" : "loses the herder"}${e.sheep ? ` and ${e.sheep} sheep` : ""}.`;
+    if (e.kind === "act") return `The act at the pavilion at ${placeName(e.at)} plays: ${e.n} for every piece round it.`;
+    if (e.kind === "tent") return `The pavilion moves to ${placeName(e.at)}, over a new act.`;
+    if (e.kind === "score" && (e.what === "act" || e.what === "tumblers" || e.what === "showman")) return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} ${e.what === "act" ? "from the act" : e.what === "tumblers" ? "for tumblers" : "for the showman by the fair"}.`;
     if (e.kind === "under") return `The knoll at ${placeName(e.at)} buries a tile from the bag.`;
     if (e.kind === "score" && e.what === "flock") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for a flock brought home.`;
     if (e.kind === "score") return `${who(e.seats)} ${e.seats.length > 1 ? "each score" : "scores"} ${e.points} for ${e.what === "meadow" ? "a" : e.done ? "a finished" : "an unfinished"} ${FEATURE[e.what]}${e.when === "season" ? " at the season's end" : e.when === "end" ? " at the end" : ""}.`;
@@ -607,7 +615,7 @@ const TABLE = createTable({
     $("spin").disabled = ways.length < 2;
     $("spin").onclick = () => spin(T);
     $("do").disabled = !move;
-    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.shepherd >= 0 ? ", with the herder" : move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : move.tower >= 0 ? ", raising a tower" : move.top >= 0 ? ", topping a tower" : move.barn >= 0 ? ", building a granary" : move.far >= 0 ? ", through the stone ring" : move.mayor ? ", with the reeve" : ", with the cart") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
+    $("do").textContent = skinned(move ? `Lay it${put >= WYRM ? (move.shepherd >= 0 ? ", with the herder" : move.tumbler >= 0 ? ", with a tumbler" : move.cheer >= 0 ? ", bringing a stack down" : move.show ? ", with the showman" : move.sprite ? ", moving the sprite" : move.oust ? ", with the lady" : move.tower >= 0 ? ", raising a tower" : move.top >= 0 ? ", topping a tower" : move.barn >= 0 ? ", building a granary" : move.far >= 0 ? ", through the stone ring" : move.mayor ? ", with the reeve" : ", with the cart") : pc.back ? ", calling the keeper home" : pc.mason ? ", with the mason" : pc.hog ? ", with the hog" : pc.elder ? ", with the elder" : pc.keeper ? ", with the keeper" : put !== NONE ? ", with a steward" : ""}` : "Choose a place");
     $("do").onclick = () => { if (move && T.ready()) T.play(move); };
     // p76: hand, the tile in hand for the see-through preview on a lit place: turned as chosen if it fits there that way, else its first way
     const rotAt = (x, y) => { const w = mine.filter((m) => bare(m) && same(m.at, [x, y])).map((m) => m.rot); return w.includes(rot) ? rot : w.length ? w[0] : -1; };
@@ -662,6 +670,10 @@ const TABLE = createTable({
       "Growing the flock: when the tile you lay adds to your herder's field, choose. Draw again, and if it is the wolf every herder in that field goes home and all their sheep go back in the bag. Or bring the flock home: each player with a herder in the field scores all the sheep there, and the herders and sheep go back. A field closed in on every side scores its flocks at once. Sheep still out at the end score nothing.",
       "Knolls: a tile on a knoll buries the next tile of the bag unseen. When players tie for most stewards in a road, town or field, those of them with a steward on a knoll tile of it score, and the others tied with them do not.",
       "Vines: a finished chapel scores 3 more for each tile with vines among the eight around it."] : []),
+    ...(r.tent ? ["Fairs and tumblers: twenty more tiles. Twelve hold a pavilion and eight a tumblers' green; the roads on them end there.",
+      "The pavilion: the first pavilion tile laid takes the pavilion over a hidden act worth 1 to 7. Each later one, once what it finished has scored, plays the act: every steward of any player on the pavilion's tile and the eight around it scores the act's points. The pavilion then moves to the new tile over a new act. It plays once more before the final scoring.",
+      "Tumblers: instead of a steward on a feature, you may put one as a tumbler on a green of the tile you lay or of a tile around it, up to three on each green. In a later turn you may lay your tile with no piece at all and bring a stack of three down: each tumbler scores 5 for its player and comes home. At the end every tumbler scores 5.",
+      "The showman: each player has one, put on a feature instead of a steward and counted as one. When its feature scores it earns 2 more for each pavilion or green on its tile and the eight around it, most stewards or not."] : []),
     ...(r.boat ? ["Lake boats: eight more tiles, each with a small lake in the middle that three or four roads end at. When you lay one, after your piece (a steward may go on any one of its roads), you put a boat on the lake joining two of its roads into one road; any other road there ends at the lake.",
       "Moving boats: when the tile you lay carries on a road that runs to a boat (one of the two roads it joins), you may move that boat to join any two roads of its lake. Only the first boat along each road out of your tile may move, each boat once a turn, and a lake laid this turn gets its boat first. Then whatever is finished scores."] : []),
     ...(r.shade ? ["Shades: each player also has a shade, a see-through steward. It counts as a steward in every way. After you lay your tile and place your piece (or none), you may send your shade to another free feature of the same tile, or through that tile's stone ring if your first piece did not go through it. The shade is always the last piece of your turn, so no mason or hog may follow it on that turn. If the lady sent a steward home, the shade stays home that turn. It comes home as a steward does."] : []),

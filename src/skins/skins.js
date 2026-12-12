@@ -97,7 +97,7 @@ const TRADITIONAL = {
     "the crown and the bandit": "Count, King & Robber", crown: "King", bandit: "Robber Baron",
     "the walled city": "the City", provost: "Count", "chapter house": "cathedral", forge: "blacksmith", citadel: "castle",
     "causeways, manors and fairs": "Bridges, Castles & Bazaars", causeways: "bridges", causeway: "bridge", manors: "castles", manor: "castle", fairs: "bazaars", fair: "bazaar", "besieged towns": "The Cathars", "under siege": "besieged by Cathars", hermitages: "Shrines & Heretics", hermitage: "shrine", "a hermitage": "a shrine", shades: "The Phantom", shade: "phantom", "lake boats": "The Ferries", boats: "ferries", boat: "ferry",
-      "knolls and flocks": "Hills & Sheep", herders: "shepherds", herder: "shepherd", knolls: "hills", knoll: "hill", vines: "vineyards",
+      "fairs and tumblers": "Under the Big Top", pavilions: "big tops", pavilion: "big top", tumblers: "acrobats", tumbler: "acrobat", showmen: "ringmasters", showman: "ringmaster", "knolls and flocks": "Hills & Sheep", herders: "shepherds", herder: "shepherd", knolls: "hills", knoll: "hill", vines: "vineyards",
   },
   // abstract stacking-tower games
   stacking: {
