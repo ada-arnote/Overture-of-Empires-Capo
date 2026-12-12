@@ -910,5 +910,21 @@
  "tile/v3/tiles.js": {
   "from": "c41d7c0:src/games/tile/tiles.js",
   "sha256": "e7b17ad4bcf5d66caaf20e2753f11c673052e1a536854326fa7a866e548c4e1c"
+ },
+ "tile/v4/bot.js": {
+  "from": "262ca81:src/games/tile/bot.js",
+  "sha256": "f43758eaba48c390fde011e32b0be73a9c2ba4dd8ec6a04dd92e0ce66895f7cf"
+ },
+ "tile/v4/hints.js": {
+  "from": "262ca81:src/games/tile/hints.js",
+  "sha256": "79b53cdeb2e894fb89535eea93d479384bccda71370137603afc04413db55672"
+ },
+ "tile/v4/rules.js": {
+  "from": "262ca81:src/games/tile/rules.js",
+  "sha256": "9844164f52609f342721a57878560494bce9c546b23499bacd6293dc303a88f2"
+ },
+ "tile/v4/tiles.js": {
+  "from": "262ca81:src/games/tile/tiles.js",
+  "sha256": "90a199ac6ec211a59516d60d44be060ccf48abc8af2d4099bfab7f228f4b885c"
  }
 }

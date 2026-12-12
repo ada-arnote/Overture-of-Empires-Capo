@@ -50,6 +50,7 @@ function anchor(K, f) {
 }
 /** Where a meadow's piece lies: the middle of its halves, kept off the middle of the tile (nearer than `near` and it takes its first half's point). */
 function meadowSpot(F, near) {
+  if (!F.halves.length) return [0.5, 0.5]; // a field with no edge: the middle of the tile
   const pts = F.halves.map((h) => HALF[h]), avg = [pts.reduce((n, q) => n + q[0], 0) / pts.length, pts.reduce((n, q) => n + q[1], 0) / pts.length], apart = pts.length === 2 && Math.abs(F.halves[0] - F.halves[1]) > 1 && Math.abs(F.halves[0] - F.halves[1]) < 7;
   return Math.abs(avg[0] - 0.5) + Math.abs(avg[1] - 0.5) < near || apart ? pts[0] : avg;
 }
@@ -93,8 +94,14 @@ function tileModel(K, k) {
     strip(o, pts, 0.19, TOP - 0.004, TOP + 0.008, c("water"));
     if (F.edges.length === 1) { const pool = /pond/i.test(K.name) ? 0.22 : 0.13; lathe(o, [[pool + 0.025, TOP - 0.004], [pool + 0.025, TOP + 0.004], [0, TOP + 0.004]], 16, c("stone")); lathe(o, [[pool, TOP + 0.004], [pool, TOP + 0.009], [0, TOP + 0.009]], 16, c("water")); }
   }
+  for (const F of K.feats) { // a causeway: a straight road on a low stone bank, over whatever it crosses
+    if (!F.span) continue;
+    const pts = F.edges.map((e) => at(MID[e]));
+    strip(o, pts, 0.19, TOP - 0.004, TOP + 0.03, c("stone"));
+    strip(o, pts, 0.12, TOP - 0.004, TOP + 0.036, c("lane"));
+  }
   for (const F of K.feats) {
-    if (F.kind !== "lane") continue;
+    if (F.kind !== "lane" || F.span) continue;
     const line = F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 12) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]];
     const pts = line.map(at);
     strip(o, pts, 0.17, TOP - 0.004, TOP + 0.012, c("cobble"));
@@ -102,8 +109,21 @@ function tileModel(K, k) {
   }
   const ends = K.feats.filter((F) => F.kind === "lane" && F.edges.length === 1 && F.gate < 0).length, well = K.feats.some((F) => F.kind === "well");
   if (ends >= 2 && !well) house(o, 0, 0, 1.1, 0.4);
+  K.feats.forEach((F, f) => { // a tavern: a small house by a round pond, in the field nearest its lane
+    if (!F.inn) return;
+    const a = anchor(K, f), near = K.feats.filter((M) => M.kind === "meadow" && M.halves.length).map((M) => meadowSpot(M, 0.2)).sort((p, q) => Math.hypot(p[0] - a[0], p[1] - a[1]) - Math.hypot(q[0] - a[0], q[1] - a[1]))[0];
+    const [ix, iy] = at(near ? mix(a, near, 0.6) : a);
+    move(o, lathe([], [[0.06, 0], [0.06, 0.006], [0, 0.006]], 12, c("water")), ix + 0.04, iy + 0.03, TOP);
+    house(o, ix - 0.04, iy - 0.04, 0.8, 0);
+  });
   K.feats.forEach((F, f) => {
     if (F.kind !== "town") return;
+    if (F.city) { // a tile of the walled city: walls and roofs everywhere but its fields
+      const mine = new Set(K.feats.flatMap((M) => (M.kind === "meadow" ? M.halves : []))), pt = (h) => mix(CORNER[h >> 1], CORNER[((h >> 1) + 1) % 4], (h & 1) * 0.5);
+      for (let h = 0; h < 8; h++) if (!mine.has(h)) { const tri = [pt(h), pt((h + 1) % 8), [0.5, 0.5]].map(at); prism(o, tri, TOP - 0.004, TOP + 0.05, c("wall"), 0, 0.012); prism(o, tri, TOP + 0.04, TOP + 0.052, c("plaster"), 0, 0.045); }
+      if (!mine.size) { house(o, ...at([0.35, 0.4]), 1, 0.2); house(o, ...at([0.62, 0.6]), 1.2, -0.4); }
+      return;
+    }
     const outline = townOutline(F.edges).map(at);
     prism(o, outline, TOP - 0.004, TOP + 0.05, c("wall"), 0, 0.012);
     prism(o, outline, TOP + 0.04, TOP + 0.052, c("plaster"), 0, 0.045);
@@ -112,11 +132,30 @@ function tileModel(K, k) {
     house(o, ax + 0.1, ay - 0.04, 0.9, -0.3);
     if (many >= 2) house(o, ax, ay + 0.1, 1, 1.4);
     if (many >= 3) { house(o, ax - 0.16, ay + 0.16, 0.9, 0.9); house(o, ax + 0.18, ay + 0.14, 1, -1.1); }
-    if (F.market) {
-      move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), ax + 0.02, ay + 0.02, TOP + 0.05);
-      move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), ax + 0.02, ay + 0.02, TOP + 0.25, 1, 0, UP);
+    if (F.hall) { house(o, ax, ay - 0.12, 1.5, 0); house(o, ax, ay - 0.12, 1.1, Math.PI / 2); } // the great hall: a big hall crossed by another
+    if (F.ware !== undefined) { // the traders' goods: a jar of wine, a sheaf of wheat, a bale of wool
+      const gx = ax - 0.08, gy = ay + 0.13;
+      if (F.ware === 0) move(o, lathe([], [[0.03, 0], [0.045, 0.04], [0.03, 0.08], [0.018, 0.1], [0, 0.1]], 10, c("roof")), gx, gy, TOP);
+      else if (F.ware === 1) move(o, lathe([], [[0.035, 0], [0.015, 0.05], [0.04, 0.11], [0, 0.12]], 8, c("light")), gx, gy, TOP);
+      else box(o, gx - 0.05, gy - 0.035, TOP, gx + 0.05, gy + 0.035, TOP + 0.06, c("lane"));
+    }
+    for (let b = 0; b < +(F.market || 0); b++) { // a banner, or two side by side
+      const bx = ax + 0.02 - b * 0.13;
+      move(o, lathe([], [[0.008, 0], [0.008, 0.2], [0, 0.21]], 5, c("dark")), bx, ay + 0.02, TOP + 0.05);
+      move(o, prism([], [[0, 0], [0.11, -0.01], [0.09, -0.04], [0.11, -0.07], [0, -0.075]], -0.005, 0.005, c("flag")), bx, ay + 0.02, TOP + 0.25, 1, 0, UP);
     }
   });
+  if (K.hill) move(o, lathe([], [[0.17, 0], [0.11, 0.09], [0.05, 0.16], [0.03, 0.15], [0, 0.15]], 10, c("dark")), 0.27, -0.29, TOP); // a smoking hill
+  if (K.ring) move(o, lathe([], [[0.085, 0], [0.085, 0.03], [0.05, 0.03], [0.05, 0.004], [0, 0.004]], 12, c("stone")), 0.3, 0.3, TOP); // a stone ring
+  if (K.tower) { const [fx, fy] = towerAt(K); box(o, fx - 0.58, fy - 0.58, TOP, fx - 0.42, fy - 0.42, TOP + 0.01, c("stone")); } // a tower footing: a square of stone
+  if (K.wyrm) box(o, -0.36, 0.28, TOP, -0.22, 0.32, TOP + 0.012, c("roof")); // a wyrm's mark: a red bar in the field
+  if (K.lady !== undefined) { const [lx, ly] = at(anchor(K, K.lady)); move(o, lathe([], [[0.04, 0], [0.04, 0.05], [0.025, 0.035], [0, 0.04]], 6, c("light")), lx - 0.1, ly + 0.08, TOP + 0.05); } // the lady's crown
+  if (K.fount) { // the fountain square: paving round a basin of water
+    box(o, -0.28, -0.28, TOP, 0.28, 0.28, TOP + 0.012, c("cobble"));
+    lathe(o, [[0.2, TOP], [0.2, TOP + 0.05], [0.17, TOP + 0.05], [0.17, TOP + 0.02], [0, TOP + 0.02]], 16, c("stone"));
+    lathe(o, [[0.168, TOP + 0.021], [0, TOP + 0.021]], 16, c("water"));
+    lathe(o, [[0.03, TOP + 0.02], [0.025, TOP + 0.12], [0.05, TOP + 0.13], [0, TOP + 0.14]], 8, c("stone"));
+  }
   if (well) {
     lathe(o, [[0.11, TOP], [0.11, TOP + 0.06], [0.08, TOP + 0.06], [0.08, TOP + 0.03], [0, TOP + 0.03]], 12, c("stone"));
     lathe(o, [[0.078, TOP + 0.031], [0, TOP + 0.031]], 12, c("water"));
@@ -151,6 +190,67 @@ function keeper() {
   lathe(o, [[0.06, 0.245], [0.04, 0.255], [0.02, 0.33], [0, 0.34]], 10, c("dark"));
   return o;
 }
+/** A mason: a pewter ring and a squared block of stone in the owner's colour, stepped at the top. About 0.17 high. */
+function mason() {
+  const o = [];
+  lathe(o, [[0.075, 0], [0.08, 0.012], [0.07, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  box(o, -0.055, -0.045, 0.024, 0.055, 0.045, 0.12, c("plaster"));
+  box(o, -0.035, -0.03, 0.12, 0.035, 0.03, 0.17, c("plaster"));
+  return o;
+}
+/** A hog: a long body in the owner's colour on four short legs, with a snout. About 0.12 high. */
+function hog() {
+  const o = [];
+  box(o, -0.085, -0.045, 0.04, 0.075, 0.045, 0.12, c("plaster"));
+  box(o, 0.075, -0.022, 0.06, 0.1, 0.022, 0.1, c("plaster"));
+  for (const [x, y] of [[-0.07, -0.04], [-0.07, 0.025], [0.045, -0.04], [0.045, 0.025]]) box(o, x, y, 0, x + 0.02, y + 0.015, 0.04, c("plaster"));
+  return o;
+}
+/** A reeve: a pewter ring, a straight coat in the owner's colour and a broad-brimmed hat. About 0.33 high. */
+function reeve() {
+  const o = [];
+  lathe(o, [[0.09, 0], [0.095, 0.012], [0.085, 0.024], [0, 0.024]], 12, c("stone"), 2);
+  lathe(o, [[0.06, 0.024], [0.05, 0.18], [0.035, 0.2]], 12, c("plaster"), 1);
+  lathe(o, [[0.035, 0.2], [0.045, 0.22], [0.04, 0.25], [0, 0.26]], 10, c("plaster"), 1);
+  lathe(o, [[0.075, 0.25], [0.075, 0.262], [0.035, 0.262], [0.035, 0.33], [0, 0.33]], 12, c("dark"));
+  return o;
+}
+/** A cart: a box in the owner's colour on two dark wheels, with a shaft. About 0.13 high. */
+function cart() {
+  const o = [];
+  box(o, -0.08, -0.05, 0.045, 0.08, 0.05, 0.12, c("plaster"), 1);
+  for (const y of [-0.055, 0.055]) move(o, lathe([], [[0.045, -0.008], [0.045, 0.008], [0, 0.008]], 10, c("dark")), 0, y, 0.045, 1, 0, UP);
+  box(o, 0.08, -0.008, 0.06, 0.17, 0.008, 0.07, c("trunk"));
+  return o;
+}
+/** A granary: a little barn in the owner's colour under a dark pitched roof. About 0.16 high. */
+function granary() {
+  const o = [];
+  box(o, -0.07, -0.05, 0, 0.07, 0.05, 0.09, c("plaster"), 1);
+  gable(o, 0.08, 0.06, 0.09, 0.07, c("roof"));
+  return o;
+}
+/** The wyrm: a long dark red body, a raised head and two wings. About 0.3 high. */
+function wyrm() {
+  const o = [];
+  box(o, -0.14, -0.05, 0, 0.12, 0.05, 0.09, c("roof"));
+  box(o, -0.2, -0.03, 0.06, -0.12, 0.03, 0.2, c("roof"));
+  box(o, -0.26, -0.035, 0.17, -0.17, 0.035, 0.23, c("roof"));
+  for (const s of [-1, 1]) box(o, -0.06, s > 0 ? 0.05 : -0.2, 0.09, 0.06, s > 0 ? 0.2 : -0.05, 0.11, c("dark"));
+  box(o, 0.12, -0.02, 0.02, 0.24, 0.02, 0.05, c("roof"));
+  return o;
+}
+/** A tower piece: a course of stone, 0.05 high. */
+function stone() {
+  const o = [];
+  box(o, -0.075, -0.075, 0, 0.075, 0.075, 0.046, c("stone"));
+  box(o, -0.065, -0.065, 0.046, 0.065, 0.065, 0.05, c("dark"));
+  return o;
+}
+/** The sprite: a small bright drop on a thin stem. About 0.2 high. */
+function sprite() {
+  return lathe([], [[0.006, 0], [0.006, 0.12], [0.035, 0.15], [0.03, 0.19], [0, 0.21]], 8, c("light"));
+}
 /** A thin frame round a cell, lying on the table: where a tile may go. */
 function frame(w = 0.04) {
   const o = [], a = 0.46;
@@ -168,6 +268,14 @@ export function tileModels(kinds) {
   const man = steward();
   out.steward = bake(man);
   out.keeper = bake(keeper());
+  out.mason = bake(mason());
+  out.hog = bake(hog());
+  out.reeve = bake(reeve());
+  out.cart = bake(cart());
+  out.granary = bake(granary());
+  out.wyrm = bake(wyrm());
+  out.sprite = bake(sprite());
+  out.stone = bake(stone());
   out.lying = bake(move([], man, 0, -0.14, 0.088, 1, 0, -UP));
   out.frame = bake(frame());
   out.mark = bake(frame(0.025));
@@ -184,8 +292,16 @@ export function tileModels(kinds) {
 export function shapesOf(K) {
   return {
     lanes: K.feats.filter((F) => F.kind === "lane" || F.kind === "river").map((F) => (F.edges.length === 2 ? curve(MID[F.edges[0]], bend(F.edges), MID[F.edges[1]], 8) : [MID[F.edges[0]], F.gate >= 0 ? mix([0.5, 0.5], MID[K.feats[F.gate].edges[0]], 0.5) : [0.5, 0.5]])),
-    towns: K.feats.filter((F) => F.kind === "town").map((F) => townOutline(F.edges)),
+    towns: K.feats.filter((F) => F.kind === "town" && !F.city).map((F) => townOutline(F.edges)),
   };
+}
+/** Where a tile's tower footing lies, on a tile of side 1 not turned: the middle, or a corner of the field by a chapel. */
+export const towerAt = (K) => (K.feats.some((F) => F.kind === "well") ? [0.78, 0.78] : [0.5, 0.5]);
+/** Where a tower stands, from the tile's middle, on a tile of side 1 turned r times. */
+export function towerSpot(K, r) {
+  let [x, y] = towerAt(K);
+  for (let i = 0; i < r; i++) [x, y] = [1 - y, x];
+  return [x - 0.5, y - 0.5];
 }
 /** Where a feature's piece stands, from the tile's middle, on a tile of side 1 turned r times. */
 export function spotOf(K, f, r) {

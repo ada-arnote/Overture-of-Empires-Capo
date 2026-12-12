@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of tile rules version 4 from 262ca81 (src/games/tile/bot.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// The bots for Masonry Melody. Each lays every tile it may in every place and way and scores the outcome: points
+// now, what its stewards stand to gain from the features they lead, and what the best rival gains against it. The easy
+// bot (and the lesson's gentle one) adds a little chance and looks only at itself. The hard bot also counts the tiles
+// left that fit each gap a feature still needs, so it knows which features can be finished, leaves no steward in a
+// feature that cannot, and spoils rivals' features when it can. Whole numbers, so every device plays the same move.
+// explain() says in one sentence why a move was played.
+import { KINDS, edgeOf } from "./tiles.js";
+import { NONE, fits, regions, tile, tileAt, worth } from "./rules.js";
+import { leftOf, openCells, touching } from "./hints.js";
+
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+
+export const TIERS = ["random", "easy", "normal", "hard"];
+
+/** What each seat's stewards stand to gain from the features they lead, at one a tile, in tenths. */
+function hopes(p) {
+  const R = regions(p), out = Array(p.seats).fill(0), late = p.bag.length < 3 * p.seats;
+  for (const [root, counts] of R.men) {
+    const i = R.info.get(root), top = Math.max(...counts), w = i.kind === "meadow" ? worth(R, i) * 10 : (late ? worth(R, i, p.rule.rest) : worth(R, i, "done")) * (i.open <= 1 ? 8 : i.open <= 3 ? 6 : 4);
+    counts.forEach((n, s) => { if (n === top) out[s] += w; });
+  }
+  return out;
+}
+
+/**
+ * The hard bot's hopes: a feature's chance to be finished is read from the gaps it needs and how many tiles left fit
+ * each (in hundredths), so a feature no tile can finish is worth only its end score, and one with easy gaps nearly its
+ * full worth. Meadows grow with the towns beside them while tiles are left. In tenths, like hopes(). memo: how many
+ * tiles left fit a gap, by the tiles left and the four edges round the gap, shared over one move's thinking.
+ */
+function hopesHard(p, memo = new Map()) {
+  const R = regions(p), out = Array(p.seats).fill(0), left = leftOf(p), total = left.reduce((a, b) => a + b, 0), lk = left.join();
+  /** How many tiles left fit an empty cell, or -1 when it touches nothing yet (a corner round a well). */
+  const fitting = (x, y) => {
+    if (!touching(p.laid, x, y)) return -1;
+    const sig = `${lk}|${DX.map((dx, e) => { const o = tileAt(p, x + dx, y + DY[e]); return o < 0 ? 9 : edgeOf(p.laid[o][2], p.laid[o][3], (e + 2) % 4); }).join("")}`;
+    let n = memo.get(sig);
+    if (n === undefined) { n = 0; left.forEach((c, k) => { if (c > 0 && [0, 1, 2, 3].some((r) => fits(p.laid, x, y, k, r))) n += c; }); memo.set(sig, n); }
+    return n;
+  };
+  for (const [root, counts] of R.men) {
+    const i = R.info.get(root), top = Math.max(...counts);
+    let w;
+    if (i.kind === "meadow") w = worth(R, i) * 10 + Math.min(30, (i.towns.length - i.towns.filter((t) => R.info.get(t).open === 0).length) * Math.min(10, total));
+    else {
+      const rest = worth(R, i, p.rule.rest) * 10, done = worth(R, i, "done") * 10, cells = openCells(p.laid, R, root);
+      // the same test as the trap warning (hints.js stuck): too many gaps, or a gap beside the countryside no tile left fits
+      let chance = cells.length > total ? 0 : 100;
+      for (const [x, y] of cells) {
+        if (!chance) break;
+        const n = fitting(x, y);
+        chance = n < 0 ? Math.floor((chance * 85) / 100) : n === 0 ? 0 : Math.floor((chance * Math.min(100, Math.floor((300 * n) / Math.max(1, total)) + 25)) / 100);
+      }
+      // the fewer turns left, the less time to fill the gaps
+      chance = Math.floor((chance * Math.min(100, 40 + 15 * Math.ceil(total / p.seats))) / 100);
+      w = rest + Math.floor(((done - rest) * chance) / 100);
+    }
+    counts.forEach((n, s) => { if (n === top) out[s] += w; });
+  }
+  return out;
+}
+
+/** How much a seat likes a move's outcome: its own gain against the best rival's, in tenths of a point. */
+function value(p, now, then, after, s, tier) {
+  const gain = (o) => (after.score[o] - p.score[o]) * 10 + ((then[o] - now[o]) * (tier === "hard" ? 8 : 5)) / 10;
+  let rival = 0;
+  for (let o = 0; o < p.seats; o++) if (o !== s) rival = Math.max(rival, gain(o));
+  return Math.round(gain(s) * 10 - (tier === "easy" ? 0 : rival * (tier === "hard" ? 7 : 6)));
+}
+
+export function* thinking(p, dice, tier = "normal") {
+  if (tier === "gentle") tier = "easy";
+  const all = tile.moves(p), s = p.seat, hard = tier === "hard";
+  if (tier === "random") return dice.pick(all);
+  const memo = new Map(), hope = hard ? (q) => hopesHard(q, memo) : hopes, now = hope(p);
+  let best = null, top = -Infinity, n = 0;
+  for (const m of all) {
+    const after = tile.apply(p, m).position;
+    let v = value(p, now, hope(after), after, s, tier);
+    // a steward is a piece that may not come back: worth sending only for a feature that pays for it
+    if (m.put !== NONE) {
+      const F = KINDS[p.row[m.pick]].feats[m.put], back = after.home[s] > p.home[s] - 1;
+      if (!back) v -= (F.kind === "meadow" ? 120 : 60) + (p.home[s] <= 2 ? 150 : 0) + (F.kind === "meadow" && p.bag.length > p.total / (hard ? 3 : 2) ? 100 : 0);
+    }
+    if (tier === "easy") v += dice.below(60);
+    if (v > top) { top = v; best = m; }
+    if (++n % 24 === 0) yield;
+  }
+  return best;
+}
+export function choose(p, dice, tier) {
+  const t = thinking(p, dice, tier);
+  for (;;) { const s = t.next(); if (s.done) return s.value; }
+}
+
+/** Each feature kind in the words a player reads (ruling 194). */
+const WORD = { lane: "road", town: "town", meadow: "field", well: "chapel", orchard: "orchard", river: "river" };
+const A = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/**
+ * Why a move was played, in one plain sentence about its outcome: what it scored, the feature its steward joined, a
+ * feature it shared or took by joining, or that it only found the tile a place. names: the seats' names; you: said to
+ * the player whose move it is ("This finishes your road") rather than about a bot ("It finishes its road").
+ */
+export function explain(p, m, names, you = false) {
+  const text = reason(p, m, names);
+  return you ? text.replace(/^It /, "This ").replace(/\bits\b/g, "your") : text;
+}
+function reason(p, m, names) {
+  const s = p.seat, { position: q, events } = tile.apply(p, m), mine = events.filter((e) => e.kind === "score" && e.seats.includes(s) && e.when === "now");
+  const others = events.filter((e) => e.kind === "score" && e.when === "now" && !e.seats.includes(s));
+  const t = q.laid.length - 1, R = regions(q), before = regions(p);
+  if (mine.length) {
+    const best = mine.reduce((a, e) => (e.points > a.points ? e : a)), shared = best.seats.length > 1 ? `, shared with ${best.seats.filter((x) => x !== s).map((x) => names[x]).join(" and ")}` : "";
+    return `It finishes a ${WORD[best.what]} for ${A(best.points, "point")}${shared}, and its steward comes home.`;
+  }
+  // a feature this tile joined with stewards of more than one seat in it, the mover's among them
+  for (const [root, counts] of R.men) {
+    if (!counts[s] || counts.every((c, o) => o === s || !c)) continue;
+    const parts = new Set(q.men.filter(([tt, f]) => tt < t && R.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f)));
+    if (parts.size < 2 && !(m.put >= 0 && R.find(t * 8 + m.put) === root)) continue;
+    const top = Math.max(...counts), i = R.info.get(root), rivals = counts.flatMap((c, o) => (o !== s && c ? [names[o]] : [])).join(" and ");
+    return counts[s] === top && counts.filter((c) => c === top).length === 1 ? `It joins its ${WORD[i.kind]} to ${rivals}'s and takes the lead in it.` : `It joins its ${WORD[i.kind]} to ${rivals}'s to share it.`;
+  }
+  if (m.put >= 0) {
+    const i = R.info.get(R.find(t * 8 + m.put));
+    if (i.kind === "meadow") return `It sends a steward to a field worth ${A(worth(R, i), "point")} now, to hold it to the end.`;
+    if (i.kind === "well") return `It sends a steward to a chapel with ${i.tiles} of 9 tiles round it.`;
+    return `It claims a ${WORD[i.kind]} of ${A(i.tiles, "tile")} with ${A(i.open, "open edge")}, worth ${A(worth(R, i, "done"), "point")} when finished.`;
+  }
+  if (others.length) return `It finishes ${others.map((e) => `${e.seats.map((x) => names[x]).join(" and ")}'s ${WORD[e.what]}`).join(" and ")}, because nothing better fitted.`;
+  // grew one of its own features?
+  for (const [root, counts] of R.men) if (counts[s] && R.info.get(root).cells.includes(t)) return `It grows its ${WORD[R.info.get(root).kind]} to ${A(R.info.get(root).tiles, "tile")}.`;
+  return "It keeps its stewards for a better tile and lays this one where it spoils least.";
+}

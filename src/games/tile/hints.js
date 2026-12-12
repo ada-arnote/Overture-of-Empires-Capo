@@ -23,7 +23,7 @@ export function openCells(laid, R, root) {
   for (const t of i.cells) {
     const [x, y, k, r] = laid[t];
     KINDS[k].feats.forEach((F, f) => {
-      if (R.find(t * 8 + f) !== root) return;
+      if (R.find(t * 16 + f) !== root) return;
       if (F.kind === "well") for (const [dx, dy] of RING) add(x + dx, y + dy);
       else for (const b of F.edges || []) { const e = (b + r) % 4; add(x + DX[e], y + DY[e]); }
     });
@@ -59,9 +59,9 @@ export function traps(game, p, m) {
     if (!counts[s]) continue;
     const i = after.info.get(root);
     if (i.kind === "meadow" || !stuck(q, after, root, leftAfter)) continue;
-    const fresh = m.put >= 0 && after.find(t * 8 + m.put) === root;
+    const fresh = m.put >= 0 && after.find(t * 16 + m.put) === root;
     // was it already stuck before this tile? then this move did not trap it (unless a new steward walks in)
-    const olds = q.men.filter(([tt, f, ss]) => ss === s && tt < t && after.find(tt * 8 + f) === root).map(([tt, f]) => before.find(tt * 8 + f));
+    const olds = q.men.filter(([tt, f, ss]) => ss === s && tt < t && after.find(tt * 16 + f) === root).map(([tt, f]) => before.find(tt * 16 + f));
     if (!fresh && olds.length && olds.every((r) => stuck(p, before, r, leftBefore))) continue;
     out.push({ kind: i.kind, tiles: i.tiles, fresh });
   }
@@ -76,13 +76,13 @@ export function meadows(p, worth) {
   const R = regions(p), list = [], index = new Map(), by = new Map();
   p.laid.forEach(([, , k], t) => KINDS[k].feats.forEach((F, f) => {
     if (F.kind !== "meadow") return;
-    const root = R.find(t * 8 + f);
+    const root = R.find(t * 16 + f);
     if (!index.has(root)) {
       const i = R.info.get(root), counts = R.men.get(root) || Array(p.seats).fill(0), top = Math.max(0, ...counts);
       index.set(root, list.length);
       list.push({ n: list.length, root, cells: i.cells, worth: worth(R, i), counts, leaders: top > 0 ? counts.flatMap((n, s2) => (n === top ? [s2] : [])) : [] });
     }
-    by.set(t * 8 + f, index.get(root));
+    by.set(t * 16 + f, index.get(root));
   }));
   return { list, by };
 }

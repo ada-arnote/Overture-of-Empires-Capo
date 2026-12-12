@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen copy of tile rules version 4 from 262ca81 (src/games/tile/tiles.js), changed only in its import paths. Do not edit: npm run check stops when it differs.
+// The tiles of Masonry Melody (working name): our own kinds and our own mix, as plain data.
+// A tile's edges go clockwise from the top: 0 north, 1 east, 2 south, 3 west. Each edge has three ports, clockwise:
+// 3e, 3e + 1 (the middle) and 3e + 2. A town takes all three ports of an edge; a lane takes the middle, with meadow
+// either side. Meadow halves, clockwise from the top left: 0 north-west, 1 north-east, 2 east-north, 3 east-south,
+// 4 south-east, 5 south-west, 6 west-south, 7 west-north.
+// Towns come first on a tile, then lanes, then meadows, then a well (or an orchard), then a river: a feature is known by
+// its place in that list. A river takes the middle of an edge, like a lane, but no one may stand in it and it scores nothing.
+
+export const MEADOW = 0, LANE = 1, TOWN = 2, RIVER = 3;
+
+/** [name, how many in the full mix of 76, what is on it]. A lane listed with one edge ends in the middle of the tile:
+ *  at a well, at a town's gate (gate: the town it runs into), or where lanes meet. market: the town holds a market. */
+const RAW = [
+  ["Chapel in a field", 5, { well: 1, meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Road to a chapel", 2, { well: 1, lane: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Straight road", 9, { lane: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
+  ["Bending road", 10, { lane: [[2, 3]], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
+  ["Three roads meet", 5, { lane: [[1], [2], [3]], meadow: [[7, 0, 1, 2], [3, 4], [5, 6]] }],
+  ["Four roads meet", 1, { lane: [[0], [1], [2], [3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["Town edge", 6, { town: [[0]], meadow: [[2, 3, 4, 5, 6, 7]] }],
+  ["Town edge and road", 4, { town: [[0]], lane: [[1, 3]], meadow: [[2, 7], [3, 4, 5, 6]] }],
+  ["Town edge, road bending east", 3, { town: [[0]], lane: [[1, 2]], meadow: [[3, 4], [2, 5, 6, 7]] }],
+  ["Town edge, road bending west", 3, { town: [[0]], lane: [[2, 3]], meadow: [[5, 6], [2, 3, 4, 7]] }],
+  ["Town gate", 2, { town: [[0]], lane: [[2]], gate: [0], meadow: [[2, 3, 4], [5, 6, 7]] }],
+  ["Two town edges, facing", 3, { town: [[0], [2]], meadow: [[2, 3, 6, 7]] }],
+  ["Two town edges, at a corner", 2, { town: [[0], [1]], meadow: [[4, 5, 6, 7]] }],
+  ["Town corner", 3, { town: [[0, 3]], meadow: [[2, 3, 4, 5]] }],
+  ["Town corner with a banner", 2, { town: [[0, 3]], market: 1, meadow: [[2, 3, 4, 5]] }],
+  ["Town corner and road", 3, { town: [[0, 3]], lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
+  ["Town corner and road, with a banner", 2, { town: [[0, 3]], market: 1, lane: [[1, 2]], meadow: [[3, 4], [2, 5]] }],
+  ["Town across", 1, { town: [[1, 3]], meadow: [[0, 1], [4, 5]] }],
+  ["Town across, with a banner", 2, { town: [[1, 3]], market: 1, meadow: [[0, 1], [4, 5]] }],
+  ["Town on three sides", 3, { town: [[0, 1, 3]], meadow: [[4, 5]] }],
+  ["Town on three sides, with a banner", 1, { town: [[0, 1, 3]], market: 1, meadow: [[4, 5]] }],
+  ["Town on three sides, with a gate", 1, { town: [[0, 1, 3]], lane: [[2]], gate: [0], meadow: [[4], [5]] }],
+  ["Town on three sides, with a gate and a banner", 2, { town: [[0, 1, 3]], market: 1, lane: [[2]], gate: [0], meadow: [[4], [5]] }],
+  ["Walled town with a banner", 1, { town: [[0, 1, 2, 3]], market: 1 }],
+  // added in rules version 4 for the original mix; none in ours. Kinds are only ever added at the end, so a kind's number stays put.
+  ["Town edge, three roads meet", 0, { town: [[0]], lane: [[1], [2], [3]], meadow: [[2, 7], [3, 4], [5, 6]] }],
+];
+/** The river (rules version 4, an option): its source starts the countryside, the rest are laid first, the pond last. */
+const RIVER_RAW = [
+  ["River's source", 1, { river: [[2]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+  ["Straight river", 2, { river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
+  ["Bending river", 2, { river: [[2, 3]], meadow: [[5, 6], [7, 0, 1, 2, 3, 4]] }],
+  ["River under a road", 1, { lane: [[1, 3]], river: [[0, 2]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["River by a town", 1, { town: [[1]], river: [[0, 2]], meadow: [[1, 4], [5, 6, 7, 0]] }],
+  ["River between two towns", 1, { town: [[1], [3]], river: [[0, 2]], meadow: [[1, 4], [5, 0]] }],
+  ["River bend by a town corner", 1, { town: [[0, 1]], river: [[2, 3]], meadow: [[5, 6], [4, 7]] }],
+  ["River by a road to a chapel", 1, { well: 1, lane: [[1]], river: [[0, 2]], meadow: [[1, 2, 3, 4], [5, 6, 7, 0]] }],
+  ["River bend and road bend", 1, { lane: [[0, 1]], river: [[2, 3]], meadow: [[1, 2], [3, 4], [5, 6], [7, 0]] }],
+  ["Pond", 1, { river: [[0]], meadow: [[0, 1, 2, 3, 4, 5, 6, 7]] }],
+];
+/** The orchards (rules version 4, an option): with it on, these many of each plain kind have an orchard in a meadow. */
+const ORCHARDS = { "Straight road": 2, "Bending road": 2, "Town edge": 2, "Two town edges, facing": 1, "Town corner": 1 };
+for (const [name, n] of Object.entries(ORCHARDS)) { const [, , d] = RAW.find((x) => x[0] === name); RAW.push([`${name}, with an orchard`, 0, { ...d, orchard: 1 }]); }
+for (const [name, , d] of RIVER_RAW) RAW.push([name, 0, d]);
+/** The original mix (Traditional): the 72 tiles of the base game, the start tile among them, kind by kind, as a list of
+ *  counts (its edge patterns, banners, chapels and start tile; the drawings stay ours). Plain kinds by road: 2 chapels on a
+ *  road, 4 in a field, 8 straight, 9 bending, 4 three-way, 1 four-way. Town kinds: 1 walled with a banner, 4 town edges
+ *  with a road (the start tile is one), 5 town edges, 3 each with a road bending either way, 3 with three roads meeting,
+ *  3 facing pairs and 2 corner pairs of town edges, town corners 3 plain, 2 with a banner, 3 with a road and 2 with a road
+ *  and a banner, towns across 1 plain and 2 with a banner, towns on three sides 3 plain, 1 with a banner, 1 with a road
+ *  and 2 with a road and a banner. No town gates. */
+const ORIGINAL = {
+  "Chapel in a field": 4, "Road to a chapel": 2, "Straight road": 8, "Bending road": 9, "Three roads meet": 4, "Four roads meet": 1,
+  "Town edge": 5, "Town edge and road": 4, "Town edge, road bending east": 3, "Town edge, road bending west": 3, "Town gate": 0,
+  "Two town edges, facing": 3, "Two town edges, at a corner": 2, "Town corner": 3, "Town corner with a banner": 2,
+  "Town corner and road": 3, "Town corner and road, with a banner": 2, "Town across": 1, "Town across, with a banner": 2,
+  "Town on three sides": 3, "Town on three sides, with a banner": 1, "Town on three sides, with a gate": 1,
+  "Town on three sides, with a gate and a banner": 2, "Walled town with a banner": 1, "Town edge, three roads meet": 3,
+};
+
+/** A half of a meadow edge, as a port. */
+const portOf = (h) => (h >> 1) * 3 + (h & 1 ? 2 : 0);
+
+function compile([name, count, d]) {
+  const feats = [], port = Array(12).fill(-1), edge = [MEADOW, MEADOW, MEADOW, MEADOW];
+  for (const edges of d.town || []) {
+    const f = feats.length;
+    feats.push({ kind: "town", edges, market: d.market && f === 0 ? 1 : 0 });
+    for (const e of edges) { edge[e] = TOWN; for (let q = 0; q < 3; q++) port[e * 3 + q] = f; }
+  }
+  (d.lane || []).forEach((edges, i) => {
+    const f = feats.length;
+    feats.push({ kind: "lane", edges, gate: d.gate?.[i] ?? -1 });
+    for (const e of edges) { edge[e] = LANE; port[e * 3 + 1] = f; }
+  });
+  for (const halves of d.meadow || []) {
+    const f = feats.length;
+    feats.push({ kind: "meadow", halves, towns: [], well: 0 });
+    for (const h of halves) port[portOf(h)] = f;
+  }
+  for (let e = 0; e < 4; e++) if (edge[e] === MEADOW) port[e * 3 + 1] = port[e * 3]; // the middle of a meadow edge: the meadow either side of it
+  if (d.well) { feats.push({ kind: "well" }); feats.find((F) => F.kind === "meadow").well = 1; } // the well stands in the tile's meadow
+  if (d.orchard) feats.push({ kind: "orchard" }); // scores as a well does, but a meadow does not count it
+  (d.river || []).forEach((edges) => {
+    const f = feats.length;
+    feats.push({ kind: "river", edges });
+    for (const e of edges) { edge[e] = RIVER; port[e * 3 + 1] = f; }
+  });
+  // which towns each meadow touches: a town port next to one of its ports, going round the edge of the tile
+  feats.forEach((F, f) => {
+    if (F.kind !== "meadow") return;
+    for (let i = 0; i < 12; i++) if (port[i] === f) for (const j of [(i + 1) % 12, (i + 11) % 12]) { const g = port[j]; if (g >= 0 && feats[g].kind === "town" && !F.towns.includes(g)) F.towns.push(g); }
+    F.towns.sort((a, b) => a - b);
+  });
+  const ports = feats.map((_, f) => port.flatMap((g, i) => (g === f ? [i] : [])));
+  return { name, count, edge, port, feats, ports };
+}
+
+export const KINDS = RAW.map(compile);
+/** The tile that starts every countryside, laid before the first turn: a plain straight lane (rules version 2). */
+export const START = KINDS.findIndex((K) => K.name === "Straight road");
+/** The two mixes: how many of each kind, and the tile each starts from. The original starts from a town edge and lane. */
+export const MIXES = {
+  ours: { counts: KINDS.map((K) => K.count), start: START },
+  original: { counts: KINDS.map((K) => ORIGINAL[K.name] ?? 0), start: KINDS.findIndex((K) => K.name === "Town edge and road") },
+};
+/** Each kind's turns that differ: a straight lane turned twice is the same tile, so it is offered once. */
+export const ROTS = KINDS.map((K) => {
+  const seen = [], out = [];
+  for (let r = 0; r < 4; r++) {
+    const names = new Map(), sig = Array.from({ length: 12 }, (_, i) => { const f = K.port[(i - 3 * r + 12) % 12]; if (!names.has(f)) names.set(f, names.size); return `${names.get(f)}${K.feats[f].kind[0]}`; }).join();
+    if (!seen.includes(sig)) { seen.push(sig); out.push(r); }
+  }
+  return out;
+});
+
+/** What a kind turned r times has on edge e. */
+export const edgeOf = (k, r, e) => KINDS[k].edge[(e - r + 4) % 4];
+/** The feature on port i of a kind turned r times. */
+export const featAt = (k, r, i) => KINDS[k].port[(i - 3 * r + 12) % 12];
+
+/** The river tiles by name; the orchard version of each plain kind that has one. */
+export const RIVER_KINDS = RIVER_RAW.map(([name, n]) => [KINDS.findIndex((K) => K.name === name), n]);
+export const ORCHARD_OF = Object.fromEntries(Object.entries(ORCHARDS).map(([name, n]) => [KINDS.findIndex((K) => K.name === name), [KINDS.findIndex((K) => K.name === `${name}, with an orchard`), n]]));
+/** A mix's counts with the orchards in: that many of each plain kind turned into its orchard version. */
+export const withOrchards = (counts) => { const c = [...counts]; for (const [k, [o, n]] of Object.entries(ORCHARD_OF)) { const m = Math.min(n, c[k]); c[k] -= m; c[o] += m; } return c; };
+/** A mix in an order that keeps every share even along it, so a shorter bag has nearly the same mix. */
+export function evenOrder(counts) {
+  const all = counts.reduce((a, b) => a + b, 0), out = [], used = counts.map(() => 0);
+  for (let n = 1; n <= all; n++) {
+    let best = -1;
+    counts.forEach((c, k) => { if (used[k] < c && (best < 0 || c * n - used[k] * all > counts[best] * n - used[best] * all)) best = k; });
+    used[best]++;
+    out.push(best);
+  }
+  return out;
+}
+for (const M of Object.values(MIXES)) { M.size = M.counts.reduce((a, b) => a + b, 0); M.order = evenOrder(M.counts); }
+/** Our full mix and its even order. */
+export const MIX = MIXES.ours.size;
+export const ORDER = MIXES.ours.order;
+/** How many tiles a bag holds, by length and by the number of seats (2 to 5): always whole rounds, so every seat lays as many. */
+export const LENGTHS = { short: [36, 45, 52, 55], normal: [48, 60, 76, 75], long: [64, 75, 88, 90] };
+/** "full" (rules version 4): the whole box but its start tile, at every number of seats, as the original plays; not whole rounds. */
+export const fullOf = (mix) => MIXES[mix].size - 1;

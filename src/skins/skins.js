@@ -86,6 +86,20 @@ const TRADITIONAL = {
     "market flag": "pennant", market: "pennant", finished: "completed", unfinished: "incomplete", finish: "complete", finishes: "completes",
     "come home": "return", "comes home": "returns", "at home": "in supply", "the first tile": "the starting tile",
     junction: "crossing", lay: "place", lays: "places", laid: "placed", laying: "placing", "final scores": "final scoring",
+    // ruling 200: the original expansions' own titles and pieces, here only
+    "forked river": "the River II", "taverns and great halls": "Inns & Cathedrals", "great halls": "cathedrals", "great hall": "cathedral",
+    taverns: "inns", tavern: "inn", elders: "large followers", elder: "large follower",
+    "traders and masons": "Traders & Builders", masons: "builders", mason: "builder", hogs: "pigs", hog: "pig",
+    wheat: "grain", wool: "cloth",
+    "the lady and the wyrm": "Princess & Dragon", wyrm: "dragon", sprite: "fairy", lady: "princess",
+    "towers and prisoners": "The Tower", footings: "foundations", footing: "foundation",
+    "stone rings": "magic portals", "stone ring": "magic portal", "smoking hills": "volcanoes", "smoking hill": "volcano",
+    "reeves and carts": "Abbey & Mayor", reeves: "mayors", reeve: "mayor", carts: "wagons", cart: "wagon",
+    granaries: "barns", granary: "barn", "fountain squares": "abbeys", "fountain square": "abbey",
+    "the crown and the bandit": "Count, King & Robber", crown: "King", bandit: "Robber Baron",
+    "the walled city": "the City", provost: "Count", "chapter house": "cathedral", forge: "blacksmith", citadel: "castle",
+    "causeways, manors and fairs": "Bridges, Castles & Bazaars", causeways: "bridges", causeway: "bridge", manors: "castles", manor: "castle", fairs: "bazaars", fair: "bazaar", "besieged towns": "The Cathars", "under siege": "besieged by Cathars", hermitages: "Shrines & Heretics", hermitage: "shrine", "a hermitage": "a shrine", shades: "The Phantom", shade: "phantom", "lake boats": "The Ferries", boats: "ferries", boat: "ferry",
+      "fairs and tumblers": "Under the Big Top", pavilions: "big tops", pavilion: "big top", tumblers: "acrobats", tumbler: "acrobat", showmen: "ringmasters", showman: "ringmaster", "knolls and flocks": "Hills & Sheep", herders: "shepherds", herder: "shepherd", knolls: "hills", knoll: "hill", vines: "vineyards",
   },
   // abstract stacking-tower games
   stacking: {
